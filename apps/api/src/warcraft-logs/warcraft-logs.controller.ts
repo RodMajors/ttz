@@ -15,12 +15,20 @@ import {
 } from "@nestjs/swagger";
 import {
   type ApplyWclSuggestionsInput,
+  applyWclSuggestionsResultSchema,
   applyWclSuggestionsSchema,
   idSchema,
   registerWclReportSchema,
   type WclActorMappingInput,
+  wclActorMappingResultSchema,
   wclActorMappingSchema,
+  wclCharacterCandidateSchema,
   wclCharacterSearchSchema,
+  wclReferenceSyncResultSchema,
+  wclReportDetailSchema,
+  wclReportListSchema,
+  wclReportRegistrationResultSchema,
+  wclServerListSchema,
   wclServerQuerySchema,
 } from "@ttz/contracts";
 import { CurrentUser, MinPrivilege } from "../auth/auth.decorators";
@@ -49,6 +57,7 @@ export class WarcraftLogsController {
   @ApiQuery({ name: "name", required: true, type: String })
   @ApiQuery({ name: "serverSlug", required: true, type: String })
   @ApiQuery({ name: "serverRegion", required: true, type: String })
+  @apiSuccessResponse(200, toOpenApiSchema(wclCharacterCandidateSchema), "角色基本资料及 Warcraft Logs 标识")
   async searchCharacter(
     @Query(new ZodValidationPipe(wclCharacterSearchSchema)) query: {
       name: string;
@@ -67,6 +76,7 @@ export class WarcraftLogsController {
   @Get("wcl/servers")
   @ApiOperation({ summary: "搜索 Warcraft Logs 服务器" })
   @ApiQuery({ name: "search", required: false, type: String })
+  @apiSuccessResponse(200, toOpenApiSchema(wclServerListSchema), "服务器目录列表")
   listServers(@Query(new ZodValidationPipe(wclServerQuerySchema)) query: { search?: string }) {
     return this.binding.listServers(query.search);
   }
@@ -74,6 +84,7 @@ export class WarcraftLogsController {
   @Post("wcl/reference-data/sync")
   @MinPrivilege(1)
   @ApiOperation({ summary: "同步 Warcraft Logs 参考数据", description: "需要管理员权限。" })
+  @apiSuccessResponse(200, toOpenApiSchema(wclReferenceSyncResultSchema), "已同步的服务器、职业与专精数量")
   syncReferenceData() {
     return this.binding.syncReferenceData();
   }
@@ -83,11 +94,7 @@ export class WarcraftLogsController {
   @ApiParam({ name: "id", description: "活动 ID" })
   @ApiBody({ schema: toOpenApiSchema(registerWclReportSchema, "input") })
   @ApiConflictResponse({ schema: API_ERROR_ENVELOPE, description: "报告已关联到其他活动" })
-  @apiSuccessResponse(
-    201,
-    { type: "object", properties: { reportId: { type: "string" }, jobId: { type: "string" } } },
-    "报告登记及队列状态",
-  )
+  @apiSuccessResponse(201, toOpenApiSchema(wclReportRegistrationResultSchema), "报告登记及队列任务 ID")
   register(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
@@ -99,7 +106,7 @@ export class WarcraftLogsController {
   @Get("activities/:id/wcl-reports")
   @ApiOperation({ summary: "列出活动的 WCL 报告" })
   @ApiParam({ name: "id", description: "活动 ID" })
-  @apiSuccessResponse(200, { type: "array", items: { type: "object", additionalProperties: true } }, "活动报告列表")
+  @apiSuccessResponse(200, toOpenApiSchema(wclReportListSchema), "活动报告列表")
   list(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return this.reports.list(BigInt(id), user);
   }
@@ -107,7 +114,7 @@ export class WarcraftLogsController {
   @Get("wcl-reports/:id")
   @ApiOperation({ summary: "获取 WCL 报告详情、角色匹配及出勤建议" })
   @ApiParam({ name: "id", description: "WCL 报告 ID" })
-  @apiSuccessResponse(200, { type: "object", additionalProperties: true }, "报告详情")
+  @apiSuccessResponse(200, toOpenApiSchema(wclReportDetailSchema), "报告详情、角色匹配与出勤建议")
   get(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return this.reports.get(BigInt(id), user);
   }
@@ -116,6 +123,7 @@ export class WarcraftLogsController {
   @ApiOperation({ summary: "保存 WCL 报告角色匹配" })
   @ApiParam({ name: "id", description: "WCL 报告 ID" })
   @ApiBody({ schema: toOpenApiSchema(wclActorMappingSchema, "input") })
+  @apiSuccessResponse(200, toOpenApiSchema(wclActorMappingResultSchema), "角色匹配更新数量")
   mapActors(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
@@ -129,6 +137,7 @@ export class WarcraftLogsController {
   @ApiParam({ name: "id", description: "WCL 报告 ID" })
   @ApiBody({ schema: toOpenApiSchema(applyWclSuggestionsSchema, "input") })
   @ApiConflictResponse({ schema: API_ERROR_ENVELOPE, description: "手工确认的出勤记录受到保护" })
+  @apiSuccessResponse(200, toOpenApiSchema(applyWclSuggestionsResultSchema), "应用的出勤建议数量")
   applySuggestions(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,

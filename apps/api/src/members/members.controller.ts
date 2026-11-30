@@ -14,26 +14,37 @@ import {
 } from "@nestjs/swagger";
 import {
   type CreateCharacterInput,
+  characterActivateResultSchema,
   characterListSchema,
+  characterRetireResultSchema,
   characterSearchQuerySchema,
   characterSearchResultsSchema,
+  characterSetMainResultSchema,
+  characterSummarySchema,
   characterVerificationDecisionSchema,
+  characterVerificationRequestResultSchema,
   createCharacterSchema,
   type GuildGroupInput,
   type GuildGroupUpdateInput,
   guildGroupInputSchema,
   guildGroupListSchema,
   guildGroupMemberSchema,
+  guildGroupMembershipResultSchema,
+  guildGroupRemoveResultSchema,
   guildGroupUpdateSchema,
   idSchema,
   type MemberListQuery,
+  memberApprovalResultSchema,
   memberApprovalSchema,
   memberListQuerySchema,
   memberListSchema,
+  memberPrivilegeResultSchema,
   memberPrivilegeSchema,
   memberStatusSchema,
+  memberStatusUpdateResultSchema,
   notificationPreferenceSchema,
   pageQuerySchema,
+  pendingCharacterVerificationSchema,
   pendingMemberListSchema,
   publicMemberProfileSchema,
 } from "@ttz/contracts";
@@ -115,6 +126,7 @@ export class MembersController {
   @ApiOperation({ summary: "从 Warcraft Logs 同步角色资料" })
   @ApiParam({ name: "id", description: "角色 ID" })
   @ApiNotFoundResponse({ schema: API_ERROR_ENVELOPE, description: "角色不存在或不属于当前成员" })
+  @apiSuccessResponse(201, toOpenApiSchema(characterSummarySchema), "从 WCL 同步后的角色资料")
   async syncCharacterFromWcl(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return serializeCharacter(await this.characters.syncFromWcl(user.id, BigInt(id)));
   }
@@ -122,6 +134,7 @@ export class MembersController {
   @Post("characters/:id/set-main")
   @ApiOperation({ summary: "设为主角色" })
   @ApiParam({ name: "id", description: "角色 ID" })
+  @apiSuccessResponse(201, toOpenApiSchema(characterSetMainResultSchema), "主角色已更新")
   setMain(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return this.characters.setMain(user.id, BigInt(id));
   }
@@ -129,6 +142,7 @@ export class MembersController {
   @Post("characters/:id/retire")
   @ApiOperation({ summary: "退役角色" })
   @ApiParam({ name: "id", description: "角色 ID" })
+  @apiSuccessResponse(201, toOpenApiSchema(characterRetireResultSchema), "角色已退役")
   retire(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return this.characters.retire(user.id, BigInt(id));
   }
@@ -136,6 +150,7 @@ export class MembersController {
   @Post("characters/:id/activate")
   @ApiOperation({ summary: "恢复角色" })
   @ApiParam({ name: "id", description: "角色 ID" })
+  @apiSuccessResponse(201, toOpenApiSchema(characterActivateResultSchema), "角色已恢复")
   activate(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return this.characters.activate(user.id, BigInt(id));
   }
@@ -143,6 +158,7 @@ export class MembersController {
   @Post("characters/:id/request-verification")
   @ApiOperation({ summary: "申请角色验证" })
   @ApiParam({ name: "id", description: "角色 ID" })
+  @apiSuccessResponse(201, toOpenApiSchema(characterVerificationRequestResultSchema), "验证申请已提交")
   requestCharacterVerification(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
@@ -153,6 +169,7 @@ export class MembersController {
   @Get("characters/pending-verification")
   @MinPrivilege(1)
   @ApiOperation({ summary: "查询待验证角色", description: "需要成员管理权限。" })
+  @apiSuccessResponse(200, toOpenApiSchema(pendingCharacterVerificationSchema), "待验证角色列表")
   async pendingCharacterVerification() {
     const characters = await this.characters.pendingVerification();
     return characters.map((character) => ({
@@ -166,6 +183,7 @@ export class MembersController {
   @ApiOperation({ summary: "审核角色验证" })
   @ApiParam({ name: "id", description: "角色 ID" })
   @ApiBody({ schema: toOpenApiSchema(characterVerificationDecisionSchema, "input") })
+  @apiSuccessResponse(201, toOpenApiSchema(characterSummarySchema), "审核后的角色资料")
   async decideCharacterVerification(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
@@ -176,6 +194,7 @@ export class MembersController {
 
   @Get("notification-preferences")
   @ApiOperation({ summary: "获取我的通知偏好" })
+  @apiSuccessResponse(200, toOpenApiSchema(notificationPreferenceSchema), "当前通知偏好")
   notificationPreferences(@CurrentUser() user: AuthUser) {
     return this.members.getNotificationPreferences(user.id);
   }
@@ -183,6 +202,7 @@ export class MembersController {
   @Patch("notification-preferences")
   @ApiOperation({ summary: "更新我的通知偏好" })
   @ApiBody({ schema: toOpenApiSchema(notificationPreferenceSchema, "input") })
+  @apiSuccessResponse(200, toOpenApiSchema(notificationPreferenceSchema), "更新后的通知偏好")
   updateNotificationPreferences(
     @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(notificationPreferenceSchema))
@@ -196,6 +216,7 @@ export class MembersController {
   @ApiOperation({ summary: "审核成员申请" })
   @ApiParam({ name: "id", description: "成员 ID" })
   @ApiBody({ schema: toOpenApiSchema(memberApprovalSchema, "input") })
+  @apiSuccessResponse(201, toOpenApiSchema(memberApprovalResultSchema), "成员审核结果")
   approve(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
@@ -209,6 +230,7 @@ export class MembersController {
   @ApiOperation({ summary: "启用或停用成员", description: "停用成员时同时撤销其有效会话。" })
   @ApiParam({ name: "id", description: "成员 ID" })
   @ApiBody({ schema: toOpenApiSchema(memberStatusSchema, "input") })
+  @apiSuccessResponse(200, toOpenApiSchema(memberStatusUpdateResultSchema), "成员启用状态更新结果")
   setMemberStatus(
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
     @Body(new ZodValidationPipe(memberStatusSchema)) body: { status: "ACTIVE" | "DISABLED" },
@@ -221,6 +243,7 @@ export class MembersController {
   @ApiOperation({ summary: "调整成员权限等级", description: "仅最高级管理员可操作；不能修改自己的权限等级。" })
   @ApiParam({ name: "id", description: "成员 ID" })
   @ApiBody({ schema: toOpenApiSchema(memberPrivilegeSchema, "input") })
+  @apiSuccessResponse(200, toOpenApiSchema(memberPrivilegeResultSchema), "成员权限等级")
   setPrivilege(
     @CurrentUser() currentUser: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
@@ -240,6 +263,7 @@ export class MembersController {
   @MinPrivilege(1)
   @ApiOperation({ summary: "创建身份组" })
   @ApiBody({ schema: toOpenApiSchema(guildGroupInputSchema, "input") })
+  @apiSuccessResponse(201, toOpenApiSchema(guildGroupListSchema.element), "新建身份组")
   createGroup(@Body(new ZodValidationPipe(guildGroupInputSchema)) body: GuildGroupInput) {
     return this.members.createGroup(body);
   }
@@ -249,6 +273,7 @@ export class MembersController {
   @ApiOperation({ summary: "更新身份组" })
   @ApiParam({ name: "id", description: "身份组 ID" })
   @ApiBody({ schema: toOpenApiSchema(guildGroupUpdateSchema, "input") })
+  @apiSuccessResponse(200, toOpenApiSchema(guildGroupListSchema.element), "更新后的身份组")
   updateGroup(
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
     @Body(new ZodValidationPipe(guildGroupUpdateSchema)) body: GuildGroupUpdateInput,
@@ -261,6 +286,7 @@ export class MembersController {
   @ApiOperation({ summary: "将成员加入身份组" })
   @ApiParam({ name: "id", description: "身份组 ID" })
   @ApiBody({ schema: toOpenApiSchema(guildGroupMemberSchema, "input") })
+  @apiSuccessResponse(201, toOpenApiSchema(guildGroupMembershipResultSchema), "身份组成员关联")
   addToGroup(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
@@ -274,6 +300,7 @@ export class MembersController {
   @ApiOperation({ summary: "将成员移出身份组" })
   @ApiParam({ name: "id", description: "身份组 ID" })
   @ApiParam({ name: "userId", description: "成员 ID" })
+  @apiSuccessResponse(200, toOpenApiSchema(guildGroupRemoveResultSchema), "移除结果")
   removeFromGroup(
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
     @Param("userId", new ZodValidationPipe(idSchema)) userId: string,

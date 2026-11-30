@@ -84,6 +84,7 @@ export class AttendanceService {
         id: record.id.toString(),
         userId: record.userId.toString(),
         memberName: record.user.name ?? record.user.guildNickname ?? "TTZ 成员",
+        guildNickname: record.user.guildNickname,
         characterId: record.characterId?.toString() ?? null,
         characterName: record.characterNameSnapshot ?? record.character?.name ?? null,
         realm: record.realmSnapshot ?? record.character?.serverName ?? null,

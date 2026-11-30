@@ -11,7 +11,15 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
-import { attendanceBatchSchema, attendanceQuerySchema, idSchema } from "@ttz/contracts";
+import {
+  type AttendanceBatchInput,
+  attendanceBatchSchema,
+  attendanceBatchUpdateResultSchema,
+  attendanceQuerySchema,
+  attendanceRecordListSchema,
+  attendanceSummarySchema,
+  idSchema,
+} from "@ttz/contracts";
 import { CurrentUser } from "../auth/auth.decorators";
 import type { AuthUser } from "../auth/auth.types";
 import { API_ERROR_ENVELOPE, apiSuccessResponse, toOpenApiSchema } from "../common/openapi";
@@ -34,7 +42,7 @@ export class AttendanceController {
   @ApiQuery({ name: "groupId", required: false, type: String })
   @ApiQuery({ name: "from", required: false, type: String, format: "date-time" })
   @ApiQuery({ name: "to", required: false, type: String, format: "date-time" })
-  @apiSuccessResponse(200, { type: "object", additionalProperties: true }, "出勤统计")
+  @apiSuccessResponse(200, toOpenApiSchema(attendanceSummarySchema), "按状态统计的出勤数据和活动列表")
   summary(
     @CurrentUser() user: AuthUser,
     @Query(new ZodValidationPipe(attendanceQuerySchema)) query: {
@@ -55,7 +63,7 @@ export class AttendanceController {
   @Get("activities/:id/attendance")
   @ApiOperation({ summary: "查询活动出勤记录" })
   @ApiParam({ name: "id", description: "活动 ID" })
-  @apiSuccessResponse(200, { type: "object", additionalProperties: true }, "活动出勤记录")
+  @apiSuccessResponse(200, toOpenApiSchema(attendanceRecordListSchema), "活动出勤记录与当前用户管理权限")
   activityRecords(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return this.attendance.activityRecords(BigInt(id), user);
   }
@@ -63,18 +71,11 @@ export class AttendanceController {
   @ApiOperation({ summary: "批量更新活动出勤", description: "由活动负责人或管理员维护活动成员出勤记录。" })
   @ApiParam({ name: "id", description: "活动 ID" })
   @ApiBody({ schema: toOpenApiSchema(attendanceBatchSchema, "input") })
-  @apiSuccessResponse(200, { type: "object", additionalProperties: true }, "更新结果")
+  @apiSuccessResponse(200, toOpenApiSchema(attendanceBatchUpdateResultSchema), "更新后的出勤记录")
   put(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
-    @Body(new ZodValidationPipe(attendanceBatchSchema)) body: {
-      records: Array<{
-        userId: string;
-        characterId?: string | null;
-        status: "UNKNOWN" | "PRESENT" | "LATE" | "EXCUSED_ABSENCE" | "UNEXCUSED_ABSENCE" | "BENCH" | "NOT_SIGNED_UP";
-        note?: string | null;
-      }>;
-    },
+    @Body(new ZodValidationPipe(attendanceBatchSchema)) body: AttendanceBatchInput,
   ) {
     return this.attendance.put(BigInt(id), body.records, user);
   }

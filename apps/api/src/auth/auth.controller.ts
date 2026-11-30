@@ -17,9 +17,27 @@ import {
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiCookieAuth,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from "@nestjs/swagger";
+import {
+  authLogoutResultSchema,
+  authSessionResultSchema,
+  authUserSchema,
   type MemberProfileInput,
   memberProfileSchema,
   qrSessionProofSchema,
+  qrSessionSchema,
+  qrSessionStatusSchema,
   refreshTokenSchema,
   type WechatCodeLoginInput,
   type WechatProfileInput,
@@ -27,6 +45,7 @@ import {
   wechatProfileSchema,
 } from "@ttz/contracts";
 import type { Request, Response } from "express";
+import { API_ERROR_ENVELOPE, toOpenApiSchema } from "../common/openapi";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { AllowUnapproved, CurrentUser, Public } from "./auth.decorators";
 import { AuthService } from "./auth.service";
@@ -34,6 +53,9 @@ import type { AuthRequest, AuthUser } from "./auth.types";
 import { type AvatarFile, AvatarStorageService } from "./avatar-storage.service";
 
 @Controller("auth")
+@ApiTags("认证与个人资料")
+@ApiBadRequestResponse({ schema: API_ERROR_ENVELOPE, description: "请求字段或上传文件无效" })
+@ApiUnauthorizedResponse({ schema: API_ERROR_ENVELOPE, description: "登录凭证或会话无效" })
 export class AuthController {
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
@@ -42,12 +64,18 @@ export class AuthController {
 
   @Public()
   @Post("wechat/code-login")
+  @ApiOperation({ summary: "使用微信登录码登录" })
+  @ApiBody({ schema: toOpenApiSchema(wechatCodeLoginSchema, "input") })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(authSessionResultSchema) })
   codeLogin(@Body(new ZodValidationPipe(wechatCodeLoginSchema)) body: WechatCodeLoginInput) {
     return this.auth.loginWithWechat(body);
   }
 
   @Public()
   @Post("local-dev-login")
+  @ApiOperation({ summary: "本地开发环境登录", description: "仅显式启用的开发环境及 loopback 请求可用。" })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(authUserSchema) })
+  @ApiNotFoundResponse({ schema: API_ERROR_ENVELOPE, description: "当前环境未启用本地登录" })
   async localDevLogin(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     if (!isLoopbackRequest(request)) throw new NotFoundException();
     const result = await this.auth.loginWithLocalDevAccount(0);
@@ -57,6 +85,8 @@ export class AuthController {
 
   @Public()
   @Post("local-dev-token")
+  @ApiOperation({ summary: "获取本地开发访问令牌", description: "仅显式启用的开发环境及 loopback 请求可用。" })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(authSessionResultSchema) })
   async localDevToken(@Req() request: Request) {
     if (!isLoopbackRequest(request)) throw new NotFoundException();
     return this.auth.loginWithLocalDevAccount(1);
@@ -64,12 +94,19 @@ export class AuthController {
 
   @Public()
   @Post("token/refresh")
+  @ApiOperation({ summary: "轮换刷新令牌" })
+  @ApiBody({ schema: toOpenApiSchema(refreshTokenSchema, "input") })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(authSessionResultSchema) })
   refresh(@Body(new ZodValidationPipe(refreshTokenSchema)) body: { refreshToken: string }) {
     return this.auth.refresh(body.refreshToken);
   }
 
   @AllowUnapproved()
   @Post("logout")
+  @ApiBearerAuth("sessionBearer")
+  @ApiCookieAuth("sessionCookie")
+  @ApiOperation({ summary: "注销当前会话" })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(authLogoutResultSchema) })
   async logout(@Req() request: AuthRequest, @Res({ passthrough: true }) response: Response) {
     clearSessionCookie(response);
     return this.auth.revoke(request.authSessionId);
@@ -77,18 +114,32 @@ export class AuthController {
 
   @AllowUnapproved()
   @Get("me")
+  @ApiBearerAuth("sessionBearer")
+  @ApiCookieAuth("sessionCookie")
+  @ApiOperation({ summary: "获取当前登录用户" })
+  @ApiOkResponse({ schema: toOpenApiSchema(authUserSchema) })
   me(@CurrentUser() user: AuthUser) {
     return { ...user, id: user.id.toString() };
   }
 
   @AllowUnapproved()
   @Patch("profile")
+  @ApiBearerAuth("sessionBearer")
+  @ApiCookieAuth("sessionCookie")
+  @ApiOperation({ summary: "更新个人资料" })
+  @ApiBody({ schema: toOpenApiSchema(memberProfileSchema, "input") })
+  @ApiOkResponse({ schema: toOpenApiSchema(authUserSchema) })
   profile(@CurrentUser() user: AuthUser, @Body(new ZodValidationPipe(memberProfileSchema)) body: MemberProfileInput) {
     return this.auth.updateProfile(user, body);
   }
 
   @AllowUnapproved()
   @Put("profile")
+  @ApiBearerAuth("sessionBearer")
+  @ApiCookieAuth("sessionCookie")
+  @ApiOperation({ summary: "更新个人资料（小程序兼容接口）" })
+  @ApiBody({ schema: toOpenApiSchema(memberProfileSchema, "input") })
+  @ApiOkResponse({ schema: toOpenApiSchema(authUserSchema) })
   profileFromMiniapp(
     @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(memberProfileSchema)) body: MemberProfileInput,
@@ -98,6 +149,11 @@ export class AuthController {
 
   @AllowUnapproved()
   @Put("wechat-profile")
+  @ApiBearerAuth("sessionBearer")
+  @ApiCookieAuth("sessionCookie")
+  @ApiOperation({ summary: "首次设置微信昵称" })
+  @ApiBody({ schema: toOpenApiSchema(wechatProfileSchema, "input") })
+  @ApiOkResponse({ schema: toOpenApiSchema(authUserSchema) })
   updateWechatProfile(
     @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(wechatProfileSchema)) body: WechatProfileInput,
@@ -107,6 +163,10 @@ export class AuthController {
 
   @AllowUnapproved()
   @Post("avatar")
+  @ApiBearerAuth("sessionBearer")
+  @ApiCookieAuth("sessionCookie")
+  @ApiOperation({ summary: "上传头像", description: "multipart/form-data，最大 2 MiB。" })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(authUserSchema) })
   @UseInterceptors(FileInterceptor("avatar", { limits: { fileSize: 2 * 1024 * 1024 } }))
   async uploadAvatar(@CurrentUser() user: AuthUser, @UploadedFile() file?: AvatarFile) {
     if (!file) throw new BadRequestException("请选择头像图片");
@@ -121,12 +181,17 @@ export class AuthController {
 
   @Public()
   @Post("qr-sessions")
+  @ApiOperation({ summary: "创建扫码登录会话" })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(qrSessionSchema) })
   createQrSession() {
     return this.auth.createQrSession();
   }
 
   @Public()
   @Get("qr-sessions/:loginNo")
+  @ApiOperation({ summary: "轮询扫码登录状态", description: "必须提供创建会话时返回的 browserSecret 请求头。" })
+  @ApiParam({ name: "loginNo", description: "扫码登录会话编号" })
+  @ApiOkResponse({ schema: toOpenApiSchema(qrSessionStatusSchema) })
   async pollQrSession(
     @Param("loginNo") loginNo: string,
     @Headers("x-ttz-browser-secret") browserSecret: string,
@@ -140,6 +205,12 @@ export class AuthController {
 
   @AllowUnapproved()
   @Post("qr-sessions/:loginNo/scan")
+  @ApiBearerAuth("sessionBearer")
+  @ApiCookieAuth("sessionCookie")
+  @ApiOperation({ summary: "扫描网页扫码登录二维码" })
+  @ApiParam({ name: "loginNo", description: "扫码登录会话编号" })
+  @ApiBody({ schema: toOpenApiSchema(qrSessionProofSchema, "input") })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(qrSessionStatusSchema) })
   scanQr(
     @Param("loginNo") loginNo: string,
     @CurrentUser() user: AuthUser,
@@ -150,12 +221,22 @@ export class AuthController {
 
   @AllowUnapproved()
   @Post("qr-sessions/:loginNo/confirm")
+  @ApiBearerAuth("sessionBearer")
+  @ApiCookieAuth("sessionCookie")
+  @ApiOperation({ summary: "确认网页扫码登录" })
+  @ApiParam({ name: "loginNo", description: "扫码登录会话编号" })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(qrSessionStatusSchema) })
   confirmQr(@Param("loginNo") loginNo: string, @CurrentUser() user: AuthUser) {
     return this.auth.confirmQr(loginNo, user);
   }
 
   @AllowUnapproved()
   @Post("qr-sessions/:loginNo/cancel")
+  @ApiBearerAuth("sessionBearer")
+  @ApiCookieAuth("sessionCookie")
+  @ApiOperation({ summary: "取消网页扫码登录" })
+  @ApiParam({ name: "loginNo", description: "扫码登录会话编号" })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(qrSessionStatusSchema) })
   cancelQr(@Param("loginNo") loginNo: string, @CurrentUser() user: AuthUser) {
     return this.auth.cancelQr(loginNo, user);
   }

@@ -41,6 +41,15 @@ export const authUserSchema = z.object({
   status: z.number().int(),
 });
 export type AuthUserDto = z.infer<typeof authUserSchema>;
+export const authSessionResultSchema = z.object({
+  sessionId: idSchema,
+  accessToken: z.string(),
+  refreshToken: z.string().optional(),
+  accessExpiresAt: isoDateTimeSchema,
+  refreshExpiresAt: isoDateTimeSchema.optional(),
+  user: authUserSchema,
+});
+export const authLogoutResultSchema = z.object({ loggedOut: z.literal(true) });
 
 export const qrSessionSchema = z.object({
   loginNo: z.string(),
@@ -571,6 +580,30 @@ export const characterVerificationDecisionSchema = z.object({
 });
 export const characterVerificationRequestSchema = z.object({ requested: z.boolean() });
 export const pendingCharacterVerificationSchema = z.array(characterSummarySchema.extend({ memberName: z.string() }));
+export const memberApprovalResultSchema = z.object({
+  id: idSchema,
+  isApproved: z.number().int(),
+  reviewedBy: idSchema.nullable(),
+  reviewedAt: isoDateTimeSchema.nullable(),
+  rejectReason: z.string().nullable(),
+});
+export const memberStatusUpdateResultSchema = z.discriminatedUnion("updated", [
+  z.object({ updated: z.literal(false) }),
+  z.object({ updated: z.literal(true), status: z.enum(["ACTIVE", "DISABLED"]) }),
+]);
+export const memberPrivilegeResultSchema = z.object({ id: idSchema, privilege: privilegeSchema });
+export const guildGroupMembershipResultSchema = z.object({
+  id: idSchema,
+  groupId: idSchema,
+  userId: idSchema,
+  addedBy: idSchema.nullable(),
+  createdAt: isoDateTimeSchema,
+});
+export const guildGroupRemoveResultSchema = z.object({ removed: z.boolean() });
+export const characterSetMainResultSchema = z.object({ updated: z.literal(true) });
+export const characterRetireResultSchema = z.object({ retired: z.literal(true) });
+export const characterActivateResultSchema = z.object({ activated: z.literal(true) });
+export const characterVerificationRequestResultSchema = z.object({ requested: z.literal(true) });
 
 export const memberApprovalSchema = z
   .object({
@@ -706,6 +739,7 @@ export const attendanceRecordInputSchema = z.object({
   note: z.string().trim().max(255).nullable().optional(),
 });
 export const attendanceBatchSchema = z.object({ records: z.array(attendanceRecordInputSchema).min(1).max(100) });
+export type AttendanceBatchInput = z.infer<typeof attendanceBatchSchema>;
 
 export const attendanceSummarySchema = z.object({
   activityCount: z.number().int().nonnegative(),
@@ -749,6 +783,29 @@ export const attendanceRecordListSchema = z.object({
   ),
 });
 export type AttendanceRecordList = z.infer<typeof attendanceRecordListSchema>;
+export const attendanceBatchUpdateResultSchema = z.array(
+  z.object({
+    id: idSchema,
+    activityId: idSchema,
+    signupId: idSchema.nullable(),
+    userId: idSchema,
+    characterId: idSchema.nullable(),
+    specId: z.number().int().nullable(),
+    wclReportId: idSchema.nullable(),
+    characterNameSnapshot: z.string().nullable(),
+    realmSnapshot: z.string().nullable(),
+    specNameSnapshot: z.string().nullable(),
+    roleSnapshot: z.number().int().nullable(),
+    status: z.number().int(),
+    source: z.number().int(),
+    note: z.string().nullable(),
+    recordedBy: idSchema,
+    recordedAt: isoDateTimeSchema,
+    createdAt: isoDateTimeSchema,
+    updatedAt: isoDateTimeSchema,
+    manuallyConfirmed: z.boolean(),
+  }),
+);
 
 export const registerWclReportSchema = z.object({
   reportCode: z
@@ -771,6 +828,7 @@ export const wclActorMappingSchema = z.object({
     .max(100),
 });
 export type WclActorMappingInput = z.infer<typeof wclActorMappingSchema>;
+export const wclActorMappingResultSchema = z.object({ updated: z.number().int().nonnegative() });
 
 export const applyWclSuggestionsSchema = z.object({
   statuses: z
@@ -784,6 +842,7 @@ export const applyWclSuggestionsSchema = z.object({
     .max(100),
 });
 export type ApplyWclSuggestionsInput = z.infer<typeof applyWclSuggestionsSchema>;
+export const applyWclSuggestionsResultSchema = z.object({ applied: z.number().int().nonnegative() });
 
 export const wclReportSummarySchema = z.object({
   id: idSchema,
@@ -794,6 +853,7 @@ export const wclReportSummarySchema = z.object({
   createdAt: isoDateTimeSchema,
 });
 export const wclReportListSchema = z.array(wclReportSummarySchema);
+export const wclReportRegistrationResultSchema = z.object({ reportId: idSchema, jobId: z.string() });
 export const wclReportDetailSchema = wclReportSummarySchema.extend({
   activityId: idSchema,
   region: z.literal("CN"),
@@ -856,6 +916,12 @@ export const contactSettingSchema = z
   .passthrough();
 export const toolLinkSchema = z.object({ name: z.string(), url: z.string().url(), description: z.string().optional() });
 export const toolLinksSettingSchema = z.object({ links: z.array(toolLinkSchema).default([]) }).passthrough();
+export const publicSiteSettingSchema = z.union([
+  guildProfileSchema,
+  recruitmentSettingSchema,
+  contactSettingSchema,
+  toolLinksSettingSchema,
+]);
 export const wclGuildProgressSettingSchema = z.object({
   guildId: z.number().int().positive(),
   guildName: z.string().trim().min(1).max(128),
@@ -1116,6 +1182,7 @@ export const strategyTaskCatalogSchema = z.object({
   ),
 });
 export const strategyTaskTypeSchema = z.object({ id: z.number().int(), code: z.string(), label: z.string() });
+export const strategyTaskTypeCreateResultSchema = strategyTaskTypeSchema;
 export const positioningColorSchema = z.enum(["red", "orange", "yellow", "green", "blue", "purple", "white", "black"]);
 export const positioningShapeSchema = z.discriminatedUnion("type", [
   z.object({
@@ -1198,6 +1265,7 @@ export const gameSpellSchema = z.object({
   sourceType: z.enum(["ENCOUNTER", "PLAYER"]),
 });
 export const gameSpellStatusSchema = z.object({ isActive: z.boolean() });
+export const gameSpellStatusResultSchema = z.object({ id: z.number().int(), isActive: z.boolean() });
 
 export const raidProgressPlanListSchema = z.array(
   z.object({
@@ -1236,6 +1304,7 @@ export const raidProgressPlanListSchema = z.array(
     ),
   }),
 );
+export const raidProgressPlanCreateResultSchema = z.object({ id: idSchema, name: z.string() });
 export const raidEpicTimelineSchema = raidProgressPlanListSchema.element.nullable();
 export const publishedRaidStrategySchema = z.array(
   z.object({
@@ -1370,6 +1439,80 @@ export const activityStrategySnapshotSchema = z.object({
     .nullable(),
 });
 export const activityStrategySnapshotsSchema = z.array(activityStrategySnapshotSchema);
+export const activitySnapshotBlockSchema = z.object({
+  id: idSchema,
+  type: z.string(),
+  title: z.string(),
+  orderIndex: z.number().int(),
+  config: z.record(z.string(), z.unknown()).nullable(),
+  markdown: z.string().nullable(),
+});
+export const activitySnapshotSlotSchema = z.object({
+  slotKey: z.string(),
+  label: z.string(),
+  groupNo: z.number().int().min(1).max(8).nullable(),
+  positionNo: z.number().int().min(1).max(5).nullable(),
+  signupId: idSchema.nullable(),
+  userName: z.string().nullable(),
+  characterName: z.string().nullable(),
+  realmName: z.string().nullable(),
+  classId: z.number().int().nullable(),
+  className: z.string().nullable(),
+  specName: z.string().nullable(),
+});
+export const activitySnapshotTaskSchema = z.object({
+  id: idSchema,
+  executorSignupId: idSchema.nullable(),
+  fallbackSignupId: idSchema.nullable(),
+  targetSignupId: idSchema.nullable(),
+  people: strategyTaskPeopleSchema.nullable(),
+  taskTypeId: z.number().int(),
+  taskTypeCode: z.string(),
+  taskTypeLabel: z.string(),
+  kind: z.enum(["SEQUENCE", "TIMELINE"]),
+  orderIndex: z.number().int(),
+  label: z.string(),
+  encounterSpellId: z.number().int().nullable(),
+  encounterSpellName: z.string().nullable(),
+  playerSpellId: z.number().int().nullable(),
+  playerSpellName: z.string().nullable(),
+  executorSlotKey: z.string().nullable(),
+  targetSlotKey: z.string().nullable(),
+  fallbackSlotKey: z.string().nullable(),
+  notes: z.string().nullable(),
+  repeatRule: z.string().nullable(),
+  offsetMs: z.number().int().nullable(),
+  windowMs: z.number().int().nullable(),
+  phaseLabel: z.string().nullable(),
+  occurrence: z.number().int().nullable(),
+  reminderMs: z.number().int().nullable(),
+});
+export const activityTacticSnapshotSchema = z.object({
+  targetId: idSchema,
+  bossId: idSchema,
+  bossName: z.string(),
+  orderIndex: z.number().int(),
+  strategyName: z.string(),
+  sourceVersionId: idSchema.nullable(),
+  snapshot: z
+    .object({
+      id: idSchema,
+      status: z.enum(["EDITING", "LOCKED"]),
+      revision: z.number().int().min(1),
+      assignmentMode: z.string(),
+      lockedAt: isoDateTimeSchema.nullable(),
+      tasks: z.array(activitySnapshotTaskSchema),
+      blocks: z.array(activitySnapshotBlockSchema),
+      slots: z.array(activitySnapshotSlotSchema),
+    })
+    .nullable(),
+});
+export const activityTacticSnapshotListSchema = z.array(activityTacticSnapshotSchema);
+export const activitySnapshotSaveResultSchema = z.object({
+  snapshotId: idSchema,
+  revision: z.number().int().positive(),
+  updated: z.literal(true).optional(),
+});
 export const activityStrategyAssignmentsSchema = z
   .object({
     revision: z.number().int().min(1),
@@ -1474,6 +1617,42 @@ export const bossStrategyManagementListSchema = z.array(
     ),
   }),
 );
+export const bossStrategyCreateResultSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  draftVersionId: idSchema.nullable(),
+});
+export const bossStrategyUpdateResultSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  description: z.string().nullable(),
+});
+export const bossStrategyDefaultResultSchema = z.object({
+  strategyId: idSchema,
+  bossId: idSchema,
+  defaultStrategyId: idSchema.nullable(),
+});
+export const bossStrategyVersionCreateResultSchema = z.object({ id: idSchema, versionNo: z.number().int() });
+export const bossStrategyVersionPublishResultSchema = z.object({
+  id: idSchema,
+  versionNo: z.number().int(),
+  status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
+});
+export const strategyVersionPublishSchema = z.object({ makeDefault: z.boolean().optional() });
+export const bossStrategyStatusResultSchema = z.object({ id: idSchema, status: z.enum(["ACTIVE", "ARCHIVED"]) });
+export const raidSnapshotSaveResultSchema = z.object({
+  snapshotId: idSchema,
+  revision: z.number().int().positive(),
+  updated: z.literal(true).optional(),
+});
+export const raidProgressSyncEnqueueResultSchema = z.object({ jobId: z.string(), followUpJobIds: z.array(z.string()) });
+export const raidProgressSyncStatusSchema = z.object({
+  jobId: z.string(),
+  state: z.string(),
+  progress: z.unknown().nullable(),
+  result: z.unknown().nullable(),
+  failedReason: z.string().nullable(),
+});
 export const strategyMutationResultSchema = z.object({ id: idSchema }).passthrough();
 export const strategyStatusResultSchema = z.object({ id: idSchema, status: z.string() });
 
@@ -1535,5 +1714,8 @@ export const healthResponseSchema = z.object({
   status: z.literal("ok"),
   service: z.literal("ttz-api"),
   timestamp: z.string().datetime(),
+});
+export const healthReadyResponseSchema = healthResponseSchema.extend({
+  dependencies: z.object({ database: z.literal("ok") }),
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;

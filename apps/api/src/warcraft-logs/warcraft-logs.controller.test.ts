@@ -1,3 +1,4 @@
+import { wclReportDetailSchema, wclReportListSchema } from "@ttz/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../database/prisma.service";
 import { WarcraftLogsController } from "./warcraft-logs.controller";
@@ -26,7 +27,9 @@ describe("WCL attendance confirmation", () => {
       {} as never,
     );
 
-    await expect(controller.list(member(), "2")).resolves.toEqual([
+    const result = await controller.list(member(), "2");
+    expect(wclReportListSchema.parse(result)).toEqual(result);
+    await expect(Promise.resolve(result)).resolves.toEqual([
       {
         id: "9",
         reportCode: "AbCdEf123",
@@ -82,6 +85,7 @@ describe("WCL attendance confirmation", () => {
 
     const result = await controller.get(member(), "1");
 
+    expect(wclReportDetailSchema.parse(result)).toEqual(result);
     expect(result.summary).toEqual({ fightCount: 10 });
     expect(result.actors[0]).toEqual({
       actorId: "7",

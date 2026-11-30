@@ -1,3 +1,4 @@
+import { attendanceRecordListSchema, attendanceSummarySchema } from "@ttz/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthUser } from "../auth/auth.types";
 import type { PrismaService } from "../database/prisma.service";
@@ -23,6 +24,7 @@ describe("AttendanceService visibility", () => {
       }),
     );
     expect(result).toMatchObject({ activityCount: 1, effectiveCount: 1, rate: 1 });
+    expect(attendanceSummarySchema.parse(result)).toEqual(result);
   });
 
   it("shows all activity attendance records to members while hiding manager notes", async () => {
@@ -54,6 +56,7 @@ describe("AttendanceService visibility", () => {
     expect(result.records.map((record) => record.userId)).toEqual(["8", "9"]);
     expect(result.records.every((record) => record.note === null)).toBe(true);
     expect(result.canManage).toBe(false);
+    expect(attendanceRecordListSchema.parse(result)).toEqual(result);
   });
 });
 
