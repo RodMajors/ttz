@@ -1,0 +1,327 @@
+apps/web/src/app/(main)/dashboard/activities/[id]/activity-detail-screen.tsx
+  h_1dc22111645538 742,745
+  h_1dc22111645538 724-741,743-744,746-748
+.github/workflows/ci.yml
+  s_d0b0c16abfe273::t_85d6283a59e013 12-15,26-27,30
+.husky/pre-commit
+  s_d0b0c16abfe273::t_2ad5a5e9eaca3e 3
+README.md
+  s_d0b0c16abfe273::t_04a31636db525c 1,3,10-13,15-20,23,25,27,29-32,34,38,42,44,47-49,51-52,54-56,59-61,63,65
+apps/api/package.json
+  s_d0b0c16abfe273::t_dbb20e8693be8c 1-44
+apps/api/scripts/bundle.mjs
+  s_d0b0c16abfe273::t_3ad1f3ffa7d1c4 1-16
+apps/api/scripts/seed-local-admin.ts
+  s_d0b0c16abfe273::t_3010a216f48abc 1-57
+apps/api/scripts/sync-wcl-reference-data.ts
+  s_d0b0c16abfe273::t_319f693e5c0330 1-15
+apps/api/src/activities/__tests__/activities.openapi.test.ts
+  s_d0b0c16abfe273::t_756d246e575016 1-73
+apps/api/src/activities/__tests__/activity-bulk-confirm.test.ts
+  s_d0b0c16abfe273::t_71b3fbb66e1e84 1-55
+apps/api/src/activities/__tests__/activity-create.test.ts
+  s_d0b0c16abfe273::t_932f56996e158b 1-79
+apps/api/src/activities/__tests__/activity-detail.test.ts
+  s_d0b0c16abfe273::t_91295e8f080a96 1-139
+apps/api/src/activities/__tests__/activity-lifecycle.test.ts
+  s_d0b0c16abfe273::t_5ffc8c58dc4e1b 1-31
+apps/api/src/activities/__tests__/activity-list.test.ts
+  s_d0b0c16abfe273::t_5c9197d827fe8f 1-60
+apps/api/src/activities/__tests__/activity-raid-snapshot.test.ts
+  s_d0b0c16abfe273::t_24a3619a0c203c 1-171
+apps/api/src/activities/__tests__/activity-rules.test.ts
+  s_d0b0c16abfe273::t_397a7abf989460 1-122
+apps/api/src/activities/__tests__/activity-strategy-assignment.test.ts
+  s_d0b0c16abfe273::t_b4f6bf48995cf9 1-325
+apps/api/src/activities/__tests__/activity-team-layout.test.ts
+  s_d0b0c16abfe273::t_e15d6fd12084e3 1-155
+apps/api/src/activities/__tests__/roster-privacy.test.ts
+  s_d0b0c16abfe273::t_eb171742a22a11 1-84
+apps/api/src/activities/__tests__/signup-decision-race.test.ts
+  s_d0b0c16abfe273::t_2bbc603589d9dc 1-103
+apps/api/src/activities/__tests__/signup-policy.test.ts
+  s_d0b0c16abfe273::t_b9cb0919811cc9 1-27
+apps/api/src/activities/__tests__/signup-race.test.ts
+  s_d0b0c16abfe273::t_ba9b12b2683da8 1-41
+apps/api/src/activities/activities.module.ts
+  s_d0b0c16abfe273::t_b2f58df9235f5e 1-6
+apps/api/src/activities/activity.constants.ts
+  s_d0b0c16abfe273::t_1e3ce8d5449f1d 1-36
+apps/api/src/activities/controller/activities.controller.ts
+  s_d0b0c16abfe273::t_04602f6c31e786 1-285
+apps/api/src/activities/controller/openapi.ts
+  s_d0b0c16abfe273::t_69236229a3e973 1-43
+apps/api/src/activities/service/activities.service.ts
+  s_d0b0c16abfe273::t_9c7a05abc73907 1-1621
+apps/api/src/activities/service/activity-lifecycle.ts
+  s_d0b0c16abfe273::t_8b8929eed35fc1 1-20
+apps/api/src/activities/service/signup-policy.ts
+  s_d0b0c16abfe273::t_af203f840869f3 1-13
+apps/api/src/announcements/__tests__/announcements.controller.test.ts
+  s_d0b0c16abfe273::t_bfd5b127819c75 1-64
+apps/api/src/announcements/__tests__/announcements.openapi.test.ts
+  s_d0b0c16abfe273::t_2c96d9c7f3398c 1-66
+apps/api/src/announcements/__tests__/announcements.service.test.ts
+  s_d0b0c16abfe273::t_1aff71960e4683 1-157
+apps/api/src/announcements/announcement.constants.ts
+  s_d0b0c16abfe273::t_bf27cf35fa4f5c 1-20
+apps/api/src/announcements/announcements.module.ts
+  s_d0b0c16abfe273::t_fc861207c7227f 1-6
+apps/api/src/announcements/controller/announcements.controller.ts
+  s_d0b0c16abfe273::t_197906e4aedfa1 1-110
+apps/api/src/announcements/dto/announcement.dto.ts
+  s_d0b0c16abfe273::t_f773219528f069 1-103
+apps/api/src/announcements/service/announcements.service.ts
+  s_d0b0c16abfe273::t_78f12a7f9afe64 1-197
+apps/api/src/app.module.ts
+  s_d0b0c16abfe273::t_0b29c5000cf853 1-44
+apps/api/src/attendance/attendance.controller.ts
+  s_d0b0c16abfe273::t_fc607d6357eb23 1-49
+apps/api/src/attendance/attendance.module.ts
+  s_d0b0c16abfe273::t_86403f09583ed6 1-5
+apps/api/src/attendance/attendance.service.test.ts
+  s_d0b0c16abfe273::t_612b410827713b 1-75
+apps/api/src/attendance/attendance.service.ts
+  s_d0b0c16abfe273::t_5ae81edea0ab40 1-170
+apps/api/src/auth/approved-member.guard.ts
+  s_d0b0c16abfe273::t_95765c8e7d2f65 1-21
+apps/api/src/auth/auth.controller.ts
+  s_d0b0c16abfe273::t_dc707d4cc29f72 1-199
+apps/api/src/auth/auth.decorators.ts
+  s_d0b0c16abfe273::t_1ff24d02f808f9 1-17
+apps/api/src/auth/auth.module.ts
+  s_d0b0c16abfe273::t_69b3df14290e4d 1-7
+apps/api/src/auth/auth.service.test.ts
+  s_d0b0c16abfe273::t_53f61d9c59bd22 1-252
+apps/api/src/auth/auth.service.ts
+  s_d0b0c16abfe273::t_7b8c3ff1692589 1-311
+apps/api/src/auth/auth.types.ts
+  s_d0b0c16abfe273::t_091cb09d465db2 1-22
+apps/api/src/auth/avatar-storage.service.test.ts
+  s_d0b0c16abfe273::t_a6f457e176095b 1-20
+apps/api/src/auth/avatar-storage.service.ts
+  s_d0b0c16abfe273::t_d8d03a84ea699b 1-68
+apps/api/src/auth/local-dev-auth.constants.ts
+  s_d0b0c16abfe273::t_e9b09d4489c6f7 1
+apps/api/src/auth/privilege.guard.ts
+  s_d0b0c16abfe273::t_fa11781b8b2659 1-21
+apps/api/src/auth/session-auth.guard.ts
+  s_d0b0c16abfe273::t_bb188cf2c8b9d2 1-86
+apps/api/src/common/api-exception.filter.ts
+  s_d0b0c16abfe273::t_a12e183df526d3 1-25
+apps/api/src/common/api.interceptor.ts
+  s_d0b0c16abfe273::t_7b22edd927cc94 1-19
+apps/api/src/common/asset-url.test.ts
+  s_d0b0c16abfe273::t_264451447814d4 1-23
+apps/api/src/common/asset-url.ts
+  s_d0b0c16abfe273::t_9489ad9edaa9fe 1-9
+apps/api/src/common/request-id.middleware.ts
+  s_d0b0c16abfe273::t_b1807ad34067fc 1-15
+apps/api/src/common/zod-validation.pipe.ts
+  s_d0b0c16abfe273::t_08ee8847b0c1f4 1-18
+apps/api/src/database/database.module.ts
+  s_d0b0c16abfe273::t_c8403c37e698d4 1-6
+apps/api/src/database/prisma.service.ts
+  s_d0b0c16abfe273::t_409a7c08a89e43 1-9
+apps/api/src/health.controller.ts
+  s_d0b0c16abfe273::t_db528ae891c04a 1-39
+apps/api/src/main.ts
+  s_d0b0c16abfe273::t_2705cfdecfc626 1-37
+apps/api/src/members/characters.service.test.ts
+  s_d0b0c16abfe273::t_ddaf178dadad87 1-136
+apps/api/src/members/characters.service.ts
+  s_d0b0c16abfe273::t_422663afaefc8b 1-284
+apps/api/src/members/members.controller.test.ts
+  s_d0b0c16abfe273::t_2bc8f2111f2d3e 1-203
+apps/api/src/members/members.controller.ts
+  s_d0b0c16abfe273::t_f6705d4f34c0f3 1-408
+apps/api/src/members/members.module.ts
+  s_d0b0c16abfe273::t_c5fbbc5d9a2094 1-7
+apps/api/src/members/public-member.ts
+  s_d0b0c16abfe273::t_728d3bf99d336f 1-34
+apps/api/src/public/public.controller.test.ts
+  s_d0b0c16abfe273::t_cef32a0f986a7f 1-43
+apps/api/src/public/public.controller.ts
+  s_d0b0c16abfe273::t_5541687030db4d 1-105
+apps/api/src/public/public.module.ts
+  s_d0b0c16abfe273::t_bdc25832d19534 1-4
+apps/api/src/raid-progress/activity-tactics.test.ts
+  s_d0b0c16abfe273::t_c33e0841c84007 1-117
+apps/api/src/raid-progress/activity-tactics.ts
+  s_d0b0c16abfe273::t_1b0f381c5c0814 1-125
+apps/api/src/raid-progress/raid-progress.controller.ts
+  s_d0b0c16abfe273::t_d1710b2565a1cc 1-225
+apps/api/src/raid-progress/raid-progress.module.ts
+  s_d0b0c16abfe273::t_a9e988a4f27917 1-11
+apps/api/src/raid-progress/raid-progress.queue.test.ts
+  s_d0b0c16abfe273::t_48f2677ce5b4cc 1-80
+apps/api/src/raid-progress/raid-progress.queue.ts
+  s_d0b0c16abfe273::t_2b3868cc0762bc 1-114
+apps/api/src/raid-progress/raid-progress.service.test.ts
+  s_d0b0c16abfe273::t_f4e6ec8175fb2e 1-450
+apps/api/src/raid-progress/raid-progress.service.ts
+  s_d0b0c16abfe273::t_43c1532edffff3 1-1413
+apps/api/src/raid-progress/strategy-requirements.ts
+  s_d0b0c16abfe273::t_03b4c5c39d2afc 1-50
+apps/api/src/warcraft-logs/warcraft-logs.controller.test.ts
+  s_d0b0c16abfe273::t_c466bce939766e 1-170
+apps/api/src/warcraft-logs/warcraft-logs.controller.ts
+  s_d0b0c16abfe273::t_7b415f39d665a1 1-282
+apps/api/src/warcraft-logs/warcraft-logs.module.ts
+  s_d0b0c16abfe273::t_34db1bd3a84671 1-12
+apps/api/src/warcraft-logs/wcl-auth.controller.ts
+  s_d0b0c16abfe273::t_6854ab9dc418dd 1-49
+apps/api/src/warcraft-logs/wcl-binding.service.test.ts
+  s_d0b0c16abfe273::t_cd53445b6b0cca 1-169
+apps/api/src/warcraft-logs/wcl-binding.service.ts
+  s_d0b0c16abfe273::t_bd05761417fea3 1-409
+apps/api/src/warcraft-logs/wcl-queue.service.ts
+  s_d0b0c16abfe273::t_34b0abe7d39db9 1-37
+apps/api/tsconfig.build.json
+  s_d0b0c16abfe273::t_efdc4bce92fe6b 1-4
+apps/api/tsconfig.json
+  s_d0b0c16abfe273::t_d05e771c7a9e89 1-17
+apps/api/vitest.config.mts
+  s_d0b0c16abfe273::t_5c5afbd3ef39ce 1-7
+apps/web/AGENTS.md
+  s_d0b0c16abfe273::t_2c1db84bc1b99d 35,50
+apps/web/CONTRIBUTING.md
+  s_d0b0c16abfe273::t_9e0fe8245fabf5 28
+apps/worker/package.json
+  s_d0b0c16abfe273::t_0e99d88b89ac2b 1-25
+apps/worker/scripts/bundle.mjs
+  s_d0b0c16abfe273::t_266f84e53f6f55 1-16
+apps/worker/src/main.ts
+  s_d0b0c16abfe273::t_f32173acefd01c 1-217
+apps/worker/src/raid-progress-sync.test.ts
+  s_d0b0c16abfe273::t_468b415a2e5fe1 1-70
+apps/worker/src/raid-progress-sync.ts
+  s_d0b0c16abfe273::t_e2b1a82f086a57 1-411
+apps/worker/tsconfig.json
+  s_d0b0c16abfe273::t_9b3ac68ab82dc2 1-11
+biome.json
+  s_d0b0c16abfe273::t_b3bf4b98f02d3b 25
+docs/backend/backend-architecture-review.md
+  s_d0b0c16abfe273::t_8efd06ce7467bc 1-103
+docs/backend/backend-structure-refactor-assessment.md
+  s_d0b0c16abfe273::t_5683a4ae37ee70 1-163
+docs/monorepo-migration.md
+  s_d0b0c16abfe273::t_4a92483042ee75 1-22
+packages/config/package.json
+  s_d0b0c16abfe273::t_8b8483319480ba 1-19
+packages/config/src/index.ts
+  s_d0b0c16abfe273::t_30736a3ea5c5a4 1-50
+packages/config/tsconfig.json
+  s_d0b0c16abfe273::t_3f01aca7fcc355 1-11
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_7ed57a7398a68d 200,677,854,856-858,860,1396-1434,1440
+packages/database/package.json
+  s_d0b0c16abfe273::t_1073d790ae216f 1-23
+packages/database/prisma/legacy-migrations/20261112234500_auth_sessions/migration.sql
+  s_d0b0c16abfe273::t_a84c28c0289878 1-25
+packages/database/prisma/legacy-migrations/20261113010000_wcl_attendance_suggestions/migration.sql
+  s_d0b0c16abfe273::t_28d00dda84756c 1-21
+packages/database/prisma/legacy-migrations/20261113020000_attendance_manual_confirmation/migration.sql
+  s_d0b0c16abfe273::t_ab1c8dba1f013f 1-6
+packages/database/prisma/migrations/20261101000000_local_schema_baseline/migration.sql
+  s_d0b0c16abfe273::t_3d881bfffb96dd 1-547
+packages/database/prisma/migrations/20261112234500_auth_sessions/migration.sql
+  s_d0b0c16abfe273::t_1ae3303a03fdc2 1-25
+packages/database/prisma/migrations/20261113010000_wcl_attendance_suggestions/migration.sql
+  s_d0b0c16abfe273::t_14e296929fa6d2 1-21
+packages/database/prisma/migrations/20261113020000_attendance_manual_confirmation/migration.sql
+  s_d0b0c16abfe273::t_a9e69d92dc8365 1-6
+packages/database/prisma/migrations/20261116000000_character_identity_and_wcl_links/migration.sql
+  s_d0b0c16abfe273::t_8fea76b9455858 1-99
+packages/database/prisma/migrations/20261117000000_wcl_reference_data_and_character_profile/migration.sql
+  s_d0b0c16abfe273::t_b02c16e87da74b 1-93
+packages/database/prisma/migrations/20261117010000_correct_faction_and_column_comments/migration.sql
+  s_d0b0c16abfe273::t_2bf19c9887d29f 1-252
+packages/database/prisma/migrations/20261119084607_activity_phase1/migration.sql
+  s_d0b0c16abfe273::t_f0cb60111b49d4 1-345
+packages/database/prisma/migrations/20261119093000_raid_progress_configuration/migration.sql
+  s_d0b0c16abfe273::t_77d86826672837 1-28
+packages/database/prisma/migrations/20261119094000_activity_phase1_comments/migration.sql
+  s_d0b0c16abfe273::t_f4b8722ab3a6e0 1-168
+packages/database/prisma/migrations/20261120120000_automatic_raid_progress/migration.sql
+  s_d0b0c16abfe273::t_4096b9a620d842 1-9
+packages/database/prisma/migrations/20261120150000_cross_season_fight_evidence/migration.sql
+  s_d0b0c16abfe273::t_34bb59fa85150c 1-4
+packages/database/prisma/migrations/20261120180000_single_progress_plan_and_boss_exclusion/migration.sql
+  s_d0b0c16abfe273::t_1f6cd10d7cefa0 1-73
+packages/database/prisma/migrations/20261121010000_wcl_fight_progress_phases/migration.sql
+  s_d0b0c16abfe273::t_ce2a55a354e731 1-11
+packages/database/prisma/migrations/20261121020000_activity_strategy_team_roster/migration.sql
+  s_d0b0c16abfe273::t_e5949fccdb684f 1-29
+packages/database/prisma/migrations/20261121030000_strategy_task_timeline/migration.sql
+  s_d0b0c16abfe273::t_66821166091f1c 1-103
+packages/database/prisma/migrations/20261122090000_strategy_requirements_and_assignments/migration.sql
+  s_d0b0c16abfe273::t_893150075399a7 1-22
+packages/database/prisma/migrations/20261122110000_activity_team_layout/migration.sql
+  s_d0b0c16abfe273::t_06d209299668a9 1-142
+packages/database/prisma/migrations/20261122120000_activity_team_layout_review/migration.sql
+  s_d0b0c16abfe273::t_d4a27c7261974b 1-23
+packages/database/prisma/migrations/20261123021430_local_reset/migration.sql
+  s_d0b0c16abfe273::t_ca905eeeb383ff 1-2
+packages/database/prisma/migrations/20261124100000_optional_activity_roster_guidance/migration.sql
+  s_d0b0c16abfe273::t_13ab9d0f2baa97 1-3
+packages/database/prisma/migrations/20261124130000_boss_scoped_strategies/migration.sql
+  s_d0b0c16abfe273::t_72cf2059758459 1-38
+packages/database/prisma/migrations/migration_lock.toml
+  s_d0b0c16abfe273::t_45846efcae6827 1-3
+packages/database/prisma/schema.prisma
+  s_d0b0c16abfe273::t_6dd717a42ed346 1-1213
+packages/database/scripts/validate.mjs
+  s_d0b0c16abfe273::t_b943b6438426c3 1-13
+packages/database/src/index.ts
+  s_d0b0c16abfe273::t_e8893718d79802 1
+packages/warcraft-logs/package.json
+  s_d0b0c16abfe273::t_793dbeeb668ef8 1-19
+packages/warcraft-logs/src/index.test.ts
+  s_d0b0c16abfe273::t_2116eed201afd5 1-460
+packages/warcraft-logs/src/index.ts
+  s_d0b0c16abfe273::t_d907d3ec6151e7 1-514
+packages/warcraft-logs/tsconfig.json
+  s_d0b0c16abfe273::t_56be8c2006389c 1-12
+pnpm-lock.yaml
+  s_d0b0c16abfe273::t_8c67b73422c334 182-257,419-456,467-488,723-733,738-740,754-909,1174-1176,1196-1202,1211-1313,1381-1413,2123-2127,2129-2133,2135-2139,2141-2145,2147-2151,2153-2157,2159-2164,2166-2264,2283-2285,2398-2404,2450-2458,2486-2497,2501-2503,2513-2518,2537-2545,2558-2590,2631-2633,2637-2639,2644-2654,2659-2664,2669-2674,2687-2693,2707-2715,2720-2743,2751-2753,2761-2764,2775-2784,2806-2809,2837-2840,2844-2859,2875-2896,2900-2927,2936-2940,2992-2995,3027-3030,3051-3065,3070-3072,3098-3109,3114-3123,3149-3159,3172-3190,3194-3198,3203-3205,3211-3217,3229-3245,3257-3259,3275-3277,3282-3285,3290-3293,3302-3315,3320-3323,3328-3335,3356-3359,3368-3371,3380-3386,3391-3394,3398-3409,3419-3426,3440-3446,3454-3456,3467-3470,3475-3478,3530-3532,3545-3547,3571-3577,3590-3596,3608-3613,3622-3625,3645-3647,3727-3730,3739-3741,3746-3749,3762-3768,3775-3778,3782-3793,3820-3835,3861-3871,3877-3892,3920-3930,3943-3958,3963-3979,4026-4029,4049-4060,4072-4074,4095-4098,4107-4116,4124-4134,4143-4149,4166-4176,4291-4298,4311-4318,4327-4329,4350-4352,4367-4375,4383-4395,4403-4407,4413-4420,4424-4426,4453-4471,4504-4507,4519-4539,4544-4547,4560-4562,4590-4596,4610-4612,4635-4637,4641-4643,4648-4655,4660-4671,4675-4678,4700-4702,4706-4713,4721-4723,4728-4735,4741-4748,4775-4778,4783-4786,4793-4795,4831-4834,4841-4843,4853-4936,4950-4962,4975-4977,5302-5307,5312-5317,5339-5419,5421,5571-5572,5597-5600,5610-5689,5728-5764,6534-6587,6665-6669,6756-6764,6797-6810,6835-6851,6856-6857,6870-6873,6890-6900,6909-6954,6984-6985,6988-6989,6994-7001,7006-7009,7012-7015,7024-7041,7058-7068,7073-7103,7108-7109,7117-7118,7125-7134,7155-7156,7181-7184,7187-7201,7221-7232,7235-7276,7281-7284,7331-7334,7351-7352,7366-7373,7376-7377,7396-7403,7406-7418,7442-7447,7460-7476,7479-7507,7510-7511,7514-7519,7549-7589,7604-7605,7616-7617,7620-7629,7635-7645,7655-7669,7672-7673,7680-7684,7697-7709,7714-7718,7726-7738,7743-7744,7747-7756,7777-7790,7797-7802,7807-7808,7816-7827,7830-7831,7860-7861,7868-7869,7886-7889,7901-7906,7913-7916,7925-7931,7938-7939,7997-7998,8008-8009,8015-8023,8034-8039,8046-8047,8060-8065,8092-8103,8120-8141,8144-8156,8188-8196,8208-8219,8222-8237,8297-8298,8309-8316,8323-8328,8351-8356,8363-8371,8379-8390,8398-8404,8470-8483,8604-8611,8640-8645,8652-8653,8670-8671,8683-8714,8721-8730,8735-8736,8739-8763,8766-8767,8857-8886,8909-8910,8919-8940,8943-8944,8959-8962,8988-8993,9001-9004,9020-9021,9024-9025,9028-9034,9039-9053,9056-9057,9087-9088,9091-9100,9112-9113,9116-9126,9129-9134,9164-9165,9168-9169,9176-9180,9206-9207,9217-9222,9250-9292,9303-9327,9338-9339
+pnpm-workspace.yaml
+  s_d0b0c16abfe273::t_330f407a585969 2-10
+turbo.json
+  s_d0b0c16abfe273::t_51e42f861d9283 4,9
+.gitignore
+  h_1dc22111645538 7,11-12,19
+apps/api/.env.example
+  h_1dc22111645538 1-31
+apps/miniapp/README.md
+  h_1dc22111645538 9
+apps/web/src/app/(main)/dashboard/raid-progress/raid-progress-screen.tsx
+  h_1dc22111645538 11,241
+apps/worker/.env.example
+  h_1dc22111645538 1-13
+package.json
+  h_1dc22111645538 2,7,16-22,34-37
+packages/database/.env.example
+  h_1dc22111645538 1-3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bbca1db340afaa266a5073dbf5ab6ca4c5b0b121",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "unknown"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
