@@ -238,7 +238,7 @@ function PlanTable({ plan }: { plan: Plan }) {
       <CardHeader className="relative isolate overflow-hidden">
         <CardTitle className="flex items-center gap-2 justify-center">
           {plan.raidIcon ? (
-            <Image
+            <GameIcon
               src={plan.raidIcon ?? undefined}
               alt=""
               onError={(event) => {
