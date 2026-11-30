@@ -32,7 +32,7 @@ Do not modify files inside `src/components/ui/` or `src/components/calendar/`. K
 
 ## Setup
 
-This workspace uses pnpm from the repository root.
+This monorepo uses pnpm from the repository root. The NestJS API and Worker live in `apps/api` and `apps/worker`.
 
 ```bash
 pnpm install
@@ -47,7 +47,7 @@ pnpm --filter @ttz/web typecheck
 pnpm --filter @ttz/web check
 ```
 
-The repository CI and Husky hooks run the relevant type and build checks. API behavior is tested in the separate ttz-server repository.
+The monorepo CI and Husky hooks run shared validation. API tests live in `apps/api` and can be run with `pnpm --filter @ttz/api test`.
 
 ## Co-location-based structure
 

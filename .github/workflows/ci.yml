@@ -9,6 +9,10 @@ jobs:
   validate:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      DATABASE_URL: mysql://user:password@127.0.0.1:3306/ttz_test
+      REDIS_URL: redis://127.0.0.1:6379
+      REDIS_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -19,8 +23,11 @@ jobs:
           node-version: 26.13.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm db:validate
       - run: pnpm typecheck
       - run: pnpm check
+      - run: pnpm test
       - run: pnpm build
         env:
           NEXT_PUBLIC_API_BASE_URL: http://localhost:3001/api

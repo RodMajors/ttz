@@ -1,10 +1,10 @@
 {
-  "name": "ttz-frontend",
+  "name": "ttz-monorepo",
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.18.0",
   "engines": {
-    "node": ">=26.13.1"
+    "node": ">=26.13.1 <27"
   },
   "scripts": {
     "build": "turbo run build",
@@ -13,6 +13,13 @@
     "format": "turbo run format",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:generate": "pnpm --filter @ttz/database generate",
+    "db:validate": "pnpm --filter @ttz/database check",
+    "db:migrate": "pnpm --filter @ttz/database migrate:dev",
+    "db:migrate:status": "pnpm --filter @ttz/database migrate:status",
+    "db:migrate:baseline": "pnpm --filter @ttz/database migrate:baseline",
+    "wcl:sync-reference-data": "pnpm --filter @ttz/api sync:wcl-reference-data",
     "prepare": "husky"
   },
   "devDependencies": {
@@ -24,6 +31,9 @@
   "lint-staged": {
     "apps/web/src/**/*.{js,ts,jsx,tsx}": "./node_modules/.bin/biome check --write --no-errors-on-unmatched",
     "apps/miniapp/**/*.ts": "./node_modules/.bin/biome check --write --no-errors-on-unmatched",
-    "packages/contracts/**/*.{js,ts}": "./node_modules/.bin/biome check --write --no-errors-on-unmatched"
+    "packages/contracts/**/*.{js,ts}": "./node_modules/.bin/biome check --write --no-errors-on-unmatched",
+    "apps/api/**/*.{js,mjs,ts}": "./node_modules/.bin/biome check --write --no-errors-on-unmatched",
+    "apps/worker/**/*.{js,mjs,ts}": "./node_modules/.bin/biome check --write --no-errors-on-unmatched",
+    "packages/{config,database,warcraft-logs}/**/*.{js,mjs,ts}": "./node_modules/.bin/biome check --write --no-errors-on-unmatched"
   }
 }

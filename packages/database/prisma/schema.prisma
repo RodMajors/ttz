@@ -1,0 +1,1213 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                                                                      BigInt                        @id @default(autoincrement()) @db.UnsignedBigInt
+  name                                                                    String?                       @db.VarChar(255)
+  wxNickname                                                              String?                       @map("wx_nickname") @db.VarChar(255)
+  guildNickname                                                           String?                       @map("guild_nickname") @db.VarChar(255)
+  openid                                                                  String                        @unique(map: "uk_openid") @db.VarChar(128)
+  unionid                                                                 String?                       @db.VarChar(128)
+  avatar                                                                  String?                       @db.VarChar(255)
+  privilege                                                               Int                           @default(0) @db.TinyInt
+  isApproved                                                              Int                           @default(0) @map("is_approved") @db.TinyInt
+  reviewedBy                                                              BigInt?                       @map("reviewed_by") @db.UnsignedBigInt
+  reviewedAt                                                              DateTime?                     @map("reviewed_at") @db.DateTime(0)
+  rejectReason                                                            String?                       @map("reject_reason") @db.VarChar(255)
+  remark                                                                  String?                       @db.VarChar(255)
+  status                                                                  Int                           @default(1) @db.TinyInt
+  last_login_at                                                           DateTime?                     @db.DateTime(0)
+  createdAt                                                               DateTime                      @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt                                                               DateTime                      @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  activities                                                              Activity[]
+  activity_signups_activity_signups_handled_byTousers                     ActivitySignup[]              @relation("activity_signups_handled_byTousers")
+  signups                                                                 ActivitySignup[]
+  announcementsCreated                                                    Announcement[]                @relation("AnnouncementCreatedBy")
+  announcementsUpdated                                                    Announcement[]                @relation("AnnouncementUpdatedBy")
+  attendance_records_attendance_records_recorded_byTousers                AttendanceRecord[]            @relation("attendance_records_recorded_byTousers")
+  attendanceRecords                                                       AttendanceRecord[]
+  authSessions                                                            AuthSession[]
+  characters                                                              Character[]
+  guild_group_members_guild_group_members_added_byTousers                 GuildGroupMember[]            @relation("guild_group_members_added_byTousers")
+  groupMemberships                                                        GuildGroupMember[]
+  guild_groups                                                            GuildGroup[]
+  loginSessions                                                           LoginSession[]
+  notification_deliveries                                                 notification_deliveries[]
+  notificationPreference                                                  NotificationPreference?
+  site_settings                                                           SiteSetting[]
+  users                                                                   User?                         @relation("usersTousers", fields: [reviewedBy], references: [id], onUpdate: Restrict, map: "fk_users_reviewed_by")
+  other_users                                                             User[]                        @relation("usersTousers")
+  wcl_attendance_suggestions_wcl_attendance_suggestions_applied_byTousers WclAttendanceSuggestion[]     @relation("wcl_attendance_suggestions_applied_byTousers")
+  wclAttendanceSuggestions                                                WclAttendanceSuggestion[]
+  wcl_report_actors                                                       WclReportActor[]
+  wcl_reports                                                             WclReport[]
+  wclUserLink                                                             WclUserLink?
+  wclOAuthSessions                                                        WclOAuthSession[]
+  verifiedCharacters                                                      Character[]                   @relation("CharacterVerifiedBy")
+  createdRaidProgressPlans                                                RaidProgressPlan[]
+  manuallyUpdatedRaidBossProgress                                         RaidBossProgress[]            @relation("RaidBossProgressManualUpdater")
+  raidProgressOverrides                                                   RaidBossProgressOverrideLog[]
+  createdBossStrategies                                                   BossStrategy[]
+  createdBossStrategyVersions                                             BossStrategyVersion[]         @relation("BossStrategyVersionCreator")
+  publishedBossStrategyVersions                                           BossStrategyVersion[]         @relation("BossStrategyVersionPublisher")
+  createdActivityStrategySnapshots                                        ActivityStrategySnapshot[]    @relation("ActivityStrategySnapshotCreator")
+  lockedActivityStrategySnapshots                                         ActivityStrategySnapshot[]    @relation("ActivityStrategySnapshotLocker")
+  assignedActivityStrategySnapshotSlots                                  ActivityStrategySnapshotSlot[] @relation("ActivityStrategySlotAssigner")
+  /// 用户锁定过的活动团队框架。
+  lockedActivityTeamLayouts                                               ActivityTeamLayout[]          @relation("ActivityTeamLayoutLocker")
+  /// 用户执行过的活动团队席位分配。
+  assignedActivityTeamSeats                                               ActivityTeamSeat[]           @relation("ActivityTeamSeatAssigner")
+  updatedWclGuildProgressSetting                                          WclGuildProgressSetting[]
+
+  @@index([isApproved, status], map: "idx_users_approval")
+  @@index([reviewedBy], map: "idx_users_reviewed_by")
+  @@map("users")
+}
+
+model AuthSession {
+  id               BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  userId           BigInt    @map("user_id") @db.UnsignedBigInt
+  accessTokenHash  String    @unique(map: "uk_auth_session_access") @map("access_token_hash") @db.Char(64)
+  refreshTokenHash String?   @unique(map: "uk_auth_session_refresh") @map("refresh_token_hash") @db.Char(64)
+  kind             Int       @default(0) @db.TinyInt
+  accessExpiresAt  DateTime  @map("access_expires_at") @db.DateTime(0)
+  refreshExpiresAt DateTime? @map("refresh_expires_at") @db.DateTime(0)
+  revokedAt        DateTime? @map("revoked_at") @db.DateTime(0)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_auth_session_user")
+
+  @@index([userId, revokedAt], map: "idx_auth_session_user")
+  @@index([refreshExpiresAt], map: "idx_auth_session_refresh_expiry")
+  @@map("auth_sessions")
+}
+
+model LoginSession {
+  id                BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  loginNo           String    @unique(map: "uk_login_no") @map("login_no") @db.VarChar(64)
+  nonceHash         String?   @map("nonce_hash") @db.Char(64)
+  browserSecretHash String?   @map("browser_secret_hash") @db.Char(64)
+  openid            String?   @db.VarChar(128)
+  userId            BigInt?   @map("user_id") @db.UnsignedBigInt
+  status            Int       @default(0) @db.TinyInt
+  ip                String?   @db.VarChar(64)
+  expireAt          DateTime  @map("expire_at") @db.DateTime(0)
+  scannedAt         DateTime? @map("scanned_at") @db.DateTime(0)
+  confirmedAt       DateTime? @map("confirmed_at") @db.DateTime(0)
+  consumedAt        DateTime? @map("consumed_at") @db.DateTime(0)
+  cancelledAt       DateTime? @map("cancelled_at") @db.DateTime(0)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  user              User?     @relation(fields: [userId], references: [id], onUpdate: Restrict, map: "fk_login_session_user")
+
+  @@index([userId], map: "idx_login_session_user")
+  @@index([expireAt], map: "idx_expire")
+  @@map("login_session")
+}
+
+model Character {
+  id                       BigInt                    @id @default(autoincrement()) @db.UnsignedBigInt
+  userId                   BigInt                    @map("user_id") @db.UnsignedBigInt
+  name                     String                    @db.VarChar(64)
+  serverName               String                    @map("server_name") @db.VarChar(64)
+  serverSlug               String                    @map("server_slug") @db.VarChar(64)
+  serverRegion             String                    @default("cn") @map("server_region") @db.VarChar(16)
+  classId                  Int                       @map("class_id")
+  raceId                   Int?                      @map("race_id")
+  faction                  Int?                      @db.TinyInt
+  raceName                 String?                   @map("race_name") @db.VarChar(64)
+  gender                   String?                   @db.VarChar(16)
+  guildName                String?                   @map("guild_name") @db.VarChar(128)
+  guildServerName          String?                   @map("guild_server_name") @db.VarChar(64)
+  guildServerSlug          String?                   @map("guild_server_slug") @db.VarChar(64)
+  activeSpecName           String?                   @map("active_spec_name") @db.VarChar(64)
+  level                    Int?
+  activeTitle              String?                   @map("active_title") @db.VarChar(128)
+  serverTypeName           String?                   @map("server_type_name") @db.VarChar(64)
+  averageItemLevel         Int?                      @map("average_item_level")
+  lastLoginAt              DateTime?                 @map("last_login_at") @db.DateTime(0)
+  achievementPoints        Int?                      @map("achievement_points")
+  gameData                 Json?                     @map("game_data")
+  isMain                   Int                       @default(0) @map("is_main") @db.TinyInt
+  isRetired                Int                       @default(0) @map("is_retired") @db.TinyInt
+  remark                   String?                   @db.VarChar(255)
+  wclId                    BigInt                    @map("wcl_id") @db.UnsignedBigInt
+  wclCanonicalId           BigInt                    @map("wcl_canonical_id") @db.UnsignedBigInt
+  wclVerificationStatus    Int                       @default(0) @map("wcl_verification_status") @db.TinyInt
+  wclVerifiedAt            DateTime?                 @map("wcl_verified_at") @db.DateTime(0)
+  wclEvidence              String?                   @map("wcl_evidence") @db.VarChar(16)
+  wclVerifiedBy            BigInt?                   @map("wcl_verified_by") @db.UnsignedBigInt
+  wclVerificationNote      String?                   @map("wcl_verification_note") @db.VarChar(255)
+  itemLevel                Int?                      @map("item_level")
+  itemLevelUpdatedAt       DateTime?                 @map("item_level_updated_at") @db.DateTime(0)
+  created_at               DateTime                  @default(now()) @db.DateTime(0)
+  updated_at               DateTime                  @default(now()) @db.DateTime(0)
+  activities               Activity[]
+  signupChoices            ActivitySignupChoice[]
+  signups                  ActivitySignup[]
+  attendanceRecords        AttendanceRecord[]
+  user                     User                      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "characters_users_id_fk")
+  characterClass           classes                   @relation(fields: [classId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_character_class")
+  race                     Race?                     @relation(fields: [raceId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_character_race")
+  verifiedByUser           User?                     @relation("CharacterVerifiedBy", fields: [wclVerifiedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_character_verified_by")
+  wclAttendanceSuggestions WclAttendanceSuggestion[]
+  wclReportActors          WclReportActor[]
+
+  @@unique([serverRegion, serverSlug, name], map: "uk_character_identity")
+  @@unique([serverRegion, wclCanonicalId], map: "uk_character_wcl_canonical")
+  @@unique([serverRegion, wclId], map: "uk_character_wcl_id")
+  @@index([userId], map: "idx_user_id")
+  @@index([classId], map: "idx_character_class")
+  @@index([raceId], map: "idx_character_race")
+  @@index([wclVerifiedBy], map: "idx_character_verified_by")
+  @@map("characters")
+}
+
+model WclUserLink {
+  id             BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  userId         BigInt    @unique(map: "uk_wcl_user_link_user") @map("user_id") @db.UnsignedBigInt
+  wclUserId      Int       @map("wcl_user_id")
+  wclUsername    String    @map("wcl_username") @db.VarChar(64)
+  wclRegion      String    @default("cn") @map("wcl_region") @db.VarChar(16)
+  linkedAt       DateTime  @map("linked_at") @db.DateTime(0)
+  lastVerifiedAt DateTime? @map("last_verified_at") @db.DateTime(0)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_wcl_user_link_user")
+
+  @@unique([wclRegion, wclUserId], map: "uk_wcl_user_link_region_user")
+  @@map("wcl_user_links")
+}
+
+model WclOAuthSession {
+  id           BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  userId       BigInt    @map("user_id") @db.UnsignedBigInt
+  stateHash    String    @unique(map: "uk_wcl_oauth_state") @map("state_hash") @db.Char(64)
+  codeVerifier String    @map("code_verifier") @db.VarChar(255)
+  redirectUri  String    @map("redirect_uri") @db.VarChar(255)
+  expiresAt    DateTime  @map("expires_at") @db.DateTime(0)
+  consumedAt   DateTime? @map("consumed_at") @db.DateTime(0)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_wcl_oauth_session_user")
+
+  @@index([userId, expiresAt], map: "idx_wcl_oauth_session_user")
+  @@index([expiresAt, consumedAt], map: "idx_wcl_oauth_session_expiry")
+  @@map("wcl_oauth_sessions")
+}
+
+model Race {
+  id         Int         @id
+  name       String      @db.VarChar(32)
+  enName     String?     @map("en_name") @db.VarChar(32)
+  faction    Int?        @db.TinyInt
+  icon       String?     @db.VarChar(255)
+  characters Character[]
+
+  @@map("races")
+}
+
+model WclServer {
+  id               Int      @id
+  name             String   @db.VarChar(64)
+  slug             String   @db.VarChar(64)
+  region           String   @default("cn") @db.VarChar(16)
+  blizzardId       Int?     @map("blizzard_id")
+  connectedRealmId Int?     @map("connected_realm_id")
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+
+  @@unique([region, slug], map: "uk_wcl_server_region_slug")
+  @@index([name], map: "idx_wcl_server_name")
+  @@map("wcl_servers")
+}
+
+model ActivityType {
+  id          BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  name        String     @db.VarChar(32)
+  code        String     @unique(map: "uk_activity_type_code") @db.VarChar(32)
+  category    String     @db.VarChar(32)
+  description String?    @db.VarChar(255)
+  sort        Int?       @default(0)
+  is_active   Int?       @default(1)
+  created_at  DateTime?  @default(now()) @db.DateTime(0)
+  activities  Activity[]
+
+  @@map("activity_types")
+}
+
+model Activity {
+  id                       BigInt                    @id @default(autoincrement()) @db.UnsignedBigInt
+  name                     String                    @db.VarChar(64)
+  type                     BigInt                    @db.UnsignedBigInt
+  status                   Int                       @default(0) @db.SmallInt
+  creator                  BigInt                    @db.UnsignedBigInt
+  template                 BigInt?                   @default(0) @db.UnsignedBigInt
+  description              String?                   @db.LongText
+  inviter                  BigInt?                   @db.UnsignedBigInt
+  passphrase               String?                   @db.VarChar(255)
+  signupDeadline           DateTime?                 @map("signup_deadline") @db.DateTime(0)
+  maxPlayers               Int?                      @map("max_players") @db.UnsignedSmallInt
+  tankSlots                Int?                      @map("tank_slots") @db.UnsignedSmallInt
+  healerSlots              Int?                      @map("healer_slots") @db.UnsignedSmallInt
+  meleeSlots               Int?                      @map("melee_slots") @db.UnsignedSmallInt
+  rangedSlots              Int?                      @map("ranged_slots") @db.UnsignedSmallInt
+  teamUpAt                 DateTime?                 @map("team_up_at") @db.DateTime(0)
+  beginAt                  DateTime                  @map("begin_at") @db.DateTime(0)
+  endAt                    DateTime                  @map("end_at") @db.DateTime(0)
+  durationMinutes          Int                       @default(120) @map("duration_minutes") @db.UnsignedSmallInt
+  attendanceEnabled        Int                       @default(0) @map("attendance_enabled") @db.TinyInt
+  publishedAt              DateTime?                 @map("published_at") @db.DateTime(0)
+  rosterLockedAt           DateTime?                 @map("roster_locked_at") @db.DateTime(0)
+  finishedAt               DateTime?                 @map("finished_at") @db.DateTime(0)
+  cancelledAt              DateTime?                 @map("cancelled_at") @db.DateTime(0)
+  version                  Int                       @default(1) @db.UnsignedInt
+  createdAt                DateTime                  @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt                DateTime                  @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  isDeleted                Int                       @default(0) @map("is_deleted") @db.TinyInt
+  characters               Character?                @relation(fields: [inviter], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activities_characters_id_fk")
+  typeDefinition           ActivityType              @relation(fields: [type], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activities_types_id_fk")
+  creatorUser              User                      @relation(fields: [creator], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activities_users_id_fk")
+  activity_casual_ext      activity_casual_ext?
+  activity_mythic_plus_ext activity_mythic_plus_ext?
+  activity_raid_ext        activity_raid_ext?
+  signups                  ActivitySignup[]
+  attendanceRecords        AttendanceRecord[]
+  wclReports               WclReport[]
+  raidTargets              ActivityRaidTarget[]
+  /// 活动级唯一团队框架；所有 Boss 战术快照共享此框架。
+  teamLayout               ActivityTeamLayout?
+
+  @@index([isDeleted, status, beginAt], map: "idx_activities_list")
+  @@index([creator, beginAt], map: "idx_activities_creator_time")
+  @@index([inviter], map: "activities_characters_id_fk")
+  @@index([type], map: "activities_types_id_fk")
+  @@map("activities")
+}
+
+/// 活动级团队框架，固定描述一场活动的分组数量和每组席位数量。
+model ActivityTeamLayout {
+  /// 团队框架主键。
+  id            BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  /// 所属活动；每个活动最多有一个当前团队框架。
+  activityId    BigInt             @unique @map("activity_id") @db.UnsignedBigInt
+  /// 团队框架的乐观锁修订号，每次保存分组后递增。
+  revision      Int                @default(1) @db.UnsignedInt
+  /// 团队组数，当前默认且前端固定为 8 组。
+  groupCount    Int                @default(8) @map("group_count") @db.UnsignedTinyInt
+  /// 每组席位数，当前默认且前端固定为 5 个席位。
+  seatsPerGroup Int                @default(5) @map("seats_per_group") @db.UnsignedTinyInt
+  /// 团队框架状态：EDITING 表示可编辑，LOCKED 表示随活动名单一并锁定。
+  status        String             @default("EDITING") @db.VarChar(16)
+  /// 旧活动的多个 Boss 分组数据不一致时为真，提示管理员人工核对后保存。
+  needsReview   Boolean            @default(false) @map("needs_review")
+  /// 团队框架锁定时间。
+  lockedAt      DateTime?          @map("locked_at") @db.DateTime(0)
+  /// 执行锁定操作的用户。
+  lockedBy      BigInt?            @map("locked_by") @db.UnsignedBigInt
+  /// 团队框架创建时间。
+  createdAt     DateTime           @default(now()) @map("created_at") @db.DateTime(0)
+  /// 团队框架最后修改时间。
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+
+  activity      Activity           @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_team_layout_activity")
+  locker        User?              @relation("ActivityTeamLayoutLocker", fields: [lockedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_team_layout_locker")
+  seats         ActivityTeamSeat[]
+
+  @@index([lockedBy], map: "idx_activity_team_layout_locker")
+  @@map("activity_team_layouts")
+}
+
+/// 活动团队框架中的一个固定席位；新建团队框架时会生成 8×5 共 40 个席位。
+model ActivityTeamSeat {
+  /// 团队席位主键。
+  id                  BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  /// 所属活动团队框架。
+  layoutId            BigInt             @map("layout_id") @db.UnsignedBigInt
+  /// 团队组号，从 1 开始。
+  groupNo             Int                @map("group_no") @db.UnsignedTinyInt
+  /// 组内席位号，从 1 开始。
+  positionNo          Int                @map("position_no") @db.UnsignedTinyInt
+  /// 当前绑定的活动报名记录；未分配时为空。
+  signupId            BigInt?            @map("signup_id") @db.UnsignedBigInt
+  /// 锁定时固化的用户主键。
+  userIdSnapshot      BigInt?            @map("user_id_snapshot") @db.UnsignedBigInt
+  /// 锁定时固化的成员名称。
+  userNameSnapshot    String?            @map("user_name_snapshot") @db.VarChar(255)
+  /// 锁定时固化的角色主键。
+  characterIdSnapshot BigInt?            @map("character_id_snapshot") @db.UnsignedBigInt
+  /// 锁定时固化的角色名称。
+  characterName       String?            @map("character_name_snapshot") @db.VarChar(64)
+  /// 锁定时固化的服务器名称。
+  realmName           String?            @map("realm_name_snapshot") @db.VarChar(64)
+  /// 锁定时固化的职业主键。
+  classIdSnapshot     Int?               @map("class_id_snapshot")
+  /// 锁定时固化的职业名称。
+  className           String?            @map("class_name_snapshot") @db.VarChar(64)
+  /// 锁定时固化的专精主键。
+  specIdSnapshot      Int?               @map("spec_id_snapshot")
+  /// 锁定时固化的专精名称。
+  specNameSnapshot    String?            @map("spec_name_snapshot") @db.VarChar(64)
+  /// 最近一次修改该席位的用户。
+  assignedBy          BigInt?            @map("assigned_by") @db.UnsignedBigInt
+  /// 最近一次修改该席位的时间。
+  assignedAt          DateTime?          @map("assigned_at") @db.DateTime(0)
+
+  layout              ActivityTeamLayout @relation(fields: [layoutId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_team_seat_layout")
+  signup              ActivitySignup?    @relation(fields: [signupId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_team_seat_signup")
+  assigner            User?              @relation("ActivityTeamSeatAssigner", fields: [assignedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_team_seat_assigner")
+
+  @@unique([layoutId, groupNo, positionNo], map: "uk_activity_team_seat_position")
+  @@index([signupId], map: "idx_activity_team_seat_signup")
+  @@index([assignedBy], map: "idx_activity_team_seat_assigner")
+  @@map("activity_team_seats")
+}
+
+model ActivitySignup {
+  id                                       BigInt                         @id @default(autoincrement()) @db.UnsignedBigInt
+  activityId                               BigInt                         @map("activity_id") @db.UnsignedBigInt
+  userId                                   BigInt                         @map("user_id") @db.UnsignedBigInt
+  characterId                              BigInt                         @map("character_id") @db.UnsignedBigInt
+  preferredRole                            Int?                           @map("preferred_role") @db.TinyInt
+  preferredSpecId                          Int?                           @map("preferred_spec_id")
+  groupNo                                  Int?                           @map("group_no") @db.UnsignedTinyInt
+  orderIndex                               Int                            @default(0) @map("order_index") @db.SmallInt
+  status                                   Int                            @default(0) @db.TinyInt
+  note                                     String?                        @db.VarChar(255)
+  officerNote                              String?                        @map("officer_note") @db.VarChar(255)
+  handledBy                                BigInt?                        @map("handled_by") @db.UnsignedBigInt
+  handledAt                                DateTime?                      @map("handled_at") @db.DateTime(0)
+  decisionReason                           String?                        @map("decision_reason") @db.VarChar(255)
+  signedUpAt                               DateTime                       @default(now()) @map("signed_up_at") @db.DateTime(0)
+  confirmedAt                              DateTime?                      @map("confirmed_at") @db.DateTime(0)
+  cancelledAt                              DateTime?                      @map("cancelled_at") @db.DateTime(0)
+  created_at                               DateTime                       @default(now()) @db.DateTime(0)
+  updated_at                               DateTime                       @default(now()) @db.DateTime(0)
+  choices                                  ActivitySignupChoice[]
+  activity                                 Activity                       @relation(fields: [activityId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_signup_activity")
+  character                                Character                      @relation(fields: [characterId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_signup_character")
+  users_activity_signups_handled_byTousers User?                          @relation("activity_signups_handled_byTousers", fields: [handledBy], references: [id], onUpdate: Restrict, map: "fk_signup_handled_by")
+  specs                                    specs?                         @relation(fields: [preferredSpecId], references: [id], onUpdate: Restrict, map: "fk_signup_preferred_spec")
+  user                                     User                           @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_signup_user")
+  attendanceRecords                        AttendanceRecord[]
+  strategySlots                            ActivityStrategySnapshotSlot[]
+  /// 该报名记录当前占用过的活动团队席位。
+  teamSeats                                ActivityTeamSeat[]
+
+  strategyTasksAsExecutor                  ActivityStrategySnapshotTask[] @relation("StrategyTaskExecutor")
+  strategyTasksAsFallback                  ActivityStrategySnapshotTask[] @relation("StrategyTaskFallback")
+  strategyTasksAsTarget                    ActivityStrategySnapshotTask[] @relation("StrategyTaskTarget")
+
+  @@unique([activityId, userId], map: "uk_activity_user")
+  @@index([characterId], map: "fk_signup_character")
+  @@index([userId], map: "fk_signup_user")
+  @@index([handledBy], map: "idx_signup_handled_by")
+  @@index([preferredSpecId], map: "idx_signup_preferred_spec")
+  @@map("activity_signups")
+}
+
+model ActivitySignupChoice {
+  id          BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  signupId    BigInt         @map("signup_id") @db.UnsignedBigInt
+  characterId BigInt         @map("character_id") @db.UnsignedBigInt
+  specId      Int            @map("spec_id")
+  priority    Int            @db.UnsignedTinyInt
+  createdAt   DateTime       @default(now()) @map("created_at") @db.DateTime(0)
+  character   Character      @relation(fields: [characterId], references: [id], onUpdate: Restrict, map: "fk_signup_choice_character")
+  signup      ActivitySignup @relation(fields: [signupId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_signup_choice_signup")
+  specs       specs          @relation(fields: [specId], references: [id], onUpdate: Restrict, map: "fk_signup_choice_spec")
+
+  @@unique([signupId, priority], map: "uk_signup_choice_priority")
+  @@unique([signupId, characterId, specId], map: "uk_signup_character_spec")
+  @@index([characterId], map: "idx_signup_choice_character")
+  @@index([specId], map: "idx_signup_choice_spec")
+  @@map("activity_signup_choices")
+}
+
+model RaidProgressPlan {
+  id             BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
+  raidId         BigInt                @map("raid_id") @db.UnsignedBigInt
+  difficulty     Int                   @db.TinyInt
+  season         String                @db.VarChar(32)
+  name           String                @db.VarChar(128)
+  status         String                @default("ACTIVE") @db.VarChar(16)
+  startedAt      DateTime              @default(now()) @map("started_at") @db.DateTime(0)
+  completedAt    DateTime?             @map("completed_at") @db.DateTime(0)
+  lastSyncedAt   DateTime?             @map("last_synced_at") @db.DateTime(0)
+  syncCursorAt   DateTime?             @map("sync_cursor_at") @db.DateTime(0)
+  syncCursorEndAt DateTime?            @map("sync_cursor_end_at") @db.DateTime(0)
+  syncCursorPage Int                   @default(1) @map("sync_cursor_page") @db.UnsignedInt
+  createdBy      BigInt?               @map("created_by") @db.UnsignedBigInt
+  createdAt      DateTime              @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt      DateTime              @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  raid           raids                 @relation(fields: [raidId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_progress_plan_raid")
+  creator        User?                 @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_progress_plan_creator")
+  bosses         RaidBossProgress[]
+  raidActivities activity_raid_ext[]
+  syncRuns       RaidProgressSyncRun[]
+  attempts       RaidBossAttempt[]
+
+  @@index([status, difficulty], map: "idx_raid_progress_plan_status")
+  @@index([raidId, season], map: "idx_raid_progress_plan_raid_season")
+  @@unique([raidId, difficulty], map: "uk_raid_progress_plan_raid_difficulty")
+  @@map("raid_progress_plans")
+}
+
+model RaidBossProgress {
+  id                BigInt                        @id @default(autoincrement()) @db.UnsignedBigInt
+  progressPlanId    BigInt                        @map("progress_plan_id") @db.UnsignedBigInt
+  bossId            BigInt                        @map("boss_id") @db.UnsignedBigInt
+  wclStatus         String                        @default("NOT_STARTED") @map("wcl_status") @db.VarChar(16)
+  wclBestPercent    Float?                        @map("wcl_best_percent")
+  wclFirstKillAt    DateTime?                     @map("wcl_first_kill_at") @db.DateTime(0)
+  wclLastKillAt     DateTime?                     @map("wcl_last_kill_at") @db.DateTime(0)
+  wclUpdatedAt      DateTime?                     @map("wcl_updated_at") @db.DateTime(0)
+  manualStatus      String?                       @map("manual_status") @db.VarChar(16)
+  manualBestPercent Float?                        @map("manual_best_percent")
+  manualFirstKillAt DateTime?                     @map("manual_first_kill_at") @db.DateTime(0)
+  manualLastKillAt  DateTime?                     @map("manual_last_kill_at") @db.DateTime(0)
+  manualReason      String?                       @map("manual_reason") @db.VarChar(255)
+  manualUpdatedBy   BigInt?                       @map("manual_updated_by") @db.UnsignedBigInt
+  manualUpdatedAt   DateTime?                     @map("manual_updated_at") @db.DateTime(0)
+  createdAt         DateTime                      @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt         DateTime                      @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  plan              RaidProgressPlan              @relation(fields: [progressPlanId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_raid_boss_progress_plan")
+  boss              bosses                        @relation(fields: [bossId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_boss_progress_boss")
+  manualUpdater     User?                         @relation("RaidBossProgressManualUpdater", fields: [manualUpdatedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_raid_boss_progress_manual_user")
+  attempts          RaidBossAttempt[]
+  overrideLogs      RaidBossProgressOverrideLog[]
+
+  @@unique([progressPlanId, bossId], map: "uk_raid_boss_progress")
+  @@index([bossId], map: "idx_raid_boss_progress_boss")
+  @@map("raid_boss_progress")
+}
+
+model RaidBossProgressOverrideLog {
+  id          BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  progressId  BigInt           @map("progress_id") @db.UnsignedBigInt
+  beforeValue Json?            @map("before_value")
+  afterValue  Json             @map("after_value")
+  reason      String?          @db.VarChar(255)
+  updatedBy   BigInt           @map("updated_by") @db.UnsignedBigInt
+  createdAt   DateTime         @default(now()) @map("created_at") @db.DateTime(0)
+  progress    RaidBossProgress @relation(fields: [progressId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_raid_boss_override_progress")
+  user        User             @relation(fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_boss_override_user")
+
+  @@index([progressId, createdAt], map: "idx_raid_boss_override_history")
+  @@map("raid_boss_progress_override_logs")
+}
+
+model RaidProgressSyncRun {
+  id             BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  progressPlanId BigInt?           @map("progress_plan_id") @db.UnsignedBigInt
+  zoneId         Int               @map("zone_id")
+  status         String            @default("RUNNING") @db.VarChar(16)
+  reportsRead    Int               @default(0) @map("reports_read") @db.UnsignedInt
+  fightsRead     Int               @default(0) @map("fights_read") @db.UnsignedInt
+  startedAt      DateTime          @default(now()) @map("started_at") @db.DateTime(0)
+  finishedAt     DateTime?         @map("finished_at") @db.DateTime(0)
+  errorMessage   String?           @map("error_message") @db.VarChar(1000)
+  summary        Json?
+  plan           RaidProgressPlan? @relation(fields: [progressPlanId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_raid_progress_sync_plan")
+
+  @@index([status, startedAt], map: "idx_raid_progress_sync_status")
+  @@index([progressPlanId, startedAt], map: "idx_raid_progress_sync_plan_time")
+  @@map("raid_progress_sync_runs")
+}
+
+model RaidBossAttempt {
+  id             BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
+  progressPlanId BigInt                   @map("progress_plan_id") @db.UnsignedBigInt
+  progressId     BigInt                   @map("progress_id") @db.UnsignedBigInt
+  encounterId    Int                      @map("encounter_id")
+  difficulty     Int                      @db.TinyInt
+  startedAt      DateTime                 @map("started_at") @db.DateTime(3)
+  durationMs     Int                      @map("duration_ms") @db.UnsignedInt
+  kill           Boolean
+  bossPercent    Float?                   @map("boss_percent")
+  fightPercent   Float?                   @map("fight_percent")
+  phaseData      Json?                    @map("phase_data")
+  players        Json?                    @map("players")
+  dedupKey       String                   @unique(map: "uk_raid_boss_attempt_dedup") @map("dedup_key") @db.Char(64)
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt      DateTime                 @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  plan           RaidProgressPlan         @relation(fields: [progressPlanId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_raid_boss_attempt_plan")
+  progress       RaidBossProgress         @relation(fields: [progressId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_raid_boss_attempt_progress")
+  sources        WclReportFightEvidence[]
+
+  @@index([progressId, startedAt], map: "idx_raid_boss_attempt_time")
+  @@index([progressId, difficulty, kill], map: "idx_raid_boss_attempt_kill")
+  @@map("raid_boss_attempts")
+}
+
+model WclReportFightEvidence {
+  id         BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  attemptId  BigInt          @map("attempt_id") @db.UnsignedBigInt
+  reportCode String          @map("report_code") @db.VarChar(32)
+  fightId    Int             @map("fight_id") @db.UnsignedInt
+  createdAt  DateTime        @default(now()) @map("created_at") @db.DateTime(0)
+  attempt    RaidBossAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_wcl_fight_evidence_attempt")
+
+  @@unique([attemptId, reportCode, fightId], map: "uk_wcl_attempt_report_fight")
+  @@index([reportCode, fightId], map: "idx_wcl_report_fight")
+  @@index([attemptId], map: "idx_wcl_fight_evidence_attempt")
+  @@map("wcl_report_fight_evidence")
+}
+
+model BossStrategy {
+  id             BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
+  bossId         BigInt                @map("boss_id") @db.UnsignedBigInt
+  name           String                @db.VarChar(128)
+  description    String?               @db.VarChar(500)
+  status         String                @default("ACTIVE") @db.VarChar(16)
+  createdBy      BigInt                @map("created_by") @db.UnsignedBigInt
+  createdAt      DateTime              @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt      DateTime              @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  boss           bosses                @relation(fields: [bossId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_strategy_boss")
+  creator        User                  @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_strategy_creator")
+  versions       BossStrategyVersion[]
+  defaultForBoss bosses?               @relation("BossDefaultStrategy")
+
+  @@index([bossId, status], map: "idx_boss_strategy_boss")
+  @@map("boss_strategies")
+}
+
+model BossStrategyVersion {
+  id              BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  strategyId      BigInt                     @map("strategy_id") @db.UnsignedBigInt
+  versionNo       Int                        @map("version_no") @db.UnsignedInt
+  status          String                     @default("DRAFT") @db.VarChar(16)
+  contentMode     String                     @default("LEGACY") @map("content_mode") @db.VarChar(16)
+  changeSummary   String?                    @map("change_summary") @db.VarChar(500)
+  createdBy       BigInt                     @map("created_by") @db.UnsignedBigInt
+  publishedBy     BigInt?                    @map("published_by") @db.UnsignedBigInt
+  createdAt       DateTime                   @default(now()) @map("created_at") @db.DateTime(0)
+  publishedAt     DateTime?                  @map("published_at") @db.DateTime(0)
+  strategy        BossStrategy               @relation(fields: [strategyId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_boss_strategy_version_strategy")
+  creator         User                       @relation("BossStrategyVersionCreator", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_strategy_version_creator")
+  publisher       User?                      @relation("BossStrategyVersionPublisher", fields: [publishedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_strategy_version_publisher")
+  blocks          BossStrategyBlock[]
+  slots           BossStrategySlot[]
+  tasks           BossStrategyTask[]
+  snapshots       ActivityStrategySnapshot[]
+  activityTargets ActivityRaidTarget[]
+
+  @@unique([strategyId, versionNo], map: "uk_boss_strategy_version")
+  @@index([strategyId, status], map: "idx_boss_strategy_version_status")
+  @@map("boss_strategy_versions")
+}
+
+model BossStrategyBlock {
+  id            BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  versionId     BigInt              @map("version_id") @db.UnsignedBigInt
+  type          String              @db.VarChar(24)
+  title         String              @db.VarChar(128)
+  orderIndex    Int                 @default(0) @map("order_index") @db.SmallInt
+  schemaVersion Int                 @default(1) @map("schema_version") @db.UnsignedSmallInt
+  config        Json?
+  markdown      String?             @db.MediumText
+  createdAt     DateTime            @default(now()) @map("created_at") @db.DateTime(0)
+  version       BossStrategyVersion @relation(fields: [versionId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_boss_strategy_block_version")
+
+  @@index([versionId, orderIndex], map: "idx_boss_strategy_block_order")
+  @@map("boss_strategy_blocks")
+}
+
+model BossStrategySlot {
+  id             BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  versionId      BigInt              @map("version_id") @db.UnsignedBigInt
+  slotKey        String              @map("slot_key") @db.VarChar(64)
+  label          String              @db.VarChar(128)
+  roleConstraint Int?                @map("role_constraint") @db.TinyInt
+  isRequired     Boolean             @default(false) @map("is_required")
+  orderIndex     Int                 @default(0) @map("order_index") @db.SmallInt
+  version        BossStrategyVersion @relation(fields: [versionId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_boss_strategy_slot_version")
+
+  @@unique([versionId, slotKey], map: "uk_boss_strategy_slot_key")
+  @@index([versionId, orderIndex], map: "idx_boss_strategy_slot_order")
+  @@map("boss_strategy_slots")
+}
+
+model StrategyTaskType {
+  id            Int                           @id @default(autoincrement())
+  code          String                        @unique(map: "uk_strategy_task_type_code") @db.VarChar(32)
+  label         String                        @db.VarChar(64)
+  isBuiltIn     Boolean                       @default(false) @map("is_built_in")
+  isActive      Boolean                       @default(true) @map("is_active")
+  createdAt     DateTime                      @default(now()) @map("created_at") @db.DateTime(0)
+  tasks         BossStrategyTask[]
+  snapshotTasks ActivityStrategySnapshotTask[]
+
+  @@index([isActive, isBuiltIn], map: "idx_strategy_task_type_active")
+  @@map("strategy_task_types")
+}
+
+model GameSpell {
+  id              Int                @id @default(autoincrement())
+  spellId         Int?               @unique(map: "uk_game_spell_spell_id") @map("spell_id") @db.UnsignedInt
+  name            String             @db.VarChar(128)
+  sourceType      String             @map("source_type") @db.VarChar(16)
+  classId         Int?               @map("class_id")
+  specId          Int?               @map("spec_id")
+  icon            String?            @db.VarChar(255)
+  dataSource      String?            @map("data_source") @db.VarChar(64)
+  isActive        Boolean            @default(true) @map("is_active")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt       DateTime           @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  encounterTasks  BossStrategyTask[] @relation("BossStrategyEncounterSpell")
+  playerTasks     BossStrategyTask[] @relation("BossStrategyPlayerSpell")
+  snapshotEncounterTasks ActivityStrategySnapshotTask[] @relation("SnapshotEncounterSpell")
+  snapshotPlayerTasks ActivityStrategySnapshotTask[] @relation("SnapshotPlayerSpell")
+
+  @@index([sourceType, isActive, name], map: "idx_game_spell_catalog")
+  @@map("game_spells")
+}
+
+model BossStrategyTask {
+  id                 BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  versionId          BigInt              @map("version_id") @db.UnsignedBigInt
+  taskTypeId         Int                 @map("task_type_id")
+  kind               String              @db.VarChar(16)
+  orderIndex         Int                 @default(0) @map("order_index") @db.SmallInt
+  label              String              @db.VarChar(128)
+  encounterSpellId   Int?                @map("encounter_spell_id")
+  playerSpellId      Int?                @map("player_spell_id")
+  executorSlotKey    String?              @map("executor_slot_key") @db.VarChar(64)
+  targetSlotKey      String?             @map("target_slot_key") @db.VarChar(64)
+  fallbackSlotKey    String?             @map("fallback_slot_key") @db.VarChar(64)
+  notes              String?             @db.VarChar(1000)
+  repeatRule         String?             @map("repeat_rule") @db.VarChar(64)
+  offsetMs           Int?                @map("offset_ms") @db.UnsignedInt
+  windowMs           Int?                @map("window_ms") @db.UnsignedInt
+  phaseLabel         String?             @map("phase_label") @db.VarChar(64)
+  occurrence         Int?                @db.UnsignedSmallInt
+  reminderMs         Int?                @map("reminder_ms") @db.UnsignedInt
+  version            BossStrategyVersion @relation(fields: [versionId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_boss_strategy_task_version")
+  taskType           StrategyTaskType    @relation(fields: [taskTypeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_strategy_task_type")
+  encounterSpell     GameSpell?          @relation("BossStrategyEncounterSpell", fields: [encounterSpellId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_strategy_task_encounter_spell")
+  playerSpell        GameSpell?          @relation("BossStrategyPlayerSpell", fields: [playerSpellId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_strategy_task_player_spell")
+
+  @@index([versionId, kind, orderIndex], map: "idx_boss_strategy_task_order")
+  @@index([taskTypeId], map: "idx_boss_strategy_task_type")
+  @@index([encounterSpellId], map: "idx_boss_strategy_task_encounter_spell")
+  @@index([playerSpellId], map: "idx_boss_strategy_task_player_spell")
+  @@map("boss_strategy_tasks")
+}
+
+model ActivityStrategySnapshotTask {
+  id                         BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  snapshotId                 BigInt                     @map("snapshot_id") @db.UnsignedBigInt
+  sourceTaskId               BigInt?                    @map("source_task_id") @db.UnsignedBigInt
+  taskTypeId                 Int                        @map("task_type_id")
+  taskTypeLabelSnapshot      String                     @map("task_type_label_snapshot") @db.VarChar(64)
+  kind                       String                     @db.VarChar(16)
+  orderIndex                 Int                        @default(0) @map("order_index") @db.SmallInt
+  label                      String                     @db.VarChar(128)
+  encounterSpellId           Int?                       @map("encounter_spell_id")
+  encounterSpellNameSnapshot String?                    @map("encounter_spell_name_snapshot") @db.VarChar(128)
+  playerSpellId              Int?                       @map("player_spell_id")
+  playerSpellNameSnapshot    String?                    @map("player_spell_name_snapshot") @db.VarChar(128)
+  executorSlotKey            String?                     @map("executor_slot_key") @db.VarChar(64)
+  targetSlotKey              String?                    @map("target_slot_key") @db.VarChar(64)
+  fallbackSlotKey            String?                    @map("fallback_slot_key") @db.VarChar(64)
+  executorSignupId           BigInt?                    @map("executor_signup_id") @db.UnsignedBigInt
+  fallbackSignupId           BigInt?                    @map("fallback_signup_id") @db.UnsignedBigInt
+  targetSignupId             BigInt?                    @map("target_signup_id") @db.UnsignedBigInt
+  peopleSnapshot             Json?                      @map("people_snapshot")
+  notes                      String?                    @db.VarChar(1000)
+  repeatRule                 String?                    @map("repeat_rule") @db.VarChar(64)
+  offsetMs                   Int?                       @map("offset_ms") @db.UnsignedInt
+  windowMs                   Int?                       @map("window_ms") @db.UnsignedInt
+  phaseLabel                 String?                    @map("phase_label") @db.VarChar(64)
+  occurrence                 Int?                       @db.UnsignedSmallInt
+  reminderMs                 Int?                       @map("reminder_ms") @db.UnsignedInt
+  snapshot                   ActivityStrategySnapshot   @relation(fields: [snapshotId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_strategy_task_snapshot")
+  taskType                   StrategyTaskType          @relation(fields: [taskTypeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_activity_strategy_task_type")
+  encounterSpell             GameSpell?                 @relation("SnapshotEncounterSpell", fields: [encounterSpellId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_task_encounter_spell")
+  playerSpell                GameSpell?                 @relation("SnapshotPlayerSpell", fields: [playerSpellId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_task_player_spell")
+
+  executorSignup             ActivitySignup?            @relation("StrategyTaskExecutor", fields: [executorSignupId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_strategy_task_executor_signup")
+  fallbackSignup             ActivitySignup?            @relation("StrategyTaskFallback", fields: [fallbackSignupId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_strategy_task_fallback_signup")
+  targetSignup               ActivitySignup?            @relation("StrategyTaskTarget", fields: [targetSignupId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_strategy_task_target_signup")
+
+  @@index([executorSignupId], map: "idx_strategy_task_executor_signup")
+  @@index([fallbackSignupId], map: "idx_strategy_task_fallback_signup")
+  @@index([targetSignupId], map: "idx_strategy_task_target_signup")
+  @@index([snapshotId, kind, orderIndex], map: "idx_activity_strategy_task_order")
+  @@index([taskTypeId], map: "idx_activity_strategy_task_type")
+  @@index([sourceTaskId], map: "idx_activity_strategy_task_source")
+  @@map("activity_strategy_snapshot_tasks")
+}
+
+model ActivityRaidTarget {
+  id                BigInt                    @id @default(autoincrement()) @db.UnsignedBigInt
+  activityId        BigInt                    @map("activity_id") @db.UnsignedBigInt
+  bossId            BigInt                    @map("boss_id") @db.UnsignedBigInt
+  orderIndex        Int                       @default(0) @map("order_index") @db.SmallInt
+  targetCount       Int?                      @map("target_count") @db.UnsignedSmallInt
+  strategyVersionId BigInt?                   @map("strategy_version_id") @db.UnsignedBigInt
+  status            String                    @default("PLANNED") @db.VarChar(16)
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.DateTime(0)
+  activity          Activity                  @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_raid_target_activity")
+  boss              bosses                    @relation(fields: [bossId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_activity_raid_target_boss")
+  strategyVersion   BossStrategyVersion?      @relation(fields: [strategyVersionId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_raid_target_strategy_version")
+  strategySnapshot  ActivityStrategySnapshot?
+
+  @@unique([activityId, bossId], map: "uk_activity_raid_target_boss")
+  @@index([activityId, orderIndex], map: "idx_activity_raid_target_order")
+  @@map("activity_raid_targets")
+}
+
+model ActivityStrategySnapshot {
+  id              BigInt                          @id @default(autoincrement()) @db.UnsignedBigInt
+  targetId        BigInt                          @unique(map: "uk_activity_strategy_snapshot_target") @map("target_id") @db.UnsignedBigInt
+  sourceVersionId BigInt?                         @map("source_version_id") @db.UnsignedBigInt
+  status          String                          @default("EDITING") @db.VarChar(16)
+  assignmentMode  String                          @default("LEGACY") @map("assignment_mode") @db.VarChar(16)
+  revision        Int                             @default(1) @db.UnsignedInt
+  createdBy       BigInt                          @map("created_by") @db.UnsignedBigInt
+  lockedBy        BigInt?                         @map("locked_by") @db.UnsignedBigInt
+  createdAt       DateTime                        @default(now()) @map("created_at") @db.DateTime(0)
+  lockedAt        DateTime?                       @map("locked_at") @db.DateTime(0)
+  target          ActivityRaidTarget              @relation(fields: [targetId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_strategy_snapshot_target")
+  sourceVersion   BossStrategyVersion?            @relation(fields: [sourceVersionId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_snapshot_source")
+  creator         User                            @relation("ActivityStrategySnapshotCreator", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_activity_strategy_snapshot_creator")
+  locker          User?                           @relation("ActivityStrategySnapshotLocker", fields: [lockedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_snapshot_locker")
+  blocks          ActivityStrategySnapshotBlock[]
+  slots           ActivityStrategySnapshotSlot[]
+  tasks           ActivityStrategySnapshotTask[]
+
+  @@index([sourceVersionId], map: "idx_activity_strategy_snapshot_source")
+  @@map("activity_strategy_snapshots")
+}
+
+model ActivityStrategySnapshotBlock {
+  id            BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
+  snapshotId    BigInt                   @map("snapshot_id") @db.UnsignedBigInt
+  sourceBlockId BigInt?                  @map("source_block_id") @db.UnsignedBigInt
+  type          String                   @db.VarChar(24)
+  title         String                   @db.VarChar(128)
+  orderIndex    Int                      @default(0) @map("order_index") @db.SmallInt
+  schemaVersion Int                      @default(1) @map("schema_version") @db.UnsignedSmallInt
+  config        Json?
+  markdown      String?                  @db.MediumText
+  snapshot      ActivityStrategySnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_strategy_block_snapshot")
+
+  @@index([snapshotId, orderIndex], map: "idx_activity_strategy_snapshot_block_order")
+  @@map("activity_strategy_snapshot_blocks")
+}
+
+model ActivityStrategySnapshotSlot {
+  id                  BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
+  snapshotId          BigInt                   @map("snapshot_id") @db.UnsignedBigInt
+  slotKey             String                   @map("slot_key") @db.VarChar(64)
+  label               String                   @db.VarChar(128)
+  signupId            BigInt?                  @map("signup_id") @db.UnsignedBigInt
+  userIdSnapshot      BigInt?                  @map("user_id_snapshot") @db.UnsignedBigInt
+  userNameSnapshot    String?                  @map("user_name_snapshot") @db.VarChar(255)
+  characterIdSnapshot BigInt?                  @map("character_id_snapshot") @db.UnsignedBigInt
+  characterName       String?                  @map("character_name_snapshot") @db.VarChar(64)
+  realmName           String?                  @map("realm_name_snapshot") @db.VarChar(64)
+  className           String?                  @map("class_name_snapshot") @db.VarChar(25)
+  specIdSnapshot      Int?                     @map("spec_id_snapshot")
+  specName            String?                  @map("spec_name_snapshot") @db.VarChar(25)
+  classIdSnapshot     Int?                     @map("class_id_snapshot")
+  groupNo             Int?                     @map("group_no") @db.UnsignedTinyInt
+  positionNo          Int?                     @map("position_no") @db.UnsignedTinyInt
+  assignedBy          BigInt?                  @map("assigned_by") @db.UnsignedBigInt
+  assignedAt          DateTime?                @map("assigned_at") @db.DateTime(0)
+  orderIndex          Int                      @default(0) @map("order_index") @db.SmallInt
+  snapshot            ActivityStrategySnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_strategy_slot_snapshot")
+  signup              ActivitySignup?          @relation(fields: [signupId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_slot_signup")
+  assigner            User?                    @relation("ActivityStrategySlotAssigner", fields: [assignedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_slot_assigner")
+
+  @@unique([snapshotId, slotKey], map: "uk_activity_strategy_slot_key")
+  @@unique([snapshotId, groupNo, positionNo], map: "uk_activity_strategy_slot_group_position")
+  @@index([signupId], map: "idx_activity_strategy_slot_signup")
+  @@index([assignedBy], map: "idx_activity_strategy_slot_assigned_by")
+  @@map("activity_strategy_snapshot_slots")
+}
+
+model AttendanceRecord {
+  id                                          BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  activityId                                  BigInt          @map("activity_id") @db.UnsignedBigInt
+  signupId                                    BigInt?         @map("signup_id") @db.UnsignedBigInt
+  userId                                      BigInt          @map("user_id") @db.UnsignedBigInt
+  characterId                                 BigInt?         @map("character_id") @db.UnsignedBigInt
+  specId                                      Int?            @map("spec_id")
+  wclReportId                                 BigInt?         @map("wcl_report_id") @db.UnsignedBigInt
+  characterNameSnapshot                       String?         @map("character_name_snapshot") @db.VarChar(64)
+  realmSnapshot                               String?         @map("realm_snapshot") @db.VarChar(64)
+  specNameSnapshot                            String?         @map("spec_name_snapshot") @db.VarChar(25)
+  roleSnapshot                                Int?            @map("role_snapshot") @db.TinyInt
+  status                                      Int             @default(0) @db.TinyInt
+  source                                      Int             @default(0) @db.TinyInt
+  note                                        String?         @db.VarChar(255)
+  recordedBy                                  BigInt          @map("recorded_by") @db.UnsignedBigInt
+  recordedAt                                  DateTime        @default(now()) @map("recorded_at") @db.DateTime(0)
+  createdAt                                   DateTime        @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt                                   DateTime        @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  manuallyConfirmed                           Boolean         @default(false) @map("manually_confirmed")
+  activity                                    Activity        @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_attendance_activity")
+  character                                   Character?      @relation(fields: [characterId], references: [id], onUpdate: Restrict, map: "fk_attendance_character")
+  users_attendance_records_recorded_byTousers User            @relation("attendance_records_recorded_byTousers", fields: [recordedBy], references: [id], onUpdate: Restrict, map: "fk_attendance_recorded_by")
+  signup                                      ActivitySignup? @relation(fields: [signupId], references: [id], onUpdate: Restrict, map: "fk_attendance_signup")
+  specs                                       specs?          @relation(fields: [specId], references: [id], onUpdate: Restrict, map: "fk_attendance_spec")
+  user                                        User            @relation(fields: [userId], references: [id], onUpdate: Restrict, map: "fk_attendance_user")
+  wclReport                                   WclReport?      @relation(fields: [wclReportId], references: [id], onUpdate: Restrict, map: "fk_attendance_wcl_report")
+
+  @@unique([activityId, userId], map: "uk_attendance_activity_user")
+  @@index([userId, recordedAt], map: "idx_attendance_user_time")
+  @@index([characterId], map: "idx_attendance_character")
+  @@index([recordedBy], map: "idx_attendance_recorded_by")
+  @@index([signupId], map: "idx_attendance_signup")
+  @@index([specId], map: "idx_attendance_spec")
+  @@index([wclReportId], map: "idx_attendance_wcl_report")
+  @@map("attendance_records")
+}
+
+model WclReport {
+  id                BigInt                    @id @default(autoincrement()) @db.UnsignedBigInt
+  activityId        BigInt                    @map("activity_id") @db.UnsignedBigInt
+  reportCode        String                    @unique(map: "uk_wcl_report_code") @map("report_code") @db.VarChar(32)
+  region            String                    @default("CN") @db.VarChar(8)
+  serverId          Int                       @default(569) @map("server_id")
+  status            Int                       @default(0) @db.TinyInt
+  reportStartAt     DateTime?                 @map("report_start_at") @db.DateTime(0)
+  reportEndAt       DateTime?                 @map("report_end_at") @db.DateTime(0)
+  importedAt        DateTime?                 @map("imported_at") @db.DateTime(0)
+  errorMessage      String?                   @map("error_message") @db.Text
+  summaryJson       Json?                     @map("summary_json")
+  createdBy         BigInt                    @map("created_by") @db.UnsignedBigInt
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt         DateTime                  @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  attendanceRecords AttendanceRecord[]
+  suggestions       WclAttendanceSuggestion[]
+  actors            WclReportActor[]
+  activity          Activity                  @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_wcl_report_activity")
+  users             User                      @relation(fields: [createdBy], references: [id], onUpdate: Restrict, map: "fk_wcl_report_created_by")
+
+  @@index([activityId, createdAt], map: "idx_wcl_report_activity")
+  @@index([createdBy], map: "idx_wcl_report_created_by")
+  @@map("wcl_reports")
+}
+
+model WclAttendanceSuggestion {
+  id                                                 BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  reportId                                           BigInt     @map("report_id") @db.UnsignedBigInt
+  userId                                             BigInt     @map("user_id") @db.UnsignedBigInt
+  characterId                                        BigInt?    @map("character_id") @db.UnsignedBigInt
+  status                                             Int        @default(1) @db.TinyInt
+  appliedAt                                          DateTime?  @map("applied_at") @db.DateTime(0)
+  appliedBy                                          BigInt?    @map("applied_by") @db.UnsignedBigInt
+  createdAt                                          DateTime   @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt                                          DateTime   @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  users_wcl_attendance_suggestions_applied_byTousers User?      @relation("wcl_attendance_suggestions_applied_byTousers", fields: [appliedBy], references: [id], onUpdate: NoAction, map: "fk_wcl_suggestion_applied_by")
+  character                                          Character? @relation(fields: [characterId], references: [id], onUpdate: NoAction, map: "fk_wcl_suggestion_character")
+  report                                             WclReport  @relation(fields: [reportId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_wcl_suggestion_report")
+  user                                               User       @relation(fields: [userId], references: [id], onUpdate: NoAction, map: "fk_wcl_suggestion_user")
+
+  @@unique([reportId, userId], map: "uk_wcl_suggestion_report_user")
+  @@index([userId, appliedAt], map: "idx_wcl_suggestion_user")
+  @@index([appliedBy], map: "fk_wcl_suggestion_applied_by")
+  @@index([characterId], map: "fk_wcl_suggestion_character")
+  @@map("wcl_attendance_suggestions")
+}
+
+model WclReportActor {
+  id          BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  reportId    BigInt     @map("report_id") @db.UnsignedBigInt
+  actorId     BigInt     @map("actor_id") @db.UnsignedBigInt
+  actorName   String     @map("actor_name") @db.VarChar(64)
+  realmName   String?    @map("realm_name") @db.VarChar(64)
+  characterId BigInt?    @map("character_id") @db.UnsignedBigInt
+  matchStatus Int        @default(0) @map("match_status") @db.TinyInt
+  matchedBy   BigInt?    @map("matched_by") @db.UnsignedBigInt
+  matchedAt   DateTime?  @map("matched_at") @db.DateTime(0)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  character   Character? @relation(fields: [characterId], references: [id], onUpdate: Restrict, map: "fk_wcl_actor_character")
+  users       User?      @relation(fields: [matchedBy], references: [id], onUpdate: Restrict, map: "fk_wcl_actor_matched_by")
+  report      WclReport  @relation(fields: [reportId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_wcl_actor_report")
+
+  @@unique([reportId, actorId], map: "uk_wcl_report_actor")
+  @@index([characterId], map: "idx_wcl_actor_character")
+  @@index([matchedBy], map: "idx_wcl_actor_matched_by")
+  @@map("wcl_report_actors")
+}
+
+model GuildGroup {
+  id                 BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  name               String              @unique(map: "uk_guild_group_name") @db.VarChar(64)
+  code               String              @unique(map: "uk_guild_group_code") @db.VarChar(32)
+  description        String?             @db.VarChar(255)
+  isActive           Int                 @default(1) @map("is_active") @db.TinyInt
+  sort               Int                 @default(0)
+  created_by         BigInt?             @db.UnsignedBigInt
+  created_at         DateTime            @default(now()) @db.DateTime(0)
+  updated_at         DateTime            @default(now()) @db.DateTime(0)
+  announcementGroups AnnouncementGroup[]
+  members            GuildGroupMember[]
+  users              User?               @relation(fields: [created_by], references: [id], onUpdate: Restrict, map: "fk_guild_group_created_by")
+
+  @@index([created_by], map: "idx_guild_group_created_by")
+  @@map("guild_groups")
+}
+
+model GuildGroupMember {
+  id                                        BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  groupId                                   BigInt     @map("group_id") @db.UnsignedBigInt
+  userId                                    BigInt     @map("user_id") @db.UnsignedBigInt
+  addedBy                                   BigInt?    @map("added_by") @db.UnsignedBigInt
+  createdAt                                 DateTime   @default(now()) @map("created_at") @db.DateTime(0)
+  users_guild_group_members_added_byTousers User?      @relation("guild_group_members_added_byTousers", fields: [addedBy], references: [id], onUpdate: Restrict, map: "fk_group_member_added_by")
+  group                                     GuildGroup @relation(fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_group_member_group")
+  user                                      User       @relation(fields: [userId], references: [id], onUpdate: Restrict, map: "fk_group_member_user")
+
+  @@unique([groupId, userId], map: "uk_group_member")
+  @@index([addedBy], map: "idx_group_member_added_by")
+  @@index([userId], map: "idx_group_member_user")
+  @@map("guild_group_members")
+}
+
+model NotificationPreference {
+  userId            BigInt   @id @map("user_id") @db.UnsignedBigInt
+  activityPublished Int      @default(1) @map("activity_published") @db.TinyInt
+  signupResult      Int      @default(1) @map("signup_result") @db.TinyInt
+  beforeTeamUp      Int      @default(1) @map("before_team_up") @db.TinyInt
+  activityCancelled Int      @default(1) @map("activity_cancelled") @db.TinyInt
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_notification_preference_user")
+
+  @@map("notification_preferences")
+}
+
+model SiteSetting {
+  key       String   @id @map("setting_key") @db.VarChar(64)
+  jsonValue Json     @map("json_value")
+  updatedBy BigInt?  @map("updated_by") @db.UnsignedBigInt
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  users     User?    @relation(fields: [updatedBy], references: [id], onUpdate: Restrict, map: "fk_site_setting_updated_by")
+
+  @@index([updatedBy], map: "idx_site_setting_updated_by")
+  @@map("site_settings")
+}
+
+model WclGuildProgressSetting {
+  id           Int      @id @default(1)
+  guildId      Int      @default(820881) @map("guild_id")
+  guildName    String   @default("TheTwilightZone") @map("guild_name") @db.VarChar(128)
+  serverId     Int      @default(569) @map("server_id")
+  serverName   String   @default("伊森利恩") @map("server_name") @db.VarChar(64)
+  serverSlug   String   @default("isillien") @map("server_slug") @db.VarChar(64)
+  serverRegion String   @default("CN") @map("server_region") @db.VarChar(16)
+  zoneId       Int      @default(53) @map("zone_id")
+  season       String   @default("current") @db.VarChar(32)
+  updatedBy    BigInt?  @map("updated_by") @db.UnsignedBigInt
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  user         User?    @relation(fields: [updatedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_wcl_guild_progress_setting_user")
+
+  @@map("wcl_guild_progress_settings")
+}
+
+
+model Announcement {
+  id           BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  title        String              @db.VarChar(128)
+  content      String              @db.MediumText
+  status       Int                 @default(0) @db.TinyInt
+  audienceType Int                 @default(0) @map("audience_type") @db.TinyInt
+  isPinned     Int                 @default(0) @map("is_pinned") @db.TinyInt
+  publishAt    DateTime            @map("publish_at") @db.DateTime(0)
+  expireAt     DateTime?           @map("expire_at") @db.DateTime(0)
+  createdBy    BigInt              @map("created_by") @db.UnsignedBigInt
+  updatedBy    BigInt              @map("updated_by") @db.UnsignedBigInt
+  createdAt    DateTime            @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt    DateTime            @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  groups       AnnouncementGroup[]
+  creator      User                @relation("AnnouncementCreatedBy", fields: [createdBy], references: [id], onUpdate: Restrict, map: "fk_announcement_created_by")
+  updater      User                @relation("AnnouncementUpdatedBy", fields: [updatedBy], references: [id], onUpdate: Restrict, map: "fk_announcement_updated_by")
+
+  @@index([status, publishAt, expireAt, isPinned], map: "idx_announcement_publish")
+  @@index([createdBy], map: "idx_announcement_created_by")
+  @@index([updatedBy], map: "idx_announcement_updated_by")
+  @@map("announcements")
+}
+
+model AnnouncementGroup {
+  announcementId BigInt       @map("announcement_id") @db.UnsignedBigInt
+  groupId        BigInt       @map("group_id") @db.UnsignedBigInt
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_announcement_group_announcement")
+  group          GuildGroup   @relation(fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_announcement_group_group")
+
+  @@id([announcementId, groupId])
+  @@index([groupId], map: "idx_announcement_group_group")
+  @@map("announcement_groups")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model activity_casual_ext {
+  activity_id BigInt   @id @db.UnsignedBigInt
+  location    String?  @db.VarChar(128)
+  max_players Int?
+  activities  Activity @relation(fields: [activity_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_casual_ext_activity")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model activity_mythic_plus_ext {
+  activity_id BigInt   @id @db.UnsignedBigInt
+  dungeon_id  BigInt   @db.UnsignedBigInt
+  key_level   Int      @db.SmallInt
+  dungeons    dungeons @relation(fields: [dungeon_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activity_mythic_plus_ext_dungeons_id_fk")
+  activities  Activity @relation(fields: [activity_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_mplus_ext_activity")
+
+  @@index([dungeon_id], map: "activity_mythic_plus_ext_dungeons_id_fk")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model activity_raid_ext {
+  activity_id      BigInt            @id @db.UnsignedBigInt
+  raid_id          BigInt            @db.UnsignedBigInt
+  progress_plan_id BigInt?           @db.UnsignedBigInt
+  difficulty       Int               @db.TinyInt
+  mode             Int               @db.TinyInt
+  boss_id          BigInt?           @db.UnsignedBigInt
+  target_count     Int?
+  raids            raids             @relation(fields: [raid_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activity_raid_ext_raids_id_fk")
+  progressPlan     RaidProgressPlan? @relation(fields: [progress_plan_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_activity_raid_progress_plan")
+  bosses           bosses?           @relation(fields: [boss_id], references: [id], onUpdate: Restrict, map: "fk_activity_raid_boss")
+  activities       Activity          @relation(fields: [activity_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_raid_ext_activity")
+
+  @@index([raid_id], map: "activity_raid_ext_raids_id_fk")
+  @@index([boss_id], map: "idx_activity_raid_boss_id")
+  @@index([progress_plan_id], map: "idx_activity_raid_progress_plan")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model bosses {
+  id                BigInt               @id @default(autoincrement()) @db.UnsignedBigInt
+  raid_id           BigInt               @db.UnsignedBigInt
+  wcl_id            Int
+  name              String               @db.VarChar(64)
+  short_name        String?              @db.VarChar(32)
+  order_index       Int                  @default(1) @db.TinyInt
+  icon              String?              @db.VarChar(255)
+  excludeFromProgress Boolean             @default(false) @map("exclude_from_progress")
+  defaultStrategyId BigInt?               @unique(map: "uk_boss_default_strategy") @map("default_strategy_id") @db.UnsignedBigInt
+  is_final          Int                  @default(0) @db.TinyInt
+  progress          Int                  @default(0) @db.SmallInt
+  created_at        DateTime             @default(now()) @db.DateTime(0)
+  updated_at        DateTime             @default(now()) @db.DateTime(0)
+  activity_raid_ext activity_raid_ext[]
+  raidProgress      RaidBossProgress[]
+  bossStrategies    BossStrategy[]
+  defaultStrategy   BossStrategy?         @relation("BossDefaultStrategy", fields: [defaultStrategyId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_default_strategy")
+  activityTargets   ActivityRaidTarget[]
+  raids             raids                @relation(fields: [raid_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_boss_raid")
+
+  @@unique([raid_id, name], map: "uk_raid_boss")
+  @@unique([raid_id, wcl_id], map: "uk_raid_boss_wcl_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model classes {
+  id          Int         @id @default(autoincrement())
+  wclId       Int?        @unique(map: "uk_classes_wcl_id") @map("wcl_id")
+  wclSlug     String?     @map("wcl_slug") @db.VarChar(32)
+  name        String?     @db.VarChar(25)
+  en_name     String?     @db.VarChar(25)
+  icon        String?     @db.VarChar(255)
+  color       String?     @db.VarChar(25)
+  description String?     @db.Text
+  specs       specs[]
+  characters  Character[]
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model dungeons {
+  id                       BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  name                     String                     @unique(map: "uk_dungeon_name") @db.VarChar(64)
+  wcl_id                   Int
+  short_name               String?                    @db.VarChar(32)
+  expansion                String?                    @db.VarChar(32)
+  season                   String?                    @db.VarChar(32)
+  map_id                   Int?
+  icon                     String?                    @db.VarChar(255)
+  background               String?                    @db.VarChar(255)
+  sort                     Int?                       @default(0)
+  is_active                Int                        @default(1) @db.TinyInt
+  created_at               DateTime                   @default(now()) @db.DateTime(0)
+  updated_at               DateTime                   @default(now()) @db.DateTime(0)
+  activity_mythic_plus_ext activity_mythic_plus_ext[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model notification_deliveries {
+  id              BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id         BigInt    @db.UnsignedBigInt
+  template_code   String    @db.VarChar(64)
+  business_type   String    @db.VarChar(32)
+  business_id     BigInt    @db.UnsignedBigInt
+  openid_snapshot String    @db.VarChar(128)
+  payload_json    Json
+  status          Int       @default(0) @db.TinyInt
+  attempts        Int       @default(0) @db.UnsignedTinyInt
+  error_message   String?   @db.VarChar(1000)
+  scheduled_at    DateTime  @db.DateTime(0)
+  sent_at         DateTime? @db.DateTime(0)
+  created_at      DateTime  @default(now()) @db.DateTime(0)
+  updated_at      DateTime  @default(now()) @db.DateTime(0)
+  users           User      @relation(fields: [user_id], references: [id], onUpdate: Restrict, map: "fk_notification_user")
+
+  @@unique([user_id, template_code, business_type, business_id], map: "uk_notification_business_user")
+  @@index([status, scheduled_at], map: "idx_notification_queue")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model raids {
+  id                BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  name              String              @unique(map: "uk_raid_name") @db.VarChar(64)
+  wcl_id            Int
+  wclZoneId         Int?                 @unique(map: "uk_raid_wcl_zone_id") @map("wcl_zone_id")
+  short_name        String?             @db.VarChar(32)
+  expansion         String?             @db.VarChar(32)
+  season            String?             @db.VarChar(32)
+  instance_id       Int?
+  icon              String?             @db.VarChar(255)
+  background        String?             @db.VarChar(255)
+  sort              Int?                @default(0)
+  is_active         Int                 @default(1) @db.TinyInt
+  created_at        DateTime            @default(now()) @db.DateTime(0)
+  updated_at        DateTime            @default(now()) @db.DateTime(0)
+  activity_raid_ext activity_raid_ext[]
+  bosses            bosses[]
+  progressPlans     RaidProgressPlan[]
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model specs {
+  id                      Int                    @id @default(autoincrement())
+  wclId                   Int?                   @map("wcl_id")
+  wclSlug                 String?                @map("wcl_slug") @db.VarChar(32)
+  name                    String?                @db.VarChar(25)
+  class                   Int
+  role                    Int?
+  icon                    String?                @db.VarChar(255)
+  description             String?                @db.Text
+  activity_signup_choices ActivitySignupChoice[]
+  activity_signups        ActivitySignup[]
+  attendance_records      AttendanceRecord[]
+  classes                 classes                @relation(fields: [class], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "specs_classes_id_fk")
+
+  @@unique([class, wclId], map: "uk_specs_class_wcl_id")
+  @@index([class], map: "specs_classes_id_fk")
+}

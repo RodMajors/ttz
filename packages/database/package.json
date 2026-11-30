@@ -1,0 +1,23 @@
+{
+  "name": "@ttz/database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "node scripts/validate.mjs",
+    "typecheck": "node scripts/validate.mjs",
+    "generate": "prisma generate",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:status": "prisma migrate status",
+    "migrate:baseline": "prisma migrate resolve --applied 20261101000000_local_schema_baseline"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.16.2"
+  },
+  "devDependencies": {
+    "prisma": "^6.16.2"
+  }
+}

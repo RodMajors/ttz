@@ -1,85 +1,65 @@
-# TTZ 前端仓库
+# TTZ Monorepo
 
-TTZ（The Twilight Zone）公会站的公开 Web、桌面工作台和原生微信小程序。NestJS API、BullMQ Worker、Prisma 与服务端配置位于同级 `ttz-server` 仓库；需求、设计和数据库评审脚本位于同级 `docs` 目录。
-
-## 为什么分成两个 Monorepo
-
-`ttz` 和 `ttz-server` 都各自是 pnpm + Turborepo Monorepo。Monorepo 指一个仓库内管理多个应用或共享包，并不要求前后端必须处于同一个 Git 仓库。当前拆分让前端发布、小程序开发和服务端部署可以独立演进，同时保留各自仓库内的共享包和统一质量门禁。
-
-跨仓边界使用 REST + Swagger。`packages/contracts` 是前端运行时解析所需的 Zod 副本；接口变更必须与 `ttz-server/packages/contracts` 在同一功能阶段同步，CI 前可使用 `git diff --no-index` 核对。
+TTZ 公会站的统一 pnpm + Turborepo monorepo，包含公开 Web、微信小程序、NestJS API、BullMQ Worker，以及数据库和共享契约包。
 
 ## 目录结构
 
 ```text
 ttz/
 ├─ apps/
-│  ├─ web/                 Next.js 16 公开站与桌面工作台
-│  └─ miniapp/             原生微信小程序 + TypeScript
+│  ├─ web/                 Next.js 公开站与桌面工作台
+│  ├─ miniapp/             原生微信小程序
+│  ├─ api/                 NestJS REST API、Swagger 与 Vitest
+│  └─ worker/              BullMQ Warcraft Logs 同步 Worker
 ├─ packages/
-│  └─ contracts/           前端 DTO、枚举和 Zod 响应解析
-├─ .github/workflows/      前端 CI
-├─ .husky/                 提交前类型检查与 lint-staged
-├─ pnpm-workspace.yaml     只包含 web、miniapp、contracts
-└─ turbo.json              构建与类型检查任务
+│  ├─ contracts/           前后端共同使用的 Zod schemas 与 DTO types
+│  ├─ config/              服务端环境变量校验
+│  ├─ database/             Prisma schema、client 与 migrations
+│  └─ warcraft-logs/       WCL OAuth、GraphQL 客户端及测试
+├─ docs/                    项目文档
+└─ .github/workflows/       monorepo CI
 ```
 
-本仓库不再包含 `apps/api`、`apps/worker`、`packages/database` 或 `packages/config`。Windows 上可能因为编辑器/终端句柄暂时看到空目录壳，但其中没有源码，也不受 Git 管理。
-
-## 已实现的首期页面
-
-- 公开站：`/`、`/progress`、`/recruitment`、`/login`。
-- 成员状态：`/member-status`。
-- 工作台：`/dashboard/default`。
-- 活动：列表、创建/编辑、详情、报名/修改/取消、负责人审批、名单锁定。
-- 成员：成员列表、搜索/身份组筛选、待审核、身份组、privilege。
-- 出勤/WCL：本人统计、活动记录、人工确认、WCL 报告、角色匹配和建议确认。
-- 运营：公告、工具链接、公开内容和联系方式设置。
-- 个人中心：资料、角色创建/编辑/设主角色/退役、通知偏好。
-
-Studio Admin 的主题、侧边栏和布局基础被保留；CRM、财务、电商、聊天、邮件等示例业务路由已经删除。
+`@ttz/contracts` 是前端与后端唯一共享的契约来源。接口 schema、请求/响应 DTO 或领域枚举变更应直接在该 workspace package 修改，不再跨仓复制同步。
 
 ## 本地开发
 
-要求 Node.js 26.13.1 与 pnpm 12.18.0。
+要求 Node.js 26.13.1（26.x）与 pnpm 12.18.0。各应用和服务包分别维护本地环境文件，按需复制示例文件并填写凭证；所有实际 `.env` 文件均被 Git 忽略，不要提交真实凭证：
+
+- Web：`apps/web/.env.local.example` → `apps/web/.env.local`
+- API：`apps/api/.env.example` → `apps/api/.env`
+- Worker：`apps/worker/.env.example` → `apps/worker/.env`
+- 数据库：`packages/database/.env.example` → `packages/database/.env`
+
+`DATABASE_URL` 只配置在 `packages/database/.env`。Prisma CLI 会在 database workspace 执行并读取该文件；API/Worker 的启动脚本也会先加载数据库环境，再加载各自的 `.env`。应用环境覆盖数据库环境中的同名变量，进程/部署平台注入的环境变量优先级最高。API 与 Worker 需要访问数据库，因此启动时会消费 database env，但不需要复制存储数据库凭证。
 
 ```bash
 pnpm install
+pnpm db:generate
 pnpm dev
 ```
 
-复制 `.env.example` 为 `.env.local`，配置：
+主要应用默认地址：Web `http://localhost:3000`、API `http://localhost:3001/api`。非生产环境 Swagger 文档位于 `/api/docs`。Worker 由 `REDIS_ENABLED` 控制。
 
-```dotenv
-NEXT_PUBLIC_API_BASE_URL=http://localhost:3001/api
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-```
-
-Web 默认监听 `http://localhost:3000`。跨域 Cookie 联调时，Web URL 必须与后端 `WEB_ORIGIN` 完全一致。
-
-## 微信小程序
-
-用微信开发者工具打开 `apps/miniapp`。
-
-1. 在项目私有配置中填写 AppID。
-2. 本地开发可使用 `miniprogram/config.ts` 的 localhost；真机和生产必须改为已备案 HTTPS API 域名。
-3. 服务端配置 `WECHAT_APP_ID` 与 `WECHAT_APP_SECRET`。
-4. 小程序登录使用短期 access token 和可轮换 refresh token；二维码确认页只提交短期 `loginNo`，不会收到 Web Cookie、openid 或 session_key。
-
-小程序首期只承担微信身份、扫码确认、活动列表/详情/报名和快捷创建；复杂名单、出勤与系统设置保留在桌面 Web。
-
-## 数据导出
-
-活动出勤详情可导出 CSV 或 XLSX。文件只包含当前接口已授权返回的记录：普通成员只能导出本人，负责人/管理员可导出该活动完整成员池。XLSX 在浏览器内生成，不上传或缓存到服务端。
-
-## 验证、CI 与提交
+常用命令：
 
 ```bash
+pnpm --filter @ttz/web dev
+pnpm --filter @ttz/api dev
+pnpm --filter @ttz/worker dev
 pnpm typecheck
+pnpm check
+pnpm test
 pnpm build
+pnpm db:validate
+pnpm db:migrate
+pnpm wcl:sync-reference-data
 ```
 
-GitHub Actions 使用 Node 26.13.1 / pnpm 12.18.0 执行安装、类型检查和生产构建。Husky pre-commit 对暂存的 Web、小程序和 contracts 文件运行 Biome，并执行全 workspace 类型检查。提交使用 Conventional Commits。
+`db:migrate` 会修改 `packages/database/.env` 中 `DATABASE_URL` 指向的数据库，只能用于本地开发库。修改 `packages/database/prisma/schema.prisma` 后，先校验并按项目数据库流程生成 migration，再运行 `pnpm db:generate` 更新 Prisma Client。
 
-## 数据库边界
+## CI 与提交
 
-前端仓库不维护或执行数据库迁移。`docs/TTZ-后续迁移-提醒与出勤.sql` 已由维护者执行；后续数据库变更由 `ttz-server` 评审和管理。任何生产变更都必须先备份、核对 `INFORMATION_SCHEMA` 并在结构副本上演练。
+GitHub Actions 在统一 workspace 中安装依赖、生成并校验 Prisma Client、执行类型检查、静态检查、测试和构建。Husky pre-commit 执行全 workspace 类型检查、测试与 lint-staged。提交使用 Conventional Commits。
+
+后端目录迁移与结构评估文档位于 [`docs/backend`](docs/backend/)；数据库和业务设计文档继续维护在 `docs/`。

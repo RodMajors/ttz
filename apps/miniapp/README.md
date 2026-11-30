@@ -6,7 +6,7 @@
 pnpm --filter @ttz/miniapp build
 ```
 
-需要在本机 API 上免微信扫码登录时，在 `ttz-server/.env` 中设置 `ALLOW_LOCAL_DEV_LOGIN=true`，然后创建固定的本地开发管理员并构建带开发登录按钮的版本：
+需要在本机 API 上免微信扫码登录时，在 `apps/api/.env` 中设置 `ALLOW_LOCAL_DEV_LOGIN=true`，然后创建固定的本地开发管理员并构建带开发登录按钮的版本：
 
 ```sh
 pnpm --filter @ttz/miniapp build:local

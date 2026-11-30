@@ -25,7 +25,7 @@ pnpm build
 - 路由交互代码就近放置；只有真实复用时再上移。
 - 通用 UI 使用 `src/components/ui` 中的 shadcn 组件。
 - API 使用 `src/lib/api-client.ts` 和 `@ttz/contracts` 的 Zod schema。
-- 服务端契约变更必须同步更新 `ttz-server/packages/contracts`。
+- 前后端契约统一维护在仓库根目录的 `packages/contracts` workspace 中。
 
 ## 约束
 

@@ -197,6 +197,7 @@ export const characterSummarySchema = z.object({
   guildServerName: z.string().nullable(),
   guildServerSlug: z.string().nullable(),
   activeSpecName: z.string().nullable(),
+  level: z.number().int().nullable(),
   activeTitle: z.string().nullable(),
   serverTypeName: z.string().nullable(),
   isMain: z.boolean(),
@@ -673,8 +674,7 @@ export const rosterEntrySchema = z.object({
   signupId: idSchema,
   status: z.enum(["CONFIRMED", "BENCH"]),
   characterId: idSchema,
-  preferredSpecId: z.number().int().positive().nullable().optional(),
-  preferredRole: roleSchema.nullable().optional(),
+  preferredSpecId: z.number().int().positive(),
   groupNo: z.number().int().min(1).max(8).nullable().optional(),
   orderIndex: z.number().int().min(0).max(100),
 });
@@ -851,13 +851,13 @@ export const toolLinkSchema = z.object({ name: z.string(), url: z.string().url()
 export const toolLinksSettingSchema = z.object({ links: z.array(toolLinkSchema).default([]) }).passthrough();
 export const wclGuildProgressSettingSchema = z.object({
   guildId: z.number().int().positive(),
-  guildName: z.string(),
+  guildName: z.string().trim().min(1).max(128),
   serverId: z.number().int().positive(),
-  serverName: z.string(),
-  serverSlug: z.string(),
-  serverRegion: z.string(),
+  serverName: z.string().trim().min(1).max(64),
+  serverSlug: z.string().trim().min(1).max(64),
+  serverRegion: z.string().trim().min(1).max(16),
   zoneId: z.number().int().positive(),
-  season: z.string(),
+  season: z.string().trim().min(1).max(32),
 });
 export const raidGuildSettingsSchema = wclGuildProgressSettingSchema.extend({
   source: z.enum(["DATABASE", "ENVIRONMENT"]).optional(),
@@ -1393,11 +1393,51 @@ export const activityStrategyAssignmentsSchema = z
   });
 export type ActivityStrategyAssignmentsInput = z.infer<typeof activityStrategyAssignmentsSchema>;
 
+// Backend API contracts not yet consumed by the web client are kept in this
+// shared package so both applications continue to use a single schema source.
+export const createRaidActivitySchema = createActivitySchema;
+export type SignupDecisionInput = z.infer<typeof signupDecisionSchema>;
+export type RosterUpdateInput = z.infer<typeof rosterUpdateSchema>;
+export type WclGuildProgressSetting = z.infer<typeof wclGuildProgressSettingSchema>;
+export type RaidProgressPlanList = z.infer<typeof raidProgressPlanListSchema>;
+export type RaidProgressPlan = RaidProgressPlanList[number];
+export const raidPlanCreateSchema = z.object({
+  raidId: idSchema,
+  difficulty: raidDifficultySchema,
+  season: z.string().trim().min(1).max(32),
+  name: z.string().trim().min(2).max(128),
+});
+export const raidBossManualOverrideSchema = z.object({
+  status: z.enum(["NOT_STARTED", "PROGRESSING", "DEFEATED"]).nullable(),
+  bestPercent: z.number().min(0).max(100).nullable(),
+  firstKillAt: isoDateTimeSchema.nullable(),
+  lastKillAt: isoDateTimeSchema.nullable(),
+  reason: z.string().trim().max(255).nullable(),
+});
+export const raidTargetCreateSchema = z.object({
+  bossId: idSchema,
+  orderIndex: z.number().int().min(0).max(100),
+  targetCount: z.number().int().min(1).max(100).nullable().optional(),
+  strategyVersionId: idSchema.nullable(),
+});
+export const raidActivityInputSchema = z
+  .object({
+    progressPlanId: idSchema,
+    mode: z.enum(["PROGRESSION", "FARM"]),
+    targets: z.array(raidTargetCreateSchema).min(1).max(20),
+  })
+  .superRefine((value, context) => {
+    if (new Set(value.targets.map((target) => target.bossId)).size !== value.targets.length) {
+      context.addIssue({ code: "custom", path: ["targets"], message: "活动目标 Boss 不能重复" });
+    }
+  });
+
 export const bossStrategyCreateSchema = z.object({
   bossId: idSchema,
   name: z.string().trim().min(2).max(128),
   description: z.string().trim().max(500).nullable().optional(),
 });
+export const createStrategyInputSchema = bossStrategyCreateSchema;
 export const bossStrategyUpdateSchema = z.object({
   name: z.string().trim().min(2).max(128),
   description: z.string().trim().max(500).nullable(),

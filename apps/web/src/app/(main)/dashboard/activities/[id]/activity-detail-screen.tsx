@@ -721,33 +721,31 @@ function ActivityOverview({ activity, onChanged }: { activity: ActivityDetail; o
               </AlertTitle>
 
               {activity.inviter ? (
-                <>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <pre className="min-w-0 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-sm">
-                      <code>{`/w ${activity.inviter.name}-${activity.inviter.realm} ${activity.passphrase}`}</code>
-                    </pre>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        const message =
-                          "/w " +
-                          activity.inviter?.name +
-                          "-" +
-                          activity.inviter?.realm +
-                          " 进组暗号：" +
-                          activity.passphrase;
-                        void navigator.clipboard
-                          .writeText(message)
-                          .then(() => setCopiedInvite(true))
-                          .catch(() => setError("无法访问剪贴板，请手动选择并复制私信内容。"));
-                      }}
-                    >
-                      {copiedInvite ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
-                      {copiedInvite ? "已复制" : "复制私信"}
-                    </Button>
-                  </div>
-                </>
+                <div className="flex flex-wrap items-center gap-2">
+                  <pre className="min-w-0 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-sm">
+                    <code>{`/w ${activity.inviter.name}-${activity.inviter.realm} ${activity.passphrase}`}</code>
+                  </pre>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const message =
+                        "/w " +
+                        activity.inviter?.name +
+                        "-" +
+                        activity.inviter?.realm +
+                        " 进组暗号：" +
+                        activity.passphrase;
+                      void navigator.clipboard
+                        .writeText(message)
+                        .then(() => setCopiedInvite(true))
+                        .catch(() => setError("无法访问剪贴板，请手动选择并复制私信内容。"));
+                    }}
+                  >
+                    {copiedInvite ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
+                    {copiedInvite ? "已复制" : "复制私信"}
+                  </Button>
+                </div>
               ) : (
                 <AlertDescription>进组暗号：{activity.passphrase}。活动负责人尚未设置邀请角色。</AlertDescription>
               )}

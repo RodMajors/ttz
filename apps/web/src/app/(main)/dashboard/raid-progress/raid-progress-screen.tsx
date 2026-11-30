@@ -8,6 +8,7 @@ import {
   raidProgressPlanListSchema,
 } from "@ttz/contracts";
 import { CircleAlert, CloudDownload, ScrollText } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -237,7 +238,7 @@ function PlanTable({ plan }: { plan: Plan }) {
       <CardHeader className="relative isolate overflow-hidden">
         <CardTitle className="flex items-center gap-2 justify-center">
           {plan.raidIcon ? (
-            <img
+            <Image
               src={plan.raidIcon ?? undefined}
               alt=""
               onError={(event) => {

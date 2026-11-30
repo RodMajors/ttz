@@ -4,12 +4,16 @@ node_modules/
 .next/
 dist/
 coverage/
+packages/database/generated/
 .env
 .env.*
 !.env.example
+!**/.env.example
+!**/.env.local.example
 *.log
 dump.rdb
 apps/miniapp/miniprogram/
 apps/miniapp/project.private.config.json
 .agents/
 skills-lock.json
+.idea/*
