@@ -4,6 +4,8 @@
 > 检查范围：`apps/api/src`、`apps/api` 配置、`packages/contracts` 与仓库 README。
 > 目标：评估是否需要从模块内平铺改为按职责分区，并梳理 Swagger、注释、数据访问边界和类型设计。
 
+> 最新实施进度：monorepo 已统一；members、public、WCL 报告 Controller 已解耦 Prisma；DatabaseModule 已改为显式导入；共享 OpenAPI helper 和主要 API 文档已补齐。历史评估中与当前状态不一致的段落以本文末尾“实施状态更新”为准。
+
 ## 结论摘要
 
 **有必要进行渐进式重构，但不建议先做一次全仓目录搬迁。** 当前问题不只是目录平铺：部分 Controller 同时承担 Prisma 查询、事务、业务规则和响应序列化；Swagger 虽已在应用启动时启用，但大部分接口缺少接口级描述；部分查询结果类型被手写成较长的结构字面量。
@@ -160,4 +162,16 @@ TSDoc 建议中文，但不宜变成“所有函数都写一句废话”的全�
 - **announcements 试点：已完成并提交**。`bbf4fb2` 将公告数据访问与业务规则移入 Service，补充模块分区、领域常量、Prisma 查询 payload、Swagger 和 Service/Controller/OpenAPI 测试。
 - **activities 结构与 API 契约：已完成并提交**。`bbf4fb2` 完成职责目录归拢；`91d387a` 集中活动响应契约并移除 Controller 中手写的响应 schema；Web 调用方和对应 contracts 在 `dd079cd` 同步更新。
 - **后端全景评审：进行中**。其余模块的边界与候选重构见独立架构评审文档；不会要求所有小模块强制采用同一目录模板。
-- **其他 Controller/模块：未开始**。后续按 `members`、`public`、`warcraft-logs` 等模块逐个处理，保留健康检查直接探测数据库的基础设施例外，除非实施时发现需要进一步抽象。
+- **成员、公开设置、WCL 报告 Controller 解耦：已完成首轮**。业务数据库访问、事务与响应序列化已移入相应 Service；健康检查仍作为基础设施探针直接访问 Prisma。
+- **DatabaseModule 显式依赖：已完成首轮**。移除全局模块，Nest 业务模块显式导入数据库模块。
+- **Swagger 覆盖：已完成主要路由首轮**。新增公共 OpenAPI helper、各模块的中文接口摘要/输入说明和 API OpenAPI 覆盖测试；响应模型细化可随 contracts 补全继续迭代。
+- **大型 Service 拆分：暂缓**。`ActivitiesService` 与 `RaidProgressService` 的行数提示需要单独评估事务与用例边界，本轮未机械拆分。
+
+## 实施状态更新（2026-11-30）
+
+- **Contracts 单一事实来源：完成。** Web、小程序、API、Worker 共用根目录 `packages/contracts`，不再维护两份仓库副本。
+- **Controller → Service：完成首轮。** `MembersController`、`PublicController`、`SiteSettingsController` 和 `WarcraftLogsController` 已将业务数据访问/事务委托给 Service；仅健康探针保留 Prisma 依赖。
+- **数据库依赖图：完成首轮。** 移除 `DatabaseModule @Global()`，业务模块显式导入数据库模块；新增架构测试防止业务 Controller 重新依赖 Prisma。
+- **Swagger：主要路由已覆盖。** 成员、公开站点、站点设置、出勤、WCL、团本/战术增加中文接口摘要、主要参数与请求体、认证和公共错误 envelope；新增 OpenAPI 覆盖测试。后续可随着响应 schema 完备逐条替换通用响应描述。
+- **Service 用例拆分：暂不实施。** `ActivitiesService` 与 `RaidProgressService` 虽较大，但事务边界仍需先专项评估；本轮没有机械按行数拆类，也没有改变业务事务。
+- **本轮提交前验证：待执行。** 运行全 workspace 类型检查、Biome、测试、Prisma 校验和生产构建，再通过 Husky 提交。

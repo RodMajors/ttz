@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../database/prisma.service";
 import { SiteSettingsController } from "./public.controller";
+import { PublicService } from "./public.service";
 
 describe("SiteSettingsController", () => {
   it("records the administrator updating structured public content", async () => {
     const upsert = vi.fn().mockResolvedValue({ jsonValue: { tagline: "Updated" } });
-    const controller = new SiteSettingsController({ siteSetting: { upsert } } as unknown as PrismaService);
+    const controller = new SiteSettingsController(
+      new PublicService({ siteSetting: { upsert } } as unknown as PrismaService),
+    );
 
     const body = {
       name: "TTZ",

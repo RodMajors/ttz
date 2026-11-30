@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
+import { DatabaseModule } from "../database/database.module";
 import { AnnouncementsController } from "./controller/announcements.controller";
 import { AnnouncementsService } from "./service/announcements.service";
 
-@Module({ controllers: [AnnouncementsController], providers: [AnnouncementsService] })
+@Module({ imports: [DatabaseModule], controllers: [AnnouncementsController], providers: [AnnouncementsService] })
 export class AnnouncementsModule {}

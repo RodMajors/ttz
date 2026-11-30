@@ -1,176 +1,109 @@
-import { Body, Controller, Delete, Get, Inject, NotFoundException, Param, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Query } from "@nestjs/common";
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiCookieAuth,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from "@nestjs/swagger";
 import {
   type CreateCharacterInput,
+  characterListSchema,
   characterSearchQuerySchema,
+  characterSearchResultsSchema,
   characterVerificationDecisionSchema,
   createCharacterSchema,
+  type GuildGroupInput,
+  type GuildGroupUpdateInput,
   guildGroupInputSchema,
+  guildGroupListSchema,
   guildGroupMemberSchema,
+  guildGroupUpdateSchema,
   idSchema,
+  type MemberListQuery,
   memberApprovalSchema,
   memberListQuerySchema,
+  memberListSchema,
   memberPrivilegeSchema,
   memberStatusSchema,
   notificationPreferenceSchema,
   pageQuerySchema,
+  pendingMemberListSchema,
+  publicMemberProfileSchema,
 } from "@ttz/contracts";
 import { CurrentUser, MinPrivilege } from "../auth/auth.decorators";
 import type { AuthUser } from "../auth/auth.types";
+import { API_ERROR_ENVELOPE, apiSuccessResponse, toOpenApiSchema } from "../common/openapi";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
-import { PrismaService } from "../database/prisma.service";
-import {
-  CharactersService,
-  characterInclude,
-  serializeCharacter,
-  serializePublicCharacter,
-} from "./characters.service";
-import { serializePublicMember } from "./public-member";
+import { CharactersService, serializeCharacter } from "./characters.service";
+import { MembersService } from "./members.service";
 
 @Controller()
+@ApiTags("成员与角色")
+@ApiBearerAuth("sessionBearer")
+@ApiCookieAuth("sessionCookie")
+@ApiBadRequestResponse({ schema: API_ERROR_ENVELOPE, description: "请求参数或请求体无效" })
+@ApiUnauthorizedResponse({ schema: API_ERROR_ENVELOPE, description: "会话不存在、过期或已撤销" })
+@ApiForbiddenResponse({ schema: API_ERROR_ENVELOPE, description: "账号未审核或权限不足" })
 export class MembersController {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(MembersService) private readonly members: MembersService,
     @Inject(CharactersService) private readonly characters: CharactersService,
   ) {}
 
   @Get("members")
-  async members(
-    @Query(new ZodValidationPipe(memberListQuerySchema)) query: {
-      page: number;
-      pageSize: number;
-      search?: string;
-      groupId?: string;
-    },
-  ) {
-    const where = {
-      isApproved: 1,
-      status: 1,
-      ...(query.search
-        ? {
-            OR: [
-              { name: { contains: query.search } },
-              { guildNickname: { contains: query.search } },
-              { wxNickname: { contains: query.search } },
-              { characters: { some: { name: { contains: query.search }, isRetired: 0 } } },
-            ],
-          }
-        : {}),
-      ...(query.groupId ? { groupMemberships: { some: { groupId: BigInt(query.groupId) } } } : {}),
-    };
-    const [users, total] = await this.prisma.$transaction([
-      this.prisma.user.findMany({
-        where,
-        skip: (query.page - 1) * query.pageSize,
-        take: query.pageSize,
-        orderBy: [{ name: "asc" }, { id: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          wxNickname: true,
-          guildNickname: true,
-          avatar: true,
-          privilege: true,
-          characters: {
-            where: { isRetired: 0 },
-            include: characterInclude,
-            orderBy: [{ isMain: "desc" }, { name: "asc" }],
-          },
-          groupMemberships: { include: { group: true } },
-        },
-      }),
-      this.prisma.user.count({ where }),
-    ]);
-    return {
-      items: users.map((user) => ({
-        id: user.id.toString(),
-        name: user.name,
-        wxNickname: user.wxNickname,
-        guildNickname: user.guildNickname,
-        avatar: user.avatar,
-        privilege: user.privilege,
-        characters: user.characters.map(serializeCharacter),
-        groups: user.groupMemberships.map(({ group }) => ({
-          id: group.id.toString(),
-          name: group.name,
-          code: group.code,
-        })),
-      })),
-      pagination: { page: query.page, pageSize: query.pageSize, total },
-    };
+  @ApiOperation({ summary: "分页查询成员", description: "仅返回已审核且启用的成员，可按名称及身份组筛选。" })
+  @ApiQuery({ name: "page", required: false, type: Number, minimum: 1 })
+  @ApiQuery({ name: "pageSize", required: false, type: Number, minimum: 1, maximum: 100 })
+  @ApiQuery({ name: "search", required: false, type: String, description: "成员或角色名称" })
+  @ApiQuery({ name: "groupId", required: false, type: String, description: "身份组 ID" })
+  @apiSuccessResponse(200, toOpenApiSchema(memberListSchema), "成员列表与分页信息")
+  membersList(@Query(new ZodValidationPipe(memberListQuerySchema)) query: MemberListQuery) {
+    return this.members.list(query);
   }
 
   @Get("members/:id/profile")
-  async publicProfile(@Param("id", new ZodValidationPipe(idSchema)) id: string) {
-    const user = await this.prisma.user.findFirst({
-      where: { id: BigInt(id), isApproved: 1, status: 1 },
-      select: {
-        id: true,
-        name: true,
-        guildNickname: true,
-        wxNickname: true,
-        avatar: true,
-        characters: {
-          orderBy: [{ isMain: "desc" }, { name: "asc" }],
-          include: characterInclude,
-        },
-      },
-    });
-    if (!user) throw new NotFoundException({ code: "MEMBER_NOT_FOUND", message: "成员不存在" });
-    return {
-      ...serializePublicMember(user),
-      guildNickname: user.guildNickname,
-      wxNickname: user.wxNickname,
-      characters: user.characters.map(serializePublicCharacter),
-    };
+  @ApiOperation({ summary: "获取公开成员主页", description: "仅能查询已审核且启用的成员；不会返回角色验证凭据。" })
+  @ApiParam({ name: "id", description: "成员 ID" })
+  @ApiNotFoundResponse({ schema: API_ERROR_ENVELOPE, description: "成员不存在或不可公开查看" })
+  @apiSuccessResponse(200, toOpenApiSchema(publicMemberProfileSchema), "公开成员资料与角色列表")
+  publicProfile(@Param("id", new ZodValidationPipe(idSchema)) id: string) {
+    return this.members.publicProfile(id);
   }
 
   @Get("members/pending")
   @MinPrivilege(1)
-  async pendingMembers(@Query(new ZodValidationPipe(pageQuerySchema)) query: { page: number; pageSize: number }) {
-    const where = { isApproved: 0, status: 1 };
-    const [users, total] = await this.prisma.$transaction([
-      this.prisma.user.findMany({
-        where,
-        skip: (query.page - 1) * query.pageSize,
-        take: query.pageSize,
-        orderBy: { createdAt: "asc" },
-        select: { id: true, name: true, wxNickname: true, guildNickname: true, avatar: true, createdAt: true },
-      }),
-      this.prisma.user.count({ where }),
-    ]);
-    return { items: users.map((user) => ({ ...user, id: user.id.toString() })), pagination: { ...query, total } };
+  @ApiOperation({ summary: "查询待审核成员", description: "需要成员管理权限。" })
+  @apiSuccessResponse(200, toOpenApiSchema(pendingMemberListSchema), "待审核成员列表")
+  pendingMembers(@Query(new ZodValidationPipe(pageQuerySchema)) query: { page: number; pageSize: number }) {
+    return this.members.pending(query);
   }
 
   @Get("characters/search")
-  async searchCharacters(@Query(new ZodValidationPipe(characterSearchQuerySchema)) query: { search: string }) {
-    const search = query.search.trim();
-    const characters = await this.prisma.character.findMany({
-      where: {
-        isRetired: 0,
-        user: { isApproved: 1, status: 1 },
-        OR: [
-          { name: { contains: search } },
-          { serverName: { contains: search } },
-          { user: { name: { contains: search } } },
-          { user: { guildNickname: { contains: search } } },
-        ],
-      },
-      include: { ...characterInclude, user: { select: { name: true, guildNickname: true } } },
-      orderBy: [{ isMain: "desc" }, { name: "asc" }],
-      take: 30,
-    });
-    return characters.map((character) => ({
-      memberName: character.user.guildNickname ?? character.user.name ?? "TTZ 成员",
-      character: serializeCharacter(character),
-    }));
+  @ApiOperation({ summary: "搜索可用角色", description: "返回已审核成员的未退役角色，用于活动邀请人等选择场景。" })
+  @ApiQuery({ name: "search", required: true, type: String, minLength: 1, maxLength: 100 })
+  @apiSuccessResponse(200, toOpenApiSchema(characterSearchResultsSchema), "角色搜索结果")
+  searchCharacters(@Query(new ZodValidationPipe(characterSearchQuerySchema)) query: { search: string }) {
+    return this.members.searchCharacters(query.search.trim());
   }
 
   @Get("characters")
+  @ApiOperation({ summary: "列出我的角色" })
+  @apiSuccessResponse(200, toOpenApiSchema(characterListSchema), "当前成员的角色列表")
   async myCharacters(@CurrentUser() user: AuthUser) {
     return (await this.characters.list(user.id)).map(serializeCharacter);
   }
 
   @Post("characters")
+  @ApiOperation({ summary: "添加角色", description: "通过 Warcraft Logs 查询角色并绑定到当前成员。" })
+  @ApiBody({ schema: toOpenApiSchema(createCharacterSchema, "input") })
+  @apiSuccessResponse(201, toOpenApiSchema(characterListSchema.element), "已创建的角色")
   async createCharacter(
     @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(createCharacterSchema)) body: CreateCharacterInput,
@@ -179,26 +112,37 @@ export class MembersController {
   }
 
   @Post("characters/:id/sync-wcl")
+  @ApiOperation({ summary: "从 Warcraft Logs 同步角色资料" })
+  @ApiParam({ name: "id", description: "角色 ID" })
+  @ApiNotFoundResponse({ schema: API_ERROR_ENVELOPE, description: "角色不存在或不属于当前成员" })
   async syncCharacterFromWcl(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return serializeCharacter(await this.characters.syncFromWcl(user.id, BigInt(id)));
   }
 
   @Post("characters/:id/set-main")
+  @ApiOperation({ summary: "设为主角色" })
+  @ApiParam({ name: "id", description: "角色 ID" })
   setMain(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return this.characters.setMain(user.id, BigInt(id));
   }
 
   @Post("characters/:id/retire")
+  @ApiOperation({ summary: "退役角色" })
+  @ApiParam({ name: "id", description: "角色 ID" })
   retire(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return this.characters.retire(user.id, BigInt(id));
   }
 
   @Post("characters/:id/activate")
+  @ApiOperation({ summary: "恢复角色" })
+  @ApiParam({ name: "id", description: "角色 ID" })
   activate(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return this.characters.activate(user.id, BigInt(id));
   }
 
   @Post("characters/:id/request-verification")
+  @ApiOperation({ summary: "申请角色验证" })
+  @ApiParam({ name: "id", description: "角色 ID" })
   requestCharacterVerification(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
@@ -208,6 +152,7 @@ export class MembersController {
 
   @Get("characters/pending-verification")
   @MinPrivilege(1)
+  @ApiOperation({ summary: "查询待验证角色", description: "需要成员管理权限。" })
   async pendingCharacterVerification() {
     const characters = await this.characters.pendingVerification();
     return characters.map((character) => ({
@@ -218,6 +163,9 @@ export class MembersController {
 
   @Post("characters/:id/verification-decision")
   @MinPrivilege(1)
+  @ApiOperation({ summary: "审核角色验证" })
+  @ApiParam({ name: "id", description: "角色 ID" })
+  @ApiBody({ schema: toOpenApiSchema(characterVerificationDecisionSchema, "input") })
   async decideCharacterVerification(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
@@ -227,182 +175,109 @@ export class MembersController {
   }
 
   @Get("notification-preferences")
-  async notificationPreferences(@CurrentUser() user: AuthUser) {
-    const preference = await this.prisma.notificationPreference.findUnique({ where: { userId: user.id } });
-    return {
-      activityPublished: preference ? preference.activityPublished === 1 : true,
-      signupResult: preference ? preference.signupResult === 1 : true,
-      beforeTeamUp: preference ? preference.beforeTeamUp === 1 : true,
-      activityCancelled: preference ? preference.activityCancelled === 1 : true,
-    };
+  @ApiOperation({ summary: "获取我的通知偏好" })
+  notificationPreferences(@CurrentUser() user: AuthUser) {
+    return this.members.getNotificationPreferences(user.id);
   }
 
   @Patch("notification-preferences")
-  async updateNotificationPreferences(
+  @ApiOperation({ summary: "更新我的通知偏好" })
+  @ApiBody({ schema: toOpenApiSchema(notificationPreferenceSchema, "input") })
+  updateNotificationPreferences(
     @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(notificationPreferenceSchema))
     body: { activityPublished: boolean; signupResult: boolean; beforeTeamUp: boolean; activityCancelled: boolean },
   ) {
-    const values = {
-      activityPublished: body.activityPublished ? 1 : 0,
-      signupResult: body.signupResult ? 1 : 0,
-      beforeTeamUp: body.beforeTeamUp ? 1 : 0,
-      activityCancelled: body.activityCancelled ? 1 : 0,
-    };
-    await this.prisma.notificationPreference.upsert({
-      where: { userId: user.id },
-      create: { userId: user.id, ...values },
-      update: values,
-    });
-    return body;
+    return this.members.updateNotificationPreferences(user.id, body);
   }
 
   @Post("members/:id/approval")
   @MinPrivilege(1)
+  @ApiOperation({ summary: "审核成员申请" })
+  @ApiParam({ name: "id", description: "成员 ID" })
+  @ApiBody({ schema: toOpenApiSchema(memberApprovalSchema, "input") })
   approve(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
     @Body(new ZodValidationPipe(memberApprovalSchema)) body: { approved: boolean; reason?: string },
   ) {
-    return this.prisma.user.update({
-      where: { id: BigInt(id) },
-      data: {
-        isApproved: body.approved ? 1 : 2,
-        reviewedBy: user.id,
-        reviewedAt: new Date(),
-        rejectReason: body.approved ? null : body.reason,
-      },
-      select: { id: true, isApproved: true, reviewedBy: true, reviewedAt: true, rejectReason: true },
-    });
+    return this.members.approve(id, user.id, body);
   }
 
   @Patch("members/:id/status")
   @MinPrivilege(1)
-  async setMemberStatus(
+  @ApiOperation({ summary: "启用或停用成员", description: "停用成员时同时撤销其有效会话。" })
+  @ApiParam({ name: "id", description: "成员 ID" })
+  @ApiBody({ schema: toOpenApiSchema(memberStatusSchema, "input") })
+  setMemberStatus(
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
     @Body(new ZodValidationPipe(memberStatusSchema)) body: { status: "ACTIVE" | "DISABLED" },
   ) {
-    const status = body.status === "ACTIVE" ? 1 : 0;
-    const result = await this.prisma.user.updateMany({ where: { id: BigInt(id) }, data: { status } });
-    if (!result.count) return { updated: false };
-    if (status === 0) {
-      await this.prisma.authSession.updateMany({
-        where: { userId: BigInt(id), revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-    }
-    return { updated: true, status: body.status };
+    return this.members.setStatus(id, body.status);
   }
 
   @Patch("members/:id/privilege")
   @MinPrivilege(2)
+  @ApiOperation({ summary: "调整成员权限等级", description: "仅最高级管理员可操作；不能修改自己的权限等级。" })
+  @ApiParam({ name: "id", description: "成员 ID" })
+  @ApiBody({ schema: toOpenApiSchema(memberPrivilegeSchema, "input") })
   setPrivilege(
     @CurrentUser() currentUser: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
     @Body(new ZodValidationPipe(memberPrivilegeSchema)) body: { privilege: 0 | 1 | 2 },
   ) {
-    if (currentUser.id === BigInt(id)) {
-      return this.prisma.user.findUnique({ where: { id: BigInt(id) }, select: { id: true, privilege: true } });
-    }
-    return this.prisma.user.update({
-      where: { id: BigInt(id) },
-      data: { privilege: body.privilege },
-      select: { id: true, privilege: true },
-    });
+    return this.members.setPrivilege(currentUser, id, body.privilege);
   }
 
   @Get("guild-groups")
-  async groups() {
-    const groups = await this.prisma.guildGroup.findMany({
-      where: { isActive: 1 },
-      orderBy: [{ sort: "asc" }, { name: "asc" }],
-    });
-    return groups.map(serializeGroup);
+  @ApiOperation({ summary: "列出启用的身份组" })
+  @apiSuccessResponse(200, toOpenApiSchema(guildGroupListSchema), "身份组列表")
+  groups() {
+    return this.members.groups();
   }
 
   @Post("guild-groups")
   @MinPrivilege(1)
-  async createGroup(
-    @Body(new ZodValidationPipe(guildGroupInputSchema)) body: {
-      name: string;
-      code: string;
-      description?: string | null;
-      isActive: boolean;
-      sort: number;
-    },
-  ) {
-    const group = await this.prisma.guildGroup.create({
-      data: { ...body, isActive: body.isActive ? 1 : 0 },
-    });
-    return serializeGroup(group);
+  @ApiOperation({ summary: "创建身份组" })
+  @ApiBody({ schema: toOpenApiSchema(guildGroupInputSchema, "input") })
+  createGroup(@Body(new ZodValidationPipe(guildGroupInputSchema)) body: GuildGroupInput) {
+    return this.members.createGroup(body);
   }
 
   @Patch("guild-groups/:id")
   @MinPrivilege(1)
-  async updateGroup(
+  @ApiOperation({ summary: "更新身份组" })
+  @ApiParam({ name: "id", description: "身份组 ID" })
+  @ApiBody({ schema: toOpenApiSchema(guildGroupUpdateSchema, "input") })
+  updateGroup(
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
-    @Body(new ZodValidationPipe(guildGroupInputSchema.partial())) body: {
-      name?: string;
-      code?: string;
-      description?: string | null;
-      isActive?: boolean;
-      sort?: number;
-    },
+    @Body(new ZodValidationPipe(guildGroupUpdateSchema)) body: GuildGroupUpdateInput,
   ) {
-    const group = await this.prisma.guildGroup.update({
-      where: { id: BigInt(id) },
-      data: {
-        ...(body.name !== undefined ? { name: body.name } : {}),
-        ...(body.code !== undefined ? { code: body.code } : {}),
-        ...(body.description !== undefined ? { description: body.description } : {}),
-        ...(body.sort !== undefined ? { sort: body.sort } : {}),
-        ...(body.isActive !== undefined ? { isActive: body.isActive ? 1 : 0 } : {}),
-      },
-    });
-    return serializeGroup(group);
+    return this.members.updateGroup(id, body);
   }
 
   @Post("guild-groups/:id/members")
   @MinPrivilege(1)
-  async addToGroup(
+  @ApiOperation({ summary: "将成员加入身份组" })
+  @ApiParam({ name: "id", description: "身份组 ID" })
+  @ApiBody({ schema: toOpenApiSchema(guildGroupMemberSchema, "input") })
+  addToGroup(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
     @Body(new ZodValidationPipe(guildGroupMemberSchema)) body: { userId: string },
   ) {
-    return this.prisma.guildGroupMember.upsert({
-      where: { groupId_userId: { groupId: BigInt(id), userId: BigInt(body.userId) } },
-      create: { groupId: BigInt(id), userId: BigInt(body.userId), addedBy: user.id },
-      update: {},
-    });
+    return this.members.addToGroup(id, body.userId, user.id);
   }
 
   @Delete("guild-groups/:id/members/:userId")
   @MinPrivilege(1)
-  async removeFromGroup(
+  @ApiOperation({ summary: "将成员移出身份组" })
+  @ApiParam({ name: "id", description: "身份组 ID" })
+  @ApiParam({ name: "userId", description: "成员 ID" })
+  removeFromGroup(
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
     @Param("userId", new ZodValidationPipe(idSchema)) userId: string,
   ) {
-    const result = await this.prisma.guildGroupMember.deleteMany({
-      where: { groupId: BigInt(id), userId: BigInt(userId) },
-    });
-    return { removed: result.count > 0 };
+    return this.members.removeFromGroup(id, userId);
   }
-}
-
-function serializeGroup(group: {
-  id: bigint;
-  name: string;
-  code: string;
-  description: string | null;
-  isActive: number;
-  sort: number;
-}) {
-  return {
-    id: group.id.toString(),
-    name: group.name,
-    code: group.code,
-    description: group.description,
-    isActive: group.isActive === 1,
-    sort: group.sort,
-  };
 }

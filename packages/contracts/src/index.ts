@@ -589,6 +589,7 @@ export const memberListQuerySchema = pageQuerySchema.extend({
   search: z.string().trim().max(100).optional(),
   groupId: idSchema.optional(),
 });
+export type MemberListQuery = z.infer<typeof memberListQuerySchema>;
 export const guildGroupSchema = z.object({
   id: idSchema,
   name: z.string(),
@@ -637,6 +638,9 @@ export const guildGroupInputSchema = z.object({
   isActive: z.boolean().default(true),
   sort: z.number().int().min(-1000).max(1000).default(0),
 });
+export type GuildGroupInput = z.infer<typeof guildGroupInputSchema>;
+export const guildGroupUpdateSchema = guildGroupInputSchema.partial();
+export type GuildGroupUpdateInput = z.infer<typeof guildGroupUpdateSchema>;
 export const guildGroupMemberSchema = z.object({ userId: idSchema });
 
 export const signupSchema = z
@@ -752,6 +756,7 @@ export const registerWclReportSchema = z.object({
     .trim()
     .regex(/^[A-Za-z0-9]{8,32}$/),
 });
+export type RegisterWclReportInput = z.infer<typeof registerWclReportSchema>;
 
 export const wclActorMappingSchema = z.object({
   mappings: z
@@ -765,6 +770,7 @@ export const wclActorMappingSchema = z.object({
     .min(1)
     .max(100),
 });
+export type WclActorMappingInput = z.infer<typeof wclActorMappingSchema>;
 
 export const applyWclSuggestionsSchema = z.object({
   statuses: z
@@ -777,6 +783,7 @@ export const applyWclSuggestionsSchema = z.object({
     .min(1)
     .max(100),
 });
+export type ApplyWclSuggestionsInput = z.infer<typeof applyWclSuggestionsSchema>;
 
 export const wclReportSummarySchema = z.object({
   id: idSchema,

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../database/prisma.service";
 import { WarcraftLogsController } from "./warcraft-logs.controller";
 import type { WclQueueService } from "./wcl-queue.service";
+import { WclReportsService } from "./wcl-reports.service";
 
 describe("WCL attendance confirmation", () => {
   it("lists reports only for the activity owner", async () => {
@@ -21,8 +22,7 @@ describe("WCL attendance confirmation", () => {
       },
     };
     const controller = new WarcraftLogsController(
-      prisma as unknown as PrismaService,
-      {} as WclQueueService,
+      new WclReportsService(prisma as unknown as PrismaService, {} as WclQueueService),
       {} as never,
     );
 
@@ -76,8 +76,7 @@ describe("WCL attendance confirmation", () => {
       },
     };
     const controller = new WarcraftLogsController(
-      prisma as unknown as PrismaService,
-      {} as WclQueueService,
+      new WclReportsService(prisma as unknown as PrismaService, {} as WclQueueService),
       {} as never,
     );
 
@@ -114,8 +113,7 @@ describe("WCL attendance confirmation", () => {
       $transaction: vi.fn(async (fn: (tx: typeof transaction) => unknown) => fn(transaction)),
     };
     const controller = new WarcraftLogsController(
-      prisma as unknown as PrismaService,
-      {} as WclQueueService,
+      new WclReportsService(prisma as unknown as PrismaService, {} as WclQueueService),
       {} as never,
     );
     await controller.mapActors(member(), "1", {
@@ -136,8 +134,7 @@ describe("WCL attendance confirmation", () => {
       $transaction: vi.fn(async (fn: (tx: typeof transaction) => unknown) => fn(transaction)),
     };
     const controller = new WarcraftLogsController(
-      prisma as unknown as PrismaService,
-      {} as WclQueueService,
+      new WclReportsService(prisma as unknown as PrismaService, {} as WclQueueService),
       {} as never,
     );
     const request = controller.applySuggestions(member(), "1", { statuses: [{ userId: "6", status: "PRESENT" }] });

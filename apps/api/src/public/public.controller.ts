@@ -1,105 +1,88 @@
-import { BadRequestException, Body, Controller, Get, Inject, Param, Put } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Put } from "@nestjs/common";
 import {
-  contactSettingSchema,
-  guildProfileSchema,
-  recruitmentSettingSchema,
-  siteSettingKeySchema,
-  siteSettingValueSchema,
-  toolLinksSettingSchema,
-} from "@ttz/contracts";
-import type { Prisma } from "@ttz/database";
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiCookieAuth,
+  ApiForbiddenResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from "@nestjs/swagger";
+import { publicProgressSchema, siteSettingKeySchema, siteSettingValueSchema } from "@ttz/contracts";
 import { CurrentUser, MinPrivilege, Public } from "../auth/auth.decorators";
 import type { AuthUser } from "../auth/auth.types";
+import { API_ERROR_ENVELOPE, apiSuccessResponse, toOpenApiSchema } from "../common/openapi";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
-import { PrismaService } from "../database/prisma.service";
+import { PublicService } from "./public.service";
 
 @Public()
 @Controller("public")
+@ApiTags("公开站点")
 export class PublicController {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
-  @Get("guild") guild() {
-    return this.setting("guild_profile");
-  }
-  @Get("recruitment") recruitment() {
-    return this.setting("recruitment");
-  }
-  @Get("contact") contact() {
-    return this.setting("contact");
-  }
-  @Get("tools") tools() {
-    return this.setting("tool_links");
-  }
-  @Get("progress") progress() {
-    return this.prisma.wclReport
-      .findMany({
-        where: { status: 2, activity: { isDeleted: 0 } },
-        orderBy: { importedAt: "desc" },
-        take: 10,
-        include: { activity: { select: { name: true, beginAt: true } } },
-      })
-      .then((reports) => ({
-        source: "WCL",
-        region: "CN",
-        serverId: 569,
-        reports: reports.map((report) => ({
-          reportCode: report.reportCode,
-          activityName: report.activity.name,
-          beginAt: report.activity.beginAt.toISOString(),
-          summary: isRecord(report.summaryJson) ? report.summaryJson : null,
-        })),
-      }));
+  constructor(@Inject(PublicService) private readonly service: PublicService) {}
+
+  @Get("guild")
+  @ApiOperation({ summary: "获取公会公开资料" })
+  guild() {
+    return this.service.getSetting("guild_profile");
   }
 
-  private async setting(key: string) {
-    const setting = await this.prisma.siteSetting.findUnique({ where: { key } });
-    return setting?.jsonValue ?? {};
+  @Get("recruitment")
+  @ApiOperation({ summary: "获取招募信息" })
+  recruitment() {
+    return this.service.getSetting("recruitment");
+  }
+
+  @Get("contact")
+  @ApiOperation({ summary: "获取联系信息" })
+  contact() {
+    return this.service.getSetting("contact");
+  }
+
+  @Get("tools")
+  @ApiOperation({ summary: "获取公会工具链接" })
+  tools() {
+    return this.service.getSetting("tool_links");
+  }
+
+  @Get("progress")
+  @ApiOperation({ summary: "获取最近导入的 Warcraft Logs 报告" })
+  @apiSuccessResponse(200, toOpenApiSchema(publicProgressSchema), "最近公开进度报告")
+  progress() {
+    return this.service.getPublicProgress();
   }
 }
 
 @Controller("site-settings")
+@ApiTags("站点设置管理")
+@ApiBearerAuth("sessionBearer")
+@ApiCookieAuth("sessionCookie")
+@ApiBadRequestResponse({ schema: API_ERROR_ENVELOPE, description: "设置键或配置内容无效" })
+@ApiUnauthorizedResponse({ schema: API_ERROR_ENVELOPE, description: "会话不存在、过期或已撤销" })
+@ApiForbiddenResponse({ schema: API_ERROR_ENVELOPE, description: "需要管理员权限" })
 export class SiteSettingsController {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(@Inject(PublicService) private readonly service: PublicService) {}
 
   @Get(":key")
   @MinPrivilege(1)
-  async get(@Param("key", new ZodValidationPipe(siteSettingKeySchema)) key: string) {
-    const setting = await this.prisma.siteSetting.findUnique({ where: { key } });
-    return setting?.jsonValue ?? {};
+  @ApiOperation({ summary: "读取站点配置" })
+  @ApiParam({ name: "key", enum: ["guild_profile", "recruitment", "contact", "tool_links"] })
+  get(@Param("key", new ZodValidationPipe(siteSettingKeySchema)) key: string) {
+    return this.service.getSetting(key);
   }
 
   @Put(":key")
   @MinPrivilege(1)
-  async put(
+  @ApiOperation({ summary: "更新站点配置", description: "按配置键选择对应 schema 校验并保存结构化配置。" })
+  @ApiParam({ name: "key", enum: ["guild_profile", "recruitment", "contact", "tool_links"] })
+  @ApiBody({ schema: toOpenApiSchema(siteSettingValueSchema, "input") })
+  put(
     @CurrentUser() user: AuthUser,
     @Param("key", new ZodValidationPipe(siteSettingKeySchema)) key: string,
     @Body(new ZodValidationPipe(siteSettingValueSchema)) body: Record<string, unknown>,
   ) {
-    const schema = {
-      guild_profile: guildProfileSchema,
-      recruitment: recruitmentSettingSchema,
-      contact: contactSettingSchema,
-      tool_links: toolLinksSettingSchema,
-    }[key];
-    if (!schema) {
-      throw new BadRequestException({ code: "SITE_SETTING_KEY_INVALID", message: "不支持的站点设置项" });
-    }
-    const parsed = schema.safeParse(body);
-    if (!parsed.success) {
-      throw new BadRequestException({
-        code: "SITE_SETTING_INVALID",
-        message: parsed.error.issues[0]?.message ?? "站点配置格式无效",
-      });
-    }
-    const value = parsed.data as Prisma.InputJsonObject;
-    const setting = await this.prisma.siteSetting.upsert({
-      where: { key },
-      create: { key, jsonValue: value, updatedBy: user.id },
-      update: { jsonValue: value, updatedBy: user.id },
-    });
-    return setting.jsonValue;
+    return this.service.updateSetting(user, key, body);
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }

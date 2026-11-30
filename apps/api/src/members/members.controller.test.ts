@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../database/prisma.service";
 import type { CharactersService } from "./characters.service";
 import { MembersController } from "./members.controller";
+import { MembersService } from "./members.service";
 
 describe("MembersController current-state settings", () => {
   it("returns a public profile only for approved active members and omits private character identifiers", async () => {
@@ -186,7 +187,7 @@ describe("MembersController current-state settings", () => {
 });
 
 function createController(prisma: Record<string, unknown>) {
-  return new MembersController(prisma as unknown as PrismaService, {} as CharactersService);
+  return new MembersController(new MembersService(prisma as unknown as PrismaService), {} as CharactersService);
 }
 
 function member() {
