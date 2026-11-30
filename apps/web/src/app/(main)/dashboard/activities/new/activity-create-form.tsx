@@ -3,8 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type ActivityTypeCode,
+  activityIdResultSchema,
   createActivitySchema,
-  idSchema,
   publishedRaidStrategySchema,
   raidCatalogSchema,
   raidProgressPlanListSchema,
@@ -13,7 +13,7 @@ import { ArrowLeft, CalendarPlus, Info } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { z } from "zod";
+import type { z } from "zod";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
 import { GameIcon } from "@/components/game-icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -30,7 +30,6 @@ import { ActivityRosterGuidance } from "../../_components/activity-roster-guidan
 import { ActivityScheduleFields } from "../../_components/activity-schedule-fields";
 import { CharacterPicker, type CharacterPickerSelection } from "../../_components/character-picker";
 
-const createdSchema = z.object({ id: idSchema }).passthrough();
 export function ActivityCreateForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -63,7 +62,7 @@ export function ActivityCreateForm() {
   });
   const mutation = useMutation({
     mutationFn: (input: z.infer<typeof createActivitySchema>) =>
-      apiRequest("/activities", createdSchema, {
+      apiRequest("/activities", activityIdResultSchema, {
         method: "POST",
         body: JSON.stringify(input),
       }),

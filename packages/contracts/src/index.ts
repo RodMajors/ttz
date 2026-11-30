@@ -309,7 +309,27 @@ export const activityTeamLayoutSaveSchema = z
     }
   });
 export type ActivityTeamLayoutSaveInput = z.infer<typeof activityTeamLayoutSaveSchema>;
+export const activityTeamLayoutSaveResultSchema = z.object({
+  layoutId: idSchema,
+  revision: z.number().int().positive(),
+  updated: z.boolean(),
+});
+export type ActivityTeamLayoutSaveResult = z.infer<typeof activityTeamLayoutSaveResultSchema>;
+
+/** 写操作返回活动或报名资源主键的统一响应。 */
+export const activityIdResultSchema = z.object({ id: idSchema });
+export type ActivityIdResult = z.infer<typeof activityIdResultSchema>;
+
+/** 当前用户取消报名后的确认结果。 */
+export const activitySignupCancelledResultSchema = z.object({ cancelled: z.boolean() });
+export type ActivitySignupCancelledResult = z.infer<typeof activitySignupCancelledResultSchema>;
+
+/** 名单锁定/解锁接口返回的锁定时间。 */
+export const activityRosterLockResultSchema = z.object({ rosterLockedAt: isoDateTimeSchema.nullable() });
+export type ActivityRosterLockResult = z.infer<typeof activityRosterLockResultSchema>;
+
 export const activityBulkConfirmResultSchema = z.object({ confirmedCount: z.number().int().nonnegative() });
+export type ActivityBulkConfirmResult = z.infer<typeof activityBulkConfirmResultSchema>;
 
 export const activityDetailSchema = z.object({
   id: idSchema,
@@ -343,6 +363,15 @@ export const activityDetailSchema = z.object({
   raid: z.lazy(() => raidActivityDetailSchema).nullable(),
 });
 export type ActivityDetail = z.infer<typeof activityDetailSchema>;
+
+/** 确认/替补最终名单及其并发版本和锁定信息。 */
+export const activityRosterSchema = z.object({
+  entries: z.array(activitySignupSchema),
+  canManage: z.boolean(),
+  version: z.number().int(),
+  lockedAt: isoDateTimeSchema.nullable(),
+});
+export type ActivityRoster = z.infer<typeof activityRosterSchema>;
 
 const activityFieldsSchema = z.object({
   name: z.string().trim().min(2).max(64),
@@ -660,6 +689,11 @@ export const rosterUpdateSchema = z
       context.addIssue({ code: "custom", path: ["entries"], message: "同一报名不能在名单中重复出现" });
     }
   });
+export const activityRosterUpdateResultSchema = z.object({
+  version: z.number().int().positive(),
+  updated: z.number().int().nonnegative(),
+});
+export type ActivityRosterUpdateResult = z.infer<typeof activityRosterUpdateResultSchema>;
 
 export const attendanceRecordInputSchema = z.object({
   userId: idSchema,

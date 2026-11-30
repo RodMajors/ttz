@@ -10,6 +10,9 @@ import {
   type ActivitySignup,
   activityBulkConfirmResultSchema,
   activityDetailSchema,
+  activityIdResultSchema,
+  activityRosterLockResultSchema,
+  activitySignupCancelledResultSchema,
   characterListSchema,
   type Role,
   signupDecisionSchema,
@@ -40,7 +43,7 @@ import {
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import { z } from "zod";
+import type { z } from "zod";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -85,8 +88,6 @@ import { ActivityTactics } from "./_components/activity-tactics";
 import { PositioningBoardLoader } from "./_components/positioning-board-loader";
 import { StrategyTeamWorkspace } from "./_components/strategy-team-workspace";
 
-const idResultSchema = z.object({ id: z.string() }).passthrough();
-const cancelledSchema = z.object({ cancelled: z.boolean() });
 const statusLabels = {
   PENDING: "待确认",
   CONFIRMED: "已确认",
@@ -591,7 +592,7 @@ function ActivityOverview({ activity, onChanged }: { activity: ActivityDetail; o
   const canContinue = activity.lifecycleStatus !== "COMPLETED" && activity.lifecycleStatus !== "CANCELLED";
   const action = useMutation({
     mutationFn: async (path: string) =>
-      apiRequest(`/activities/${activity.id}/${path}`, idResultSchema, {
+      apiRequest(`/activities/${activity.id}/${path}`, activityIdResultSchema, {
         method: "POST",
       }),
     onSuccess: async (_result, path) => {
@@ -975,7 +976,7 @@ function SignupDialog({
   });
   const mutation = useMutation({
     mutationFn: (body: z.infer<typeof signupSchema>) =>
-      apiRequest(`/activities/${activity.id}/signups`, idResultSchema, {
+      apiRequest(`/activities/${activity.id}/signups`, activityIdResultSchema, {
         method: "POST",
         body: JSON.stringify(body),
       }),
@@ -1157,7 +1158,7 @@ function SignupDialog({
 function CancelSignup({ activity, onChanged }: { activity: ActivityDetail; onChanged: () => Promise<void> }) {
   const mutation = useMutation({
     mutationFn: () =>
-      apiRequest(`/activities/${activity.id}/signups/me`, cancelledSchema, {
+      apiRequest(`/activities/${activity.id}/signups/me`, activitySignupCancelledResultSchema, {
         method: "DELETE",
       }),
     onSuccess: onChanged,
@@ -1198,7 +1199,7 @@ function SignupRoster({
 }) {
   const mutation = useMutation({
     mutationFn: (path: string) =>
-      apiRequest(`/activities/${activity.id}/roster/${path}`, z.object({ rosterLockedAt: z.string().nullable() }), {
+      apiRequest(`/activities/${activity.id}/roster/${path}`, activityRosterLockResultSchema, {
         method: "POST",
       }),
     onSuccess: onChanged,
@@ -1441,7 +1442,7 @@ function DecisionDialog({
   const [error, setError] = useState<string>();
   const mutation = useMutation({
     mutationFn: (body: z.infer<typeof signupDecisionSchema>) =>
-      apiRequest(`/activities/${activity.id}/signups/${signup.id}/decision`, idResultSchema, {
+      apiRequest(`/activities/${activity.id}/signups/${signup.id}/decision`, activityIdResultSchema, {
         method: "POST",
         body: JSON.stringify(body),
       }),

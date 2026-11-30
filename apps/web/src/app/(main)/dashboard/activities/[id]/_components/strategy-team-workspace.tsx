@@ -4,25 +4,18 @@ import healerRoleIcon from "@media/roles/healer-modern.png";
 import tankRoleIcon from "@media/roles/tank-modern.png";
 import { useMutation } from "@tanstack/react-query";
 import type { ActivityDetail } from "@ttz/contracts";
-import { activityTeamLayoutSaveSchema } from "@ttz/contracts";
+import { activityTeamLayoutSaveResultSchema, activityTeamLayoutSaveSchema } from "@ttz/contracts";
 import { cn } from "cn";
-import { Check, Lock, RotateCcw, Save, X } from "lucide-react";
+import { Check, RotateCcw, Save, X } from "lucide-react";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
-import { z } from "zod";
 import { GameIcon } from "@/components/game-icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { UserIdentity } from "@/components/user-identity";
 import { apiRequest } from "@/lib/api-client";
 
-const saveResponseSchema = z.object({
-  layoutId: z.string(),
-  revision: z.number().int(),
-  updated: z.boolean(),
-});
 type Assignment = { groupNo: number; positionNo: number; signupId: string };
 const roleLabels = {
   TANK: "坦克",
@@ -80,7 +73,7 @@ export function StrategyTeamWorkspace({
         revision: layout.revision,
         assignments: visibleAssignments,
       });
-      return apiRequest(`/activities/${activity.id}/team-layout`, saveResponseSchema, {
+      return apiRequest(`/activities/${activity.id}/team-layout`, activityTeamLayoutSaveResultSchema, {
         method: "PUT",
         body: JSON.stringify(body),
       });
