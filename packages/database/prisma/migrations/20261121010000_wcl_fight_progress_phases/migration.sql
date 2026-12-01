@@ -9,3 +9,4 @@ SET last_synced_at = NULL,
     sync_cursor_end_at = NULL,
     sync_cursor_page = 1
 WHERE status IN ('ACTIVE', 'COMPLETED');
+
