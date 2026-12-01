@@ -1,0 +1,37 @@
+README.md
+  s_d0b0c16abfe273::t_592a01d20748bc 59-70
+apps/api/package.json
+  s_d0b0c16abfe273::t_fcb3d043ca856f 14
+apps/api/scripts/seed-local-test-users.ts
+  s_d0b0c16abfe273::t_0c7cf1ed0c3026 1-111
+apps/api/src/auth/auth.controller.ts
+  s_d0b0c16abfe273::t_bd92e3a36b3662 36,75-101
+apps/api/src/auth/auth.service.test.ts
+  s_d0b0c16abfe273::t_517f4389d1e620 6-68
+apps/api/src/auth/auth.service.ts
+  s_d0b0c16abfe273::t_258aff4bd1677a 6,35-50,52-55,60-65
+apps/api/src/auth/local-dev-auth.constants.ts
+  s_d0b0c16abfe273::t_960b95217ac048 2
+apps/web/src/app/(external)/login/qr-login.tsx
+  s_d0b0c16abfe273::t_b62e47f66fd2ea 3-4,12-13,37-38,62-71,99,103-105,147-170,176,178-179,181-183,202-205
+package.json
+  s_d0b0c16abfe273::t_b71c8394656b42 22
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_a9ba8a55550356 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "27811b12343a03e7c6699c4724666bf3b2e830f6",
+  "prompts": {},
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "unknown"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
