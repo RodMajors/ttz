@@ -1,0 +1,30 @@
+apps/web/src/app/(main)/dashboard/activities/[id]/_components/strategy-team-workspace.tsx
+  s_d0b0c16abfe273::t_9ce43b9ab2f0b5 7,9,76
+apps/web/src/app/(main)/dashboard/activities/[id]/activity-detail-screen.tsx
+  s_d0b0c16abfe273::t_d14c3e0b9e0266 13-15,46,595,979,1161,1202,1445
+apps/web/src/app/(main)/dashboard/activities/new/activity-create-form.tsx
+  s_d0b0c16abfe273::t_adc444f71025f8 6,16,65
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_992e66419b0e70 312-330,332,367-375,692-696
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dd079cd7e79556b7dab92d2d66f800bc4c47f53b",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "unknown"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}

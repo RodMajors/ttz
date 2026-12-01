@@ -1,0 +1,14 @@
+apps/web/src/app/(main)/dashboard/raid-progress/raid-progress-screen.tsx
+  h_1dc22111645538 241
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bd0dba9dc9a12eb582aca48e56b1b440c7f4727d",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
