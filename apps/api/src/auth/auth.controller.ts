@@ -33,6 +33,7 @@ import {
   authLogoutResultSchema,
   authSessionResultSchema,
   authUserSchema,
+  idSchema,
   type MemberProfileInput,
   memberProfileSchema,
   qrSessionProofSchema,
@@ -69,6 +70,33 @@ export class AuthController {
   @ApiCreatedResponse({ schema: toOpenApiSchema(authSessionResultSchema) })
   codeLogin(@Body(new ZodValidationPipe(wechatCodeLoginSchema)) body: WechatCodeLoginInput) {
     return this.auth.loginWithWechat(body);
+  }
+
+  @Public()
+  @Get("local-dev-accounts")
+  @ApiOperation({ summary: "列出本地开发测试账号", description: "仅开发环境、显式启用且来自本机的请求可用。" })
+  @ApiOkResponse({ schema: { type: "array", items: toOpenApiSchema(authUserSchema) } })
+  @ApiNotFoundResponse({ schema: API_ERROR_ENVELOPE, description: "当前环境未启用本地登录" })
+  async localDevAccounts(@Req() request: Request) {
+    if (!isLoopbackRequest(request)) throw new NotFoundException();
+    return this.auth.listLocalDevAccounts();
+  }
+
+  @Public()
+  @Post("local-dev-login/:accountId")
+  @ApiOperation({ summary: "以指定本地开发测试账号登录", description: "仅开发环境、显式启用且来自本机的请求可用。" })
+  @ApiParam({ name: "accountId", description: "本地测试账号 ID" })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(authUserSchema) })
+  @ApiNotFoundResponse({ schema: API_ERROR_ENVELOPE, description: "当前环境未启用本地登录" })
+  async localDevAccountLogin(
+    @Req() request: Request,
+    @Param("accountId", new ZodValidationPipe(idSchema)) accountId: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    if (!isLoopbackRequest(request)) throw new NotFoundException();
+    const result = await this.auth.loginWithLocalDevAccount(0, accountId);
+    setSessionCookie(response, result.accessToken);
+    return result.user;
   }
 
   @Public()

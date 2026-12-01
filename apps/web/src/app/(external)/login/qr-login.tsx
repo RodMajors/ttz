@@ -1,7 +1,7 @@
 "use client";
 
-import { authUserSchema, qrSessionSchema, qrSessionStatusSchema } from "@ttz/contracts";
-import { ArrowLeft, CheckCircle2, QrCode, RefreshCw, ShieldCheck, Smartphone } from "lucide-react";
+import { authUserSchema, localDevAccountListSchema, qrSessionSchema, qrSessionStatusSchema } from "@ttz/contracts";
+import { ArrowLeft, CheckCircle2, QrCode, RefreshCw, ShieldCheck, Smartphone, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
@@ -9,6 +9,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { apiRequest, isLocalDevelopmentApi } from "@/lib/api-client";
@@ -32,6 +34,8 @@ export function QrLogin() {
   const [error, setError] = useState<string>();
   const [session, setSession] = useState<Awaited<ReturnType<typeof createSession>>>();
   const [localLoginPending, setLocalLoginPending] = useState(false);
+  const [localAccounts, setLocalAccounts] = useState<Awaited<ReturnType<typeof listLocalAccounts>>>([]);
+  const [selectedLocalAccountId, setSelectedLocalAccountId] = useState("");
 
   const start = useCallback(async () => {
     setStatus("CREATING");
@@ -54,6 +58,16 @@ export function QrLogin() {
   useEffect(() => {
     void start();
   }, [start]);
+
+  useEffect(() => {
+    if (!isLocalDevelopmentApi()) return;
+    void listLocalAccounts()
+      .then((accounts) => {
+        setLocalAccounts(accounts);
+        setSelectedLocalAccountId(accounts[0]?.id ?? "");
+      })
+      .catch((reason) => setError(reason instanceof Error ? reason.message : "无法读取本地测试账号"));
+  }, []);
 
   useEffect(() => {
     if (!session || !["PENDING", "SCANNED"].includes(status)) return;
@@ -82,10 +96,13 @@ export function QrLogin() {
 
   const copy = statusCopy[status];
   async function loginLocally() {
+    if (!selectedLocalAccountId) return;
     setLocalLoginPending(true);
     setError(undefined);
     try {
-      await apiRequest("/auth/local-dev-login", authUserSchema, { method: "POST" });
+      await apiRequest(`/auth/local-dev-login/${encodeURIComponent(selectedLocalAccountId)}`, authUserSchema, {
+        method: "POST",
+      });
       router.replace("/dashboard");
       router.refresh();
     } catch (reason) {
@@ -127,18 +144,43 @@ export function QrLogin() {
           </Alert>
         </CardContent>
         {isLocalDevelopmentApi() ? (
-          <CardFooter className="flex-col gap-2">
+          <CardFooter className="flex-col items-stretch gap-3">
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="local-test-account">本地测试身份</FieldLabel>
+                <Select
+                  aria-label="选择本地测试身份"
+                  value={selectedLocalAccountId}
+                  onValueChange={setSelectedLocalAccountId}
+                  isDisabled={!localAccounts.length || localLoginPending}
+                >
+                  <SelectTrigger id="local-test-account">
+                    <SelectValue placeholder="加载本地测试账号…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {localAccounts.map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        {account.name} · {account.privilege > 0 ? "管理员" : "成员"}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldDescription>选择身份后登录，可分别验证成员报名与管理员操作。</FieldDescription>
+              </Field>
+            </FieldGroup>
             <Button
               type="button"
               variant="outline"
               className="w-full"
               onClick={() => void loginLocally()}
-              disabled={localLoginPending}
+              disabled={localLoginPending || !selectedLocalAccountId}
             >
-              {localLoginPending ? <Spinner /> : null}
-              使用本地开发管理员登录
+              {localLoginPending ? <Spinner /> : <Users data-icon="inline-start" />}
+              以所选本地身份登录
             </Button>
-            <p className="text-center text-xs text-muted-foreground">只会连接本机开发 API；服务端需显式启用。</p>
+            <p className="text-center text-xs text-muted-foreground">
+              只会连接本机开发 API；服务端需显式启用。账号由 seed 脚本维护，不会创建真实或生产账号。
+            </p>
           </CardFooter>
         ) : null}
         {["EXPIRED", "CANCELLED", "ERROR"].includes(status) ? (
@@ -156,4 +198,8 @@ export function QrLogin() {
 
 function createSession() {
   return apiRequest("/auth/qr-sessions", qrSessionSchema, { method: "POST" });
+}
+
+function listLocalAccounts() {
+  return apiRequest("/auth/local-dev-accounts", localDevAccountListSchema);
 }

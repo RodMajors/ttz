@@ -56,6 +56,18 @@ pnpm db:migrate
 pnpm wcl:sync-reference-data
 ```
 
+### 本地多人报名流程测试
+
+本地 API 环境显式设置 `NODE_ENV=development` 和 `ALLOW_LOCAL_DEV_LOGIN=true` 后，运行：
+
+```bash
+pnpm db:seed:local
+```
+
+该命令幂等创建一个本地管理员以及 30 个已审核的测试成员，每个成员带有不同职责/专精的测试角色。它只允许连接 loopback 上名为 `ttz`、`ttz_local` 或 `ttz_dev` 的数据库；不会删除或重置任何数据。重复运行会更新这些保留命名空间（`local-dev-*`）内的账号和角色。
+
+随后打开 `/login`，在“本地测试身份”下拉框中选择成员或管理员并登录。这个选择器只在前端指向本机 API 时显示；服务端还会再次检查开发环境开关及 loopback 请求。相关 API 即使误部署到生产，也因 `NODE_ENV` 校验而不可用，不要在生产环境设置本地开发开关。
+
 `db:migrate` 会修改 `packages/database/.env` 中 `DATABASE_URL` 指向的数据库，只能用于本地开发库。修改 `packages/database/prisma/schema.prisma` 后，先校验并按项目数据库流程生成 migration，再运行 `pnpm db:generate` 更新 Prisma Client。
 
 ## CI 与提交

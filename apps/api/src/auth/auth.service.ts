@@ -3,7 +3,7 @@ import { ConflictException, Inject, Injectable, NotFoundException, UnauthorizedE
 import type { MemberProfileInput, WechatCodeLoginInput, WechatProfileInput } from "@ttz/contracts";
 import { PrismaService } from "../database/prisma.service";
 import type { AuthUser } from "./auth.types";
-import { LOCAL_DEV_OPENID } from "./local-dev-auth.constants";
+import { LOCAL_DEV_OPENID, LOCAL_DEV_OPENID_PREFIX } from "./local-dev-auth.constants";
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 
@@ -32,15 +32,35 @@ export class AuthService {
     return { ...(await this.issueSession(user.id, 1, true)), user: this.toAuthUser(user) };
   }
 
-  async loginWithLocalDevAccount(kind: 0 | 1 = 1) {
+  async listLocalDevAccounts() {
+    this.requireLocalDevLogin();
+    const users = await this.prisma.user.findMany({
+      where: { openid: { startsWith: LOCAL_DEV_OPENID_PREFIX }, status: 1, isApproved: 1 },
+      orderBy: [{ privilege: "desc" }, { id: "asc" }],
+    });
+    return users.map((user) => this.toAuthUser(user));
+  }
+
+  async loginWithLocalDevAccount(kind: 0 | 1 = 1, accountId?: string) {
+    this.requireLocalDevLogin();
+    const user = accountId
+      ? await this.prisma.user.findFirst({
+          where: { id: BigInt(accountId), openid: { startsWith: LOCAL_DEV_OPENID_PREFIX } },
+        })
+      : await this.prisma.user.findUnique({ where: { openid: LOCAL_DEV_OPENID } });
+    if (!user || user.status !== 1 || user.isApproved !== 1) {
+      throw new ConflictException({
+        code: "LOCAL_DEV_ACCOUNT_NOT_SEEDED",
+        message: "本地测试账号不存在或不可用，请先运行本地测试数据 seed",
+      });
+    }
+    return { ...(await this.issueSession(user.id, kind, kind === 1)), user: this.toAuthUser(user) };
+  }
+
+  private requireLocalDevLogin() {
     if (process.env.NODE_ENV !== "development" || process.env.ALLOW_LOCAL_DEV_LOGIN !== "true") {
       throw new NotFoundException();
     }
-    const user = await this.prisma.user.findUnique({ where: { openid: LOCAL_DEV_OPENID } });
-    if (!user || user.status !== 1 || user.isApproved !== 1) {
-      throw new ConflictException({ code: "LOCAL_DEV_ACCOUNT_NOT_SEEDED", message: "请先创建本地开发管理员账号" });
-    }
-    return { ...(await this.issueSession(user.id, kind, kind === 1)), user: this.toAuthUser(user) };
   }
 
   async refresh(refreshToken: string) {

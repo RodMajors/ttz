@@ -41,6 +41,7 @@ export const authUserSchema = z.object({
   status: z.number().int(),
 });
 export type AuthUserDto = z.infer<typeof authUserSchema>;
+export const localDevAccountListSchema = z.array(authUserSchema);
 export const authSessionResultSchema = z.object({
   sessionId: idSchema,
   accessToken: z.string(),

@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "seed:local-admin": "node --env-file=../../packages/database/.env --env-file=.env --import=tsx scripts/seed-local-admin.ts",
+    "seed:local-users": "node --env-file=../../packages/database/.env --env-file=.env --import=tsx scripts/seed-local-test-users.ts",
     "sync:wcl-reference-data": "node --env-file=../../packages/database/.env --env-file=.env --import=tsx scripts/sync-wcl-reference-data.ts"
   },
   "dependencies": {

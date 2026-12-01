@@ -19,6 +19,7 @@
     "db:migrate": "pnpm --filter @ttz/database migrate:dev",
     "db:migrate:status": "pnpm --filter @ttz/database migrate:status",
     "db:migrate:baseline": "pnpm --filter @ttz/database migrate:baseline",
+    "db:seed:local": "pnpm --filter @ttz/api seed:local-admin && pnpm --filter @ttz/api seed:local-users",
     "wcl:sync-reference-data": "pnpm --filter @ttz/api sync:wcl-reference-data",
     "prepare": "husky"
   },

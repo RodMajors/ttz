@@ -3,6 +3,69 @@ import type { PrismaService } from "../database/prisma.service";
 import { AuthService, hash } from "./auth.service";
 
 describe("AuthService QR session state machine", () => {
+  it("lists only approved, active local test accounts in a stable order", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ALLOW_LOCAL_DEV_LOGIN", "true");
+    const users = [
+      {
+        id: 7n,
+        name: "Local Admin",
+        wxNickname: "TTZ Local Dev",
+        guildNickname: "Local Admin",
+        privilege: 2,
+        isApproved: 1,
+        status: 1,
+      },
+      {
+        id: 8n,
+        name: "Test Member",
+        wxNickname: "TTZ Local Test 01",
+        guildNickname: "Test Member",
+        privilege: 0,
+        isApproved: 1,
+        status: 1,
+      },
+    ];
+    const findMany = vi.fn().mockResolvedValue(users);
+    const service = createService({ user: { findMany } });
+
+    await expect(service.listLocalDevAccounts()).resolves.toMatchObject([
+      { id: "7", privilege: 2, isApproved: true },
+      { id: "8", privilege: 0, isApproved: true },
+    ]);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { openid: { startsWith: "local-dev-" }, status: 1, isApproved: 1 },
+      orderBy: [{ privilege: "desc" }, { id: "asc" }],
+    });
+    vi.unstubAllEnvs();
+  });
+
+  it("allows a selected local account only when its ID belongs to the reserved local namespace", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ALLOW_LOCAL_DEV_LOGIN", "true");
+    const user = {
+      id: 8n,
+      name: "Test Member",
+      wxNickname: "TTZ Local Test 01",
+      guildNickname: "Test Member",
+      privilege: 0,
+      isApproved: 1,
+      status: 1,
+    };
+    const findFirst = vi.fn().mockResolvedValue(user);
+    const create = vi.fn().mockImplementation(({ data }) => ({ id: 12n, ...data }));
+    const service = createService({ user: { findFirst }, authSession: { create } });
+
+    const result = await service.loginWithLocalDevAccount(0, "8");
+
+    expect(findFirst).toHaveBeenCalledWith({ where: { id: 8n, openid: { startsWith: "local-dev-" } } });
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: 8n, kind: 0, refreshTokenHash: null }),
+    });
+    expect(result.user.id).toBe("8");
+    vi.unstubAllEnvs();
+  });
+
   it("issues a normal TTZ session only for the fixed local development account", async () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("ALLOW_LOCAL_DEV_LOGIN", "true");
