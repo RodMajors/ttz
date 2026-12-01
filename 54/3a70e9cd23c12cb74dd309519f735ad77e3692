@@ -1,0 +1,36 @@
+packages/database/prisma/migrations/20261121010000_wcl_fight_progress_phases/migration.sql
+  s_0e3938aaaf8226::t_2c0af6ce7acc3c 12
+packages/database/prisma/migrations/20261201090000_reconcile_boss_strategy_index/migration.sql
+  s_ea1d771c8f4bc6::t_57c5298cd4026a 1-5
+packages/database/prisma/migrations/20261201100000_drop_redundant_boss_strategy_index/migration.sql
+  s_ea1d771c8f4bc6::t_2b951a6a378191 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "543a70e9cd23c12cb74dd309519f735ad77e3692",
+  "prompts": {},
+  "humans": {
+    "h_745ff005454789": {
+      "author": "RodMajors <pro-vana@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_0e3938aaaf8226": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f8ef-d4d4-7f20-add3-20b5aa28c098",
+        "model": "unknown"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    },
+    "s_ea1d771c8f4bc6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22eb0-ef85-7ba1-8f20-edb78e55a8bf",
+        "model": "unknown"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}
