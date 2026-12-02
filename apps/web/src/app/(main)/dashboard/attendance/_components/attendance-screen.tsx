@@ -56,17 +56,23 @@ export function AttendanceScreen() {
   return (
     <MotionReveal className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-3">
-        <Metric title="有效出勤率" value={`${(query.data.rate * 100).toFixed(1)}%`} description="正常出勤和迟到" />
-        <Metric
-          title="有效出勤"
-          value={String(query.data.effectiveCount)}
-          description={`共 ${query.data.activityCount} 场应统计活动`}
-        />
-        <Metric
-          title="未计入出勤"
-          value={String(query.data.activityCount - query.data.effectiveCount)}
-          description="请假、缺席、替补或未报名"
-        />
+        <MotionReveal delay={0.04}>
+          <Metric title="有效出勤率" value={`${(query.data.rate * 100).toFixed(1)}%`} description="正常出勤和迟到" />
+        </MotionReveal>
+        <MotionReveal delay={0.1}>
+          <Metric
+            title="有效出勤"
+            value={String(query.data.effectiveCount)}
+            description={`共 ${query.data.activityCount} 场应统计活动`}
+          />
+        </MotionReveal>
+        <MotionReveal delay={0.16}>
+          <Metric
+            title="未计入出勤"
+            value={String(query.data.activityCount - query.data.effectiveCount)}
+            description="请假、缺席、替补或未报名"
+          />
+        </MotionReveal>
       </div>
       <Card>
         <CardHeader>

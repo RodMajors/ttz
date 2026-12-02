@@ -5,7 +5,7 @@ import { publicProgressSchema } from "@ttz/contracts";
 import { formatTtzDateTime } from "@ttz/time";
 import { ArrowLeft, ExternalLink, Swords } from "lucide-react";
 import Link from "next/link";
-import { MotionMain } from "@/components/motion-reveal";
+import { MotionMain, MotionReveal } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,25 +48,31 @@ export function PublicProgress() {
       ) : null}
       {query.data?.reports.length ? (
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          {query.data.reports.map((report) => (
-            <Card key={report.reportCode}>
-              <CardHeader>
-                <CardTitle>{report.activityName}</CardTitle>
-                <CardDescription>{formatTtzDateTime(report.beginAt, "yyyy年M月d日 HH:mm")}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-3 gap-3">
-                  <Metric label="战斗" value={report.summary?.fightCount} />
-                  <Metric label="击杀" value={report.summary?.killCount} />
-                  <Metric label="角色" value={report.summary?.actorCount} />
-                </div>
-                <Button asChild variant="link" className="mt-3 px-0">
-                  <a href={`https://cn.warcraftlogs.com/reports/${report.reportCode}`} target="_blank" rel="noreferrer">
-                    查看报告 <ExternalLink data-icon="inline-end" />
-                  </a>
-                </Button>
-              </CardContent>
-            </Card>
+          {query.data.reports.map((report, index) => (
+            <MotionReveal key={report.reportCode} delay={Math.min(index * 0.045, 0.27)}>
+              <Card>
+                <CardHeader>
+                  <CardTitle>{report.activityName}</CardTitle>
+                  <CardDescription>{formatTtzDateTime(report.beginAt, "yyyy年M月d日 HH:mm")}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-3 gap-3">
+                    <Metric label="战斗" value={report.summary?.fightCount} />
+                    <Metric label="击杀" value={report.summary?.killCount} />
+                    <Metric label="角色" value={report.summary?.actorCount} />
+                  </div>
+                  <Button asChild variant="link" className="mt-3 px-0">
+                    <a
+                      href={`https://cn.warcraftlogs.com/reports/${report.reportCode}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      查看报告 <ExternalLink data-icon="inline-end" />
+                    </a>
+                  </Button>
+                </CardContent>
+              </Card>
+            </MotionReveal>
           ))}
         </div>
       ) : query.data ? (

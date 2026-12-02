@@ -71,33 +71,35 @@ export function AnnouncementsScreen() {
       </div>
       {announcements.data.length ? (
         <div className="grid gap-4 lg:grid-cols-2">
-          {announcements.data.map((announcement) => (
-            <Card key={announcement.id}>
-              <CardHeader>
-                <CardTitle className="flex flex-wrap items-center gap-2">
-                  {announcement.isPinned ? <Pin /> : null}
-                  {announcement.title}
-                  <Badge variant={announcement.status === "ACTIVE" ? "default" : "secondary"}>
-                    {statusLabels[announcement.status]}
-                  </Badge>
-                </CardTitle>
-                <CardDescription>
-                  {formatDate(announcement.publishAt)} ·{" "}
-                  {announcement.audienceType === "ALL" ? "全体成员" : `${announcement.groupIds.length} 个身份组`}
-                </CardDescription>
-                {announcement.canManage ? (
-                  <CardAction>
-                    <AnnouncementDialog groups={groups.data} announcement={announcement} />
-                  </CardAction>
-                ) : null}
-              </CardHeader>
-              <CardContent>
-                <p className="whitespace-pre-wrap text-sm leading-6">{announcement.content}</p>
-                {announcement.expireAt ? (
-                  <p className="mt-3 text-xs text-muted-foreground">到期：{formatDate(announcement.expireAt)}</p>
-                ) : null}
-              </CardContent>
-            </Card>
+          {announcements.data.map((announcement, index) => (
+            <MotionReveal key={announcement.id} delay={Math.min(index * 0.045, 0.27)}>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex flex-wrap items-center gap-2">
+                    {announcement.isPinned ? <Pin /> : null}
+                    {announcement.title}
+                    <Badge variant={announcement.status === "ACTIVE" ? "default" : "secondary"}>
+                      {statusLabels[announcement.status]}
+                    </Badge>
+                  </CardTitle>
+                  <CardDescription>
+                    {formatDate(announcement.publishAt)} ·{" "}
+                    {announcement.audienceType === "ALL" ? "全体成员" : `${announcement.groupIds.length} 个身份组`}
+                  </CardDescription>
+                  {announcement.canManage ? (
+                    <CardAction>
+                      <AnnouncementDialog groups={groups.data} announcement={announcement} />
+                    </CardAction>
+                  ) : null}
+                </CardHeader>
+                <CardContent>
+                  <p className="whitespace-pre-wrap text-sm leading-6">{announcement.content}</p>
+                  {announcement.expireAt ? (
+                    <p className="mt-3 text-xs text-muted-foreground">到期：{formatDate(announcement.expireAt)}</p>
+                  ) : null}
+                </CardContent>
+              </Card>
+            </MotionReveal>
           ))}
         </div>
       ) : (

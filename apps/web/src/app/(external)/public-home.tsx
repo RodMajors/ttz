@@ -5,6 +5,7 @@ import { guildProfileSchema } from "@ttz/contracts";
 import { ArrowRight, Mail, ShieldCheck, Swords, Users } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
+import { MotionReveal } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,9 +90,15 @@ export function PublicHome() {
           transition={{ duration: 0.42, ease: "easeOut", delay: 0.08 }}
           className="grid gap-4 border-t py-10 md:grid-cols-3"
         >
-          <Feature icon={Swords} title="清晰的开荒节奏" text="活动创建、报名、最终名单与出勤形成完整闭环。" />
-          <Feature icon={Users} title="稳定的团队生态" text="成员维护主角色和小号，活动负责人管理自己的活动。" />
-          <Feature icon={ShieldCheck} title="可信的出勤数据" text="人工确认为准，WCL 公开报告只作为辅助证据。" />
+          <MotionReveal delay={0.08}>
+            <Feature icon={Swords} title="清晰的开荒节奏" text="活动创建、报名、最终名单与出勤形成完整闭环。" />
+          </MotionReveal>
+          <MotionReveal delay={0.14}>
+            <Feature icon={Users} title="稳定的团队生态" text="成员维护主角色和小号，活动负责人管理自己的活动。" />
+          </MotionReveal>
+          <MotionReveal delay={0.2}>
+            <Feature icon={ShieldCheck} title="可信的出勤数据" text="人工确认为准，WCL 公开报告只作为辅助证据。" />
+          </MotionReveal>
         </motion.section>
         <footer className="flex flex-col gap-3 border-t py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span>{APP_CONFIG.copyright}</span>
