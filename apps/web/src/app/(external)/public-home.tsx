@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { guildProfileSchema } from "@ttz/contracts";
 import { ArrowRight, Mail, ShieldCheck, Swords, Users } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +43,14 @@ export function PublicHome() {
             </Button>
           </div>
         </header>
-        <section className="flex flex-1 items-center py-14 lg:py-20">
+        <motion.section
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.12 }}
+          variants={{ hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0 } }}
+          transition={{ duration: 0.42, ease: "easeOut" }}
+          className="flex flex-1 items-center py-14 lg:py-20"
+        >
           <div className="max-w-4xl">
             {guild.isPending ? (
               <Skeleton className="h-56 w-full" />
@@ -66,18 +74,25 @@ export function PublicHome() {
               </>
             )}
           </div>
-        </section>
+        </motion.section>
         {guild.isError ? (
           <Alert variant="destructive">
             <AlertTitle>公会资料暂时不可用</AlertTitle>
             <AlertDescription>{guild.error?.message}</AlertDescription>
           </Alert>
         ) : null}
-        <section className="grid gap-4 border-t py-10 md:grid-cols-3">
+        <motion.section
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.12 }}
+          variants={{ hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0 } }}
+          transition={{ duration: 0.42, ease: "easeOut", delay: 0.08 }}
+          className="grid gap-4 border-t py-10 md:grid-cols-3"
+        >
           <Feature icon={Swords} title="清晰的开荒节奏" text="活动创建、报名、最终名单与出勤形成完整闭环。" />
           <Feature icon={Users} title="稳定的团队生态" text="成员维护主角色和小号，活动负责人管理自己的活动。" />
           <Feature icon={ShieldCheck} title="可信的出勤数据" text="人工确认为准，WCL 公开报告只作为辅助证据。" />
-        </section>
+        </motion.section>
         <footer className="flex flex-col gap-3 border-t py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span>{APP_CONFIG.copyright}</span>
           <Link href="/recruitment" className="inline-flex items-center gap-2 hover:text-foreground">
@@ -91,7 +106,7 @@ export function PublicHome() {
 }
 function Feature({ icon: Icon, title, text }: { icon: typeof Swords; title: string; text: string }) {
   return (
-    <div className="rounded-xl border bg-card p-5">
+    <div className="rounded-xl border bg-card p-5 transition-shadow duration-200 hover:shadow-md motion-reduce:transition-none">
       <Icon />
       <h2 className="mt-4 font-medium">{title}</h2>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">{text}</p>

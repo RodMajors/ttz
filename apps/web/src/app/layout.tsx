@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { AnimationProvider } from "@/components/animation-provider";
 import { QueryProvider } from "@/components/query-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -48,7 +49,9 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body className={`${fontVars} min-h-screen antialiased`}>
         <TooltipProvider>
           <PreferencesStoreProvider initialValues={PREFERENCE_DEFAULTS}>
-            <QueryProvider>{children}</QueryProvider>
+            <AnimationProvider>
+              <QueryProvider>{children}</QueryProvider>
+            </AnimationProvider>
             <Toaster />
           </PreferencesStoreProvider>
         </TooltipProvider>

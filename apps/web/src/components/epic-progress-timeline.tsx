@@ -1,13 +1,19 @@
 "use client";
 
+import { useGSAP } from "@gsap/react";
 import { useQuery } from "@tanstack/react-query";
 import { raidEpicTimelineSchema, type raidProgressPlanListSchema } from "@ttz/contracts";
+import { gsap } from "gsap";
 import { Check, CheckCheck, CircleCheck, CircleCheckBig, CircleDot, Swords } from "lucide-react";
+import { useRef } from "react";
 import type { z } from "zod";
+
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiRequest } from "@/lib/api-client";
+
+gsap.registerPlugin(useGSAP);
 
 type Plan = z.infer<typeof raidProgressPlanListSchema>[number];
 type EpicProgressTimelineProps = { plan?: Plan | null; className?: string };
@@ -57,11 +63,7 @@ export function EpicProgressTimeline({ plan, className }: EpicProgressTimelinePr
               return (
                 <li key={boss.id} className="flex min-w-0 flex-1 flex-col items-center text-center">
                   <div className="flex h-14 w-full items-center">
-                    {index > 0 ? (
-                      <div className={`h-0.5 flex-1 ${defeated ? "bg-primary" : "bg-border"}`} />
-                    ) : (
-                      <div className={`h-0.5 flex-1 `} />
-                    )}
+                    {index > 0 ? <ProgressSegment complete={defeated} /> : <div className="h-0.5 flex-1" />}
                     <div className={portraitClass}>
                       {image ? (
                         <img
@@ -89,9 +91,9 @@ export function EpicProgressTimeline({ plan, className }: EpicProgressTimelinePr
                       ) : null}
                     </div>
                     {index < current.bosses.length - 1 ? (
-                      <div className={`h-0.5 flex-1 ${defeated ? "bg-primary" : "bg-border"}`} />
+                      <ProgressSegment complete={defeated} />
                     ) : (
-                      <div className={`h-0.5 flex-1`} />
+                      <div className="h-0.5 flex-1" />
                     )}
                   </div>
                   <span
@@ -108,6 +110,29 @@ export function EpicProgressTimeline({ plan, className }: EpicProgressTimelinePr
           </ol>
         </div>
       </CardContent>
+    </div>
+  );
+}
+
+function ProgressSegment({ complete }: { complete: boolean }) {
+  const segmentRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (!complete || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !segmentRef.current) return;
+
+      gsap.fromTo(
+        segmentRef.current,
+        { scaleX: 0 },
+        { scaleX: 1, duration: 0.55, ease: "power2.out", transformOrigin: "left center" },
+      );
+    },
+    { scope: segmentRef, dependencies: [complete], revertOnUpdate: true },
+  );
+
+  return (
+    <div className="h-0.5 flex-1 bg-border">
+      <div ref={segmentRef} className={`h-full origin-left ${complete ? "bg-primary" : "bg-transparent"}`} />
     </div>
   );
 }

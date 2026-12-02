@@ -12,6 +12,7 @@ import { formatTtzDateTime } from "@ttz/time";
 import { Bell, CalendarDays, CheckCircle2, CircleAlert, Clock3, Users } from "lucide-react";
 import Link from "next/link";
 import { EpicProgressTimeline } from "@/components/epic-progress-timeline";
+import { MotionReveal } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -77,13 +78,18 @@ export function DashboardOverview() {
   const needsSignup = upcoming.filter((activity) => activity.isSignupOpen && !activity.mySignupStatus).length;
   return (
     <div className="@container/main flex flex-col gap-5 md:gap-6">
-      <div>
-        <p className="text-xs text-muted-foreground tracking-[0.18em] font-bold">{"TTZ // THE TWILIGHT ZONE"}</p>
+      <MotionReveal>
+        <p className="text-xs font-bold tracking-[0.18em] text-muted-foreground">{"TTZ // THE TWILIGHT ZONE"}</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">TTZ 公会工作台</h1>
         <p className="text-sm text-muted-foreground">活动、报名、名单和出勤的实时概览。</p>
-      </div>
-      <EpicProgressTimeline />
-      <div className="grid grid-cols-1 gap-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card *:data-[slot=card]:shadow-xs @xl/main:grid-cols-2 @5xl/main:grid-cols-4 dark:*:data-[slot=card]:bg-card">
+      </MotionReveal>
+      <MotionReveal delay={0.05}>
+        <EpicProgressTimeline />
+      </MotionReveal>
+      <MotionReveal
+        delay={0.1}
+        className="grid grid-cols-1 gap-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card *:data-[slot=card]:shadow-xs @xl/main:grid-cols-2 @5xl/main:grid-cols-4 dark:*:data-[slot=card]:bg-card"
+      >
         <Metric icon={CalendarDays} label="近期活动" value={String(upcoming.length)} note="未来已发布活动" />
         <Metric
           icon={Clock3}
@@ -98,8 +104,8 @@ export function DashboardOverview() {
           note="正常出勤 + 迟到"
         />
         <Metric icon={Users} label="当前成员" value={String(members.data.pagination.total)} note="已审核且启用" />
-      </div>
-      <div className="grid gap-5 @5xl/main:grid-cols-[1.2fr_0.8fr]">
+      </MotionReveal>
+      <MotionReveal delay={0.14} className="grid gap-5 @5xl/main:grid-cols-[1.2fr_0.8fr]">
         <Card>
           <CardHeader>
             <CardTitle>近期活动</CardTitle>
@@ -158,7 +164,7 @@ export function DashboardOverview() {
             ))}
           </CardContent>
         </Card>
-      </div>
+      </MotionReveal>
       {announcements.data.length > 0 && (
         <Card>
           <CardHeader>
@@ -182,13 +188,15 @@ export function DashboardOverview() {
           </CardContent>
         </Card>
       )}
-      <MemberDirectory
-        members={members.data.items}
-        groups={groups.data}
-        title="公会成员"
-        description={`已审核认证的成员 · 共 ${members.data.pagination.total} 人`}
-        emptyDescription="暂无已审核成员。"
-      />
+      <MotionReveal delay={0.18}>
+        <MemberDirectory
+          members={members.data.items}
+          groups={groups.data}
+          title="公会成员"
+          description={`已审核认证的成员 · 共 ${members.data.pagination.total} 人`}
+          emptyDescription="暂无已审核成员。"
+        />
+      </MotionReveal>
     </div>
   );
 }
