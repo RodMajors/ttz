@@ -6,6 +6,7 @@ import { Clock3, LogOut, UserRoundCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { z } from "zod";
+import { MotionMain } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,7 +66,7 @@ export function MemberStatus() {
     router.replace("/login");
   }
   return (
-    <main className="grid min-h-screen place-items-center px-6 py-10">
+    <MotionMain className="grid min-h-screen place-items-center px-6 py-10">
       <Card className="w-full max-w-lg">
         <CardHeader>
           <CardTitle>
@@ -122,6 +123,6 @@ export function MemberStatus() {
           </CardFooter>
         </form>
       </Card>
-    </main>
+    </MotionMain>
   );
 }

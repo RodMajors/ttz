@@ -27,6 +27,7 @@ import {
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
 import { ClassAccent } from "@/components/class-accent";
 import { GameIcon } from "@/components/game-icon";
+import { MotionReveal } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -96,7 +97,7 @@ export function MembersScreen() {
       </Alert>
     );
   return (
-    <div className="flex flex-col gap-5">
+    <MotionReveal className="flex flex-col gap-5">
       {me.data.privilege >= 1 ? <PendingMembers query={pending} mutate={mutate} /> : null}
       {me.data.privilege >= 1 ? <PendingCharacters query={pendingCharacters} mutate={mutate} /> : null}
       <MemberDirectory
@@ -125,7 +126,7 @@ export function MembersScreen() {
         </Alert>
       ) : null}
       {me.data.privilege >= 1 ? <GroupManagement groups={groups.data} /> : null}
-    </div>
+    </MotionReveal>
   );
 }
 

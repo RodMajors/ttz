@@ -22,6 +22,7 @@ import {
   DialogTrigger,
 } from "@/components/app-dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
+import { MotionReveal } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,7 +60,7 @@ export function AnnouncementsScreen() {
     );
   const canManage = me.data.privilege >= 1;
   return (
-    <div className="flex flex-col gap-5">
+    <MotionReveal className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm text-muted-foreground">公会通知</p>
@@ -112,7 +113,7 @@ export function AnnouncementsScreen() {
           </EmptyHeader>
         </Empty>
       )}
-    </div>
+    </MotionReveal>
   );
 }
 

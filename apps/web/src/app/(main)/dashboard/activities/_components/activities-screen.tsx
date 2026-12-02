@@ -21,6 +21,7 @@ import type { DateRange } from "react-day-picker";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
 import { DataTable } from "@/components/data-table";
 import { GameIcon } from "@/components/game-icon";
+import { MotionReveal } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -175,159 +176,161 @@ export function ActivitiesScreen() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>活动列表</CardTitle>
-        <CardAction>
-          <Button asChild>
-            <Link href="/dashboard/activities/new">
-              <Plus data-icon="inline-start" />
-              创建活动
-            </Link>
-          </Button>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        <div className="mb-4 flex flex-col gap-3">
-          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-            <FilterField label="活动名" id="filter-search" className="min-w-56 flex-1">
-              <Input
-                id="filter-search"
-                className="w-full"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="搜索活动名称"
-              />
-            </FilterField>
-            <FilterField label="团本" id="filter-raid" className="w-72 shrink-0">
-              <SearchableSelect
-                id="filter-raid"
-                value={raidId}
-                placeholder="全部团本"
-                options={(catalog.data ?? []).map((raid) => ({
-                  value: raid.id,
-                  label: raid.name,
-                  icon: raid.icon,
-                }))}
-                onValueChange={(value) => {
-                  updateFilter(setRaidId, value);
-                  setBossId("");
-                }}
-              />
-            </FilterField>
-            <FilterField label="Boss" id="filter-boss" className="w-72 shrink-0">
-              <SearchableSelect
-                id="filter-boss"
-                value={bossId}
-                placeholder="全部 Boss"
-                options={bosses.map((boss) => ({
-                  value: boss.id,
-                  label: boss.name,
-                  icon: boss.icon,
-                }))}
-                onValueChange={(value) => updateFilter(setBossId, value)}
-              />
-            </FilterField>
+    <MotionReveal>
+      <Card>
+        <CardHeader>
+          <CardTitle>活动列表</CardTitle>
+          <CardAction>
+            <Button asChild>
+              <Link href="/dashboard/activities/new">
+                <Plus data-icon="inline-start" />
+                创建活动
+              </Link>
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent>
+          <div className="mb-4 flex flex-col gap-3">
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+              <FilterField label="活动名" id="filter-search" className="min-w-56 flex-1">
+                <Input
+                  id="filter-search"
+                  className="w-full"
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="搜索活动名称"
+                />
+              </FilterField>
+              <FilterField label="团本" id="filter-raid" className="w-72 shrink-0">
+                <SearchableSelect
+                  id="filter-raid"
+                  value={raidId}
+                  placeholder="全部团本"
+                  options={(catalog.data ?? []).map((raid) => ({
+                    value: raid.id,
+                    label: raid.name,
+                    icon: raid.icon,
+                  }))}
+                  onValueChange={(value) => {
+                    updateFilter(setRaidId, value);
+                    setBossId("");
+                  }}
+                />
+              </FilterField>
+              <FilterField label="Boss" id="filter-boss" className="w-72 shrink-0">
+                <SearchableSelect
+                  id="filter-boss"
+                  value={bossId}
+                  placeholder="全部 Boss"
+                  options={bosses.map((boss) => ({
+                    value: boss.id,
+                    label: boss.name,
+                    icon: boss.icon,
+                  }))}
+                  onValueChange={(value) => updateFilter(setBossId, value)}
+                />
+              </FilterField>
+            </div>
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+              <FilterField label="日期范围" id="filter-date-range">
+                <ActivityDateRangePicker
+                  startDate={startDate}
+                  endDate={endDate}
+                  onChange={(from, to) => {
+                    updateFilter(setStartDate, from);
+                    setEndDate(to);
+                  }}
+                />
+              </FilterField>
+              <FilterField label="状态" id="filter-status">
+                <Select
+                  value={status || "all"}
+                  onValueChange={(value) => updateFilter(setStatus, value === "all" ? "" : (value as ActivityStatus))}
+                >
+                  <SelectTrigger id="filter-status" className="w-32">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="all">全部状态</SelectItem>
+                      <SelectItem value="PUBLISHED">已发布</SelectItem>
+                      <SelectItem value="DRAFT">草稿</SelectItem>
+                      <SelectItem value="FINISHED">已结束</SelectItem>
+                      <SelectItem value="CANCELLED">已取消</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+              {hasNonDefaultFilter ? (
+                <Button variant="ghost" onClick={resetFilters} className="text-muted-foreground">
+                  <X data-icon="inline-start" />
+                  重置
+                </Button>
+              ) : null}
+              <span className="ml-auto text-sm text-muted-foreground tabular-nums">
+                {query.isPending ? "加载中…" : `共 ${query.data?.pagination.total ?? 0} 个活动`}
+              </span>
+            </div>
           </div>
-          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-            <FilterField label="日期范围" id="filter-date-range">
-              <ActivityDateRangePicker
-                startDate={startDate}
-                endDate={endDate}
-                onChange={(from, to) => {
-                  updateFilter(setStartDate, from);
-                  setEndDate(to);
-                }}
-              />
-            </FilterField>
-            <FilterField label="状态" id="filter-status">
-              <Select
-                value={status || "all"}
-                onValueChange={(value) => updateFilter(setStatus, value === "all" ? "" : (value as ActivityStatus))}
-              >
-                <SelectTrigger id="filter-status" className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="all">全部状态</SelectItem>
-                    <SelectItem value="PUBLISHED">已发布</SelectItem>
-                    <SelectItem value="DRAFT">草稿</SelectItem>
-                    <SelectItem value="FINISHED">已结束</SelectItem>
-                    <SelectItem value="CANCELLED">已取消</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </FilterField>
-            {hasNonDefaultFilter ? (
-              <Button variant="ghost" onClick={resetFilters} className="text-muted-foreground">
-                <X data-icon="inline-start" />
-                重置
-              </Button>
-            ) : null}
-            <span className="ml-auto text-sm text-muted-foreground tabular-nums">
-              {query.isPending ? "加载中…" : `共 ${query.data?.pagination.total ?? 0} 个活动`}
-            </span>
-          </div>
-        </div>
 
-        {query.isPending ? (
-          <div className="flex flex-col gap-3" role="status" aria-label="正在加载活动">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        ) : null}
-        {!queryParametersResult.success ? (
-          <Alert variant="destructive">
-            <AlertCircle />
-            <AlertTitle>日期范围无效</AlertTitle>
-            <AlertDescription>{queryParametersResult.error.issues[0]?.message}</AlertDescription>
-          </Alert>
-        ) : null}
-        {query.isError ? (
-          <Alert variant="destructive">
-            <AlertCircle />
-            <AlertTitle>活动数据暂时不可用</AlertTitle>
-            <AlertDescription>{query.error.message}。请确认 API、数据库和本地调试用户配置。</AlertDescription>
-          </Alert>
-        ) : null}
-        {query.data && visible.length === 0 ? (
-          <Empty className="min-h-56 border">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <CalendarDays />
-              </EmptyMedia>
-              <EmptyTitle>还没有活动</EmptyTitle>
-              <EmptyDescription>创建第一场活动后，成员即可在截止时间前报名。</EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button asChild variant="outline">
-                <Link href="/dashboard/activities/new">创建活动</Link>
-              </Button>
-            </EmptyContent>
-          </Empty>
-        ) : null}
-        {query.data ? (
-          <DataTable
-            columns={activityColumns}
-            data={visible}
-            getRowId={(activity) => activity.id}
-            bordered={false}
-            manualPagination
-            pageCount={Math.ceil(query.data.pagination.total / pageSize)}
-            rowCount={query.data.pagination.total}
-            pagination={{ pageIndex: page - 1, pageSize }}
-            onPaginationChange={(next: PaginationState) => {
-              setPageSize(next.pageSize);
-              setPage(next.pageIndex + 1);
-            }}
-            getRowClassName={() => "cursor-pointer"}
-            onRowClick={(activity) => router.push(`/dashboard/activities/${activity.id}`)}
-          />
-        ) : null}
-      </CardContent>
-    </Card>
+          {query.isPending ? (
+            <div className="flex flex-col gap-3" role="status" aria-label="正在加载活动">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : null}
+          {!queryParametersResult.success ? (
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertTitle>日期范围无效</AlertTitle>
+              <AlertDescription>{queryParametersResult.error.issues[0]?.message}</AlertDescription>
+            </Alert>
+          ) : null}
+          {query.isError ? (
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertTitle>活动数据暂时不可用</AlertTitle>
+              <AlertDescription>{query.error.message}。请确认 API、数据库和本地调试用户配置。</AlertDescription>
+            </Alert>
+          ) : null}
+          {query.data && visible.length === 0 ? (
+            <Empty className="min-h-56 border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <CalendarDays />
+                </EmptyMedia>
+                <EmptyTitle>还没有活动</EmptyTitle>
+                <EmptyDescription>创建第一场活动后，成员即可在截止时间前报名。</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button asChild variant="outline">
+                  <Link href="/dashboard/activities/new">创建活动</Link>
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : null}
+          {query.data ? (
+            <DataTable
+              columns={activityColumns}
+              data={visible}
+              getRowId={(activity) => activity.id}
+              bordered={false}
+              manualPagination
+              pageCount={Math.ceil(query.data.pagination.total / pageSize)}
+              rowCount={query.data.pagination.total}
+              pagination={{ pageIndex: page - 1, pageSize }}
+              onPaginationChange={(next: PaginationState) => {
+                setPageSize(next.pageSize);
+                setPage(next.pageIndex + 1);
+              }}
+              getRowClassName={() => "cursor-pointer"}
+              onRowClick={(activity) => router.push(`/dashboard/activities/${activity.id}`)}
+            />
+          ) : null}
+        </CardContent>
+      </Card>
+    </MotionReveal>
   );
 }
 

@@ -5,6 +5,7 @@ import { publicProgressSchema } from "@ttz/contracts";
 import { formatTtzDateTime } from "@ttz/time";
 import { ArrowLeft, ExternalLink, Swords } from "lucide-react";
 import Link from "next/link";
+import { MotionMain } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ export function PublicProgress() {
     queryFn: () => apiRequest("/public/progress", publicProgressSchema),
   });
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-6 py-10">
+    <MotionMain className="mx-auto min-h-screen max-w-5xl px-6 py-10">
       <Button asChild variant="ghost">
         <Link href="/">
           <ArrowLeft data-icon="inline-start" />
@@ -79,7 +80,7 @@ export function PublicProgress() {
           </EmptyHeader>
         </Empty>
       ) : null}
-    </main>
+    </MotionMain>
   );
 }
 function Metric({ label, value }: { label: string; value: unknown }) {

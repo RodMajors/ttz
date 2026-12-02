@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { contactSettingSchema, recruitmentSettingSchema } from "@ttz/contracts";
 import { ArrowLeft, ExternalLink, Mail } from "lucide-react";
 import Link from "next/link";
+import { MotionMain } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,7 @@ export function Recruitment() {
   const recruitmentData = recruitment.data ?? defaultRecruitment;
   const contactData = contact.data ?? defaultContact;
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-6 py-10">
+    <MotionMain className="mx-auto min-h-screen max-w-5xl px-6 py-10">
       <Button asChild variant="ghost">
         <Link href="/">
           <ArrowLeft data-icon="inline-start" />
@@ -113,6 +114,6 @@ export function Recruitment() {
           </CardContent>
         </Card>
       ) : null}
-    </main>
+    </MotionMain>
   );
 }

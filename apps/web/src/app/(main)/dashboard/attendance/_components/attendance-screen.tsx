@@ -4,6 +4,7 @@ import { type AttendanceStatus, attendanceSummarySchema } from "@ttz/contracts";
 import { formatTtzDateTime } from "@ttz/time";
 import { AlertCircle, ChartNoAxesColumnIncreasing, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
+import { MotionReveal } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -53,7 +54,7 @@ export function AttendanceScreen() {
       </Empty>
     );
   return (
-    <div className="flex flex-col gap-5">
+    <MotionReveal className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-3">
         <Metric title="有效出勤率" value={`${(query.data.rate * 100).toFixed(1)}%`} description="正常出勤和迟到" />
         <Metric
@@ -102,7 +103,7 @@ export function AttendanceScreen() {
           ))}
         </CardContent>
       </Card>
-    </div>
+    </MotionReveal>
   );
 }
 function Metric({ title, value, description }: { title: string; value: string; description: string }) {
