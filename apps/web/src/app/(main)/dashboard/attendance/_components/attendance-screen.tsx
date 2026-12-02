@@ -1,6 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { type AttendanceStatus, attendanceSummarySchema } from "@ttz/contracts";
+import { formatTtzDateTime } from "@ttz/time";
 import { AlertCircle, ChartNoAxesColumnIncreasing, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -120,7 +121,5 @@ function Metric({ title, value, description }: { title: string; value: string; d
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", hour12: false }).format(
-    new Date(value),
-  );
+  return formatTtzDateTime(value, "yyyy年M月d日 HH:mm");
 }

@@ -1,14 +1,19 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { activityListSchema, announcementListSchema, attendanceSummarySchema, memberListSchema } from "@ttz/contracts";
-import { Bell, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Clock3, Users } from "lucide-react";
+import {
+  activityListSchema,
+  announcementListSchema,
+  attendanceSummarySchema,
+  guildGroupListSchema,
+  memberListSchema,
+} from "@ttz/contracts";
+import { formatTtzDateTime } from "@ttz/time";
+import { Bell, CalendarDays, CheckCircle2, CircleAlert, Clock3, Users } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import { EpicProgressTimeline } from "@/components/epic-progress-timeline";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardAction,
@@ -22,10 +27,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UserIdentity } from "@/components/user-identity";
 import { apiRequest } from "@/lib/api-client";
 import { AttendanceStatusBadge } from "../_components/attendance-status";
-import { MemberTable } from "../_components/member-table";
+import { MemberDirectory } from "../_components/member-table";
 
 export function DashboardOverview() {
-  const [memberPage, setMemberPage] = useState(1);
   const activities = useQuery({
     queryKey: ["activities", "dashboard"],
     queryFn: () => apiRequest("/activities?page=1&pageSize=10", activityListSchema),
@@ -38,11 +42,15 @@ export function DashboardOverview() {
     queryKey: ["members", "dashboard"],
     queryFn: () => apiRequest("/members?page=1&pageSize=100", memberListSchema),
   });
+  const groups = useQuery({
+    queryKey: ["guild-groups"],
+    queryFn: () => apiRequest("/guild-groups", guildGroupListSchema),
+  });
   const announcements = useQuery({
     queryKey: ["announcements"],
     queryFn: () => apiRequest("/announcements", announcementListSchema),
   });
-  const queries = [activities, attendance, members, announcements];
+  const queries = [activities, attendance, members, announcements, groups];
   if (queries.some((query) => query.isPending))
     return (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -53,7 +61,7 @@ export function DashboardOverview() {
       </div>
     );
   const error = queries.find((query) => query.isError)?.error;
-  if (error || !activities.data || !attendance.data || !members.data || !announcements.data)
+  if (error || !activities.data || !attendance.data || !members.data || !announcements.data || !groups.data)
     return (
       <Alert variant="destructive">
         <CircleAlert />
@@ -67,9 +75,6 @@ export function DashboardOverview() {
     .slice(0, 5);
   const pendingSignups = activities.data.items.filter((activity) => activity.mySignupStatus === "PENDING").length;
   const needsSignup = upcoming.filter((activity) => activity.isSignupOpen && !activity.mySignupStatus).length;
-  const memberPageSize = 8;
-  const memberPageCount = Math.max(1, Math.ceil(members.data.items.length / memberPageSize));
-  const visibleMembers = members.data.items.slice((memberPage - 1) * memberPageSize, memberPage * memberPageSize);
   return (
     <div className="@container/main flex flex-col gap-5 md:gap-6">
       <div>
@@ -177,46 +182,13 @@ export function DashboardOverview() {
           </CardContent>
         </Card>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>公会成员</CardTitle>
-          <CardDescription>已审核认证的成员 · 共 {members.data.pagination.total} 人</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {members.data.items.length ? (
-            <>
-              <MemberTable members={visibleMembers} />
-              {memberPageCount > 1 ? (
-                <div className="mt-4 flex items-center justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="上一页成员"
-                    disabled={memberPage <= 1}
-                    onClick={() => setMemberPage((page) => page - 1)}
-                  >
-                    <ChevronLeft />
-                  </Button>
-                  <span className="text-sm tabular-nums">
-                    {memberPage} / {memberPageCount}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="下一页成员"
-                    disabled={memberPage >= memberPageCount}
-                    onClick={() => setMemberPage((page) => page + 1)}
-                  >
-                    <ChevronRight />
-                  </Button>
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">暂无成员。</p>
-          )}
-        </CardContent>
-      </Card>
+      <MemberDirectory
+        members={members.data.items}
+        groups={groups.data}
+        title="公会成员"
+        description={`已审核认证的成员 · 共 ${members.data.pagination.total} 人`}
+        emptyDescription="暂无已审核成员。"
+      />
     </div>
   );
 }
@@ -250,14 +222,7 @@ function Metric({
   );
 }
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("zh-CN", {
-    month: "numeric",
-    day: "numeric",
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(value));
+  return formatTtzDateTime(value, "M月d日 EEEE HH:mm");
 }
 function signupLabel(status: string) {
   return (

@@ -292,20 +292,37 @@ Page({
 });
 
 function dateOffset(days: number) {
-  const date = new Date(Date.now() + days * 86_400_000);
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(Date.now() + days * 86_400_000));
+  const part = (name: string) => parts.find((item) => item.type === name)?.value ?? "00";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 function localDateTime(date: string, time: string) {
-  return new Date(`${date}T${time}:00`).toISOString();
+  const parsed = new Date(`${date}T${time}:00+08:00`);
+  if (Number.isNaN(parsed.getTime())) throw new Error("请选择有效的活动时间");
+  return parsed.toISOString();
 }
 function shiftLocalDateTime(date: string, time: string, minutes: number) {
-  const value = new Date(`${date}T${time}:00`);
-  value.setMinutes(value.getMinutes() + minutes);
-  const pad = (part: number) => String(part).padStart(2, "0");
+  const parsed = new Date(`${date}T${time}:00+08:00`);
+  if (Number.isNaN(parsed.getTime())) return { date, time };
+  parsed.setTime(parsed.getTime() + minutes * 60_000);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(parsed);
+  const part = (name: string) => parts.find((item) => item.type === name)?.value ?? "00";
   return {
-    date: `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`,
-    time: `${pad(value.getHours())}:${pad(value.getMinutes())}`,
+    date: `${part("year")}-${part("month")}-${part("day")}`,
+    time: `${part("hour")}:${part("minute")}`,
   };
 }
 function optionalNumber(value: string | undefined) {

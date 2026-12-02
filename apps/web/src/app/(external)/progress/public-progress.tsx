@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { publicProgressSchema } from "@ttz/contracts";
+import { formatTtzDateTime } from "@ttz/time";
 import { ArrowLeft, ExternalLink, Swords } from "lucide-react";
 import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -50,7 +51,7 @@ export function PublicProgress() {
             <Card key={report.reportCode}>
               <CardHeader>
                 <CardTitle>{report.activityName}</CardTitle>
-                <CardDescription>{new Date(report.beginAt).toLocaleString("zh-CN", { hour12: false })}</CardDescription>
+                <CardDescription>{formatTtzDateTime(report.beginAt, "yyyy年M月d日 HH:mm")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-3 gap-3">

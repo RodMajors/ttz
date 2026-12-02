@@ -13,6 +13,7 @@ import {
   wclLinkStatusSchema,
   wclServerListSchema,
 } from "@ttz/contracts";
+import { formatTtzDateTime } from "@ttz/time";
 import {
   BadgeCheck,
   Check,
@@ -27,6 +28,7 @@ import {
   UserGroup,
   UserRound,
 } from "lucide-react";
+import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -128,7 +130,12 @@ export function ProfileScreen() {
     <div className="flex flex-col gap-5">
       <div>
         <p className="text-sm text-muted-foreground">个人中心</p>
-        <h1 className="text-3xl font-semibold tracking-tight">{me.data.name}</h1>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h1 className="text-3xl font-semibold tracking-tight">{me.data.name}</h1>
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/members/${encodeURIComponent(me.data.id)}`}>查看我的公开成员主页</Link>
+          </Button>
+        </div>
       </div>
       <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
         <Card>
@@ -280,7 +287,8 @@ function CharacterCard({ characters }: { characters: z.infer<typeof characterLis
             角色列表
             {link?.linked ? (
               <p className="text-xs text-muted-foreground">
-                {link.wclUsername} · {link.lastVerifiedAt ? new Date(link.lastVerifiedAt).toLocaleString() : "—"}
+                {link.wclUsername} ·{" "}
+                {link.lastVerifiedAt ? formatTtzDateTime(link.lastVerifiedAt, "yyyy年M月d日 HH:mm") : "—"}
               </p>
             ) : null}
           </CardTitle>

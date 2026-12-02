@@ -1,98 +1,211 @@
-import type { memberListSchema } from "@ttz/contracts";
-import type { ReactNode } from "react";
+"use client";
+
+import type { ColumnDef } from "@tanstack/react-table";
+import type { guildGroupListSchema, memberListSchema } from "@ttz/contracts";
+import { Users } from "lucide-react";
+import { type ReactNode, useMemo, useState } from "react";
 import type { z } from "zod";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
+import { CharacterIdentity, CharacterVerificationBadge } from "@/components/character-identity";
 import { ClassAccent } from "@/components/class-accent";
+import { DataTable } from "@/components/data-table";
 import { GameIcon } from "@/components/game-icon";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
 import { UserIdentity } from "@/components/user-identity";
 
 export type MemberListItem = z.infer<typeof memberListSchema>["items"][number];
+type GuildGroup = z.infer<typeof guildGroupListSchema>[number];
 
-export function MemberTable({
+/** 公会成员目录：统一提供搜索、身份组/主职业筛选及表格分页。 */
+export function MemberDirectory({
   members,
+  groups,
+  title,
+  description,
+  emptyDescription,
   renderActions,
 }: {
   members: MemberListItem[];
+  groups: GuildGroup[];
+  title: string;
+  description?: string;
+  emptyDescription: string;
   renderActions?: (member: MemberListItem) => ReactNode;
 }) {
+  const [search, setSearch] = useState("");
+  const [groupId, setGroupId] = useState("all");
+  const [classId, setClassId] = useState("all");
+  const classes = useMemo(() => {
+    const options = new Map<number, { id: number; name: string; icon: string | null }>();
+    for (const member of members) {
+      const main = member.characters.find((character) => character.isMain);
+      if (main && !options.has(main.classId)) {
+        options.set(main.classId, { id: main.classId, name: main.className, icon: main.classIconUrl });
+      }
+    }
+    return [...options.values()].sort((left, right) => left.id - right.id);
+  }, [members]);
+  const visibleMembers = members.filter((member) => {
+    const keyword = search.trim().toLocaleLowerCase("zh-CN");
+    const matchesSearch =
+      !keyword ||
+      [member.name, member.guildNickname, member.wxNickname, ...member.characters.map((character) => character.name)]
+        .filter(Boolean)
+        .some((value) => value?.toLocaleLowerCase("zh-CN").includes(keyword));
+    const matchesGroup = groupId === "all" || member.groups.some((group) => group.id === groupId);
+    const main = member.characters.find((character) => character.isMain);
+    const matchesClass = classId === "all" || String(main?.classId ?? "") === classId;
+    return matchesSearch && matchesGroup && matchesClass;
+  });
+
+  const columns: ColumnDef<MemberListItem>[] = [
+    {
+      id: "member",
+      accessorFn: (member) => member.name ?? member.guildNickname ?? "未设置昵称",
+      header: "成员",
+      cell: ({ row }) => {
+        const member = row.original;
+        return (
+          <UserIdentity
+            user={{
+              id: member.id,
+              name: member.name ?? member.guildNickname ?? "未设置昵称",
+              avatar: member.avatar,
+              mainCharacter: member.characters.find((character) => character.isMain) ?? null,
+            }}
+          />
+        );
+      },
+    },
+    {
+      id: "mainCharacter",
+      accessorFn: (member) => member.characters.find((character) => character.isMain)?.name ?? "",
+      header: "主角色",
+      cell: ({ row }) => {
+        const main = row.original.characters.find((character) => character.isMain);
+        return main ? (
+          <span className="flex flex-wrap items-center gap-2">
+            <CharacterIdentity character={main} />
+            {main.isRetired ? (
+              <Badge variant="destructive">已退役</Badge>
+            ) : (
+              <CharacterVerificationBadge character={main} />
+            )}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">未设置</span>
+        );
+      },
+    },
+    {
+      id: "class",
+      accessorFn: (member) => member.characters.find((character) => character.isMain)?.className ?? "",
+      header: "职业",
+      cell: ({ row }) => {
+        const main = row.original.characters.find((character) => character.isMain);
+        return main ? <ClassAccent color={main.classColor}>{main.className}</ClassAccent> : "未设置";
+      },
+    },
+    {
+      id: "groups",
+      accessorFn: (member) => member.groups.map((group) => group.name).join(" "),
+      header: "身份组",
+      enableSorting: false,
+      cell: ({ row }) =>
+        row.original.groups.length ? (
+          <div className="flex flex-wrap gap-1">
+            {row.original.groups.map((group) => (
+              <Badge key={group.id} variant="secondary">
+                {group.name}
+              </Badge>
+            ))}
+          </div>
+        ) : (
+          <span className="text-muted-foreground">无</span>
+        ),
+    },
+    {
+      accessorKey: "privilege",
+      header: "权限",
+      cell: ({ row }) => ["成员", "管理员", "超级管理员"][row.original.privilege],
+    },
+  ];
+  if (renderActions) {
+    columns.push({
+      id: "actions",
+      header: "操作",
+      enableSorting: false,
+      enableGlobalFilter: false,
+      cell: ({ row }) => renderActions(row.original),
+    });
+  }
+
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>成员</TableHead>
-          <TableHead>主角色</TableHead>
-          <TableHead>职业</TableHead>
-          <TableHead>身份组</TableHead>
-          <TableHead>权限</TableHead>
-          {renderActions ? <TableHead className="text-right">操作</TableHead> : null}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {members.map((member) => {
-          const main = member.characters.find((character) => character.isMain);
-          return (
-            <TableRow key={member.id}>
-              <TableCell>
-                <div className="flex items-center gap-2">
-                  <div className="min-w-0">
-                    <UserIdentity
-                      user={{
-                        id: member.id,
-                        name: member.name ?? member.guildNickname ?? "未设置昵称",
-                        avatar: member.avatar,
-                        mainCharacter: member.characters.find((character) => character.isMain) ?? null,
-                      }}
-                    />
-                  </div>
-                </div>
-              </TableCell>
-              <TableCell>
-                {main ? (
-                  <Button
-                    variant="link"
-                    className="flex items-center gap-2"
-                    onClick={() =>
-                      window.open(
-                        `https://cn.warcraftlogs.com/character/id/${main.wclId}`,
-                        "_blank",
-                        "noopener,noreferrer",
-                      )
-                    }
-                  >
-                    <GameIcon src={main.classIconUrl} alt="" className="size-6 rounded" />
-                    <ClassAccent color={main.classColor}>
-                      {main.name} - {main.realm}
-                    </ClassAccent>
-                    {main.verificationStatus === "VERIFIED" ? null : <Badge variant="secondary">未验证</Badge>}
-                  </Button>
-                ) : (
-                  "未设置"
-                )}
-              </TableCell>
-              <TableCell>
-                {main ? <ClassAccent color={main.classColor}>{main.className}</ClassAccent> : "未设置"}
-              </TableCell>
-              <TableCell>
-                <div className="flex flex-wrap gap-1">
-                  {member.groups.length ? (
-                    member.groups.map((group) => (
-                      <Badge key={group.id} variant="secondary">
-                        {group.name}
-                      </Badge>
-                    ))
-                  ) : (
-                    <span className="text-muted-foreground">无</span>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell>{["成员", "管理员", "超级管理员"][member.privilege]}</TableCell>
-              {renderActions ? <TableCell className="text-right">{renderActions(member)}</TableCell> : null}
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        {description ? <CardDescription>{description}</CardDescription> : null}
+        <CardAction className="flex w-full flex-wrap justify-end gap-2 lg:w-auto">
+          <Input
+            className="w-full sm:w-52"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="搜索成员或角色"
+            aria-label="搜索成员或角色"
+          />
+          <Select aria-label="按身份组筛选" className="w-36" value={groupId} onValueChange={setGroupId}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="all">全部身份组</SelectItem>
+                {groups.map((group) => (
+                  <SelectItem key={group.id} value={group.id}>
+                    {group.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Select aria-label="按主职业筛选" className="w-36" value={classId} onValueChange={setClassId}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="all">全部职业</SelectItem>
+                {classes.map((gameClass) => (
+                  <SelectItem key={gameClass.id} value={String(gameClass.id)} textValue={gameClass.name}>
+                    <span className="flex items-center gap-2">
+                      <GameIcon src={gameClass.icon} alt="" className="size-5 rounded" />
+                      {gameClass.name}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        {visibleMembers.length ? (
+          <DataTable columns={columns} data={visibleMembers} getRowId={(member) => member.id} bordered={false} />
+        ) : (
+          <Empty className="min-h-52 border">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Users />
+              </EmptyMedia>
+              <EmptyTitle>没有匹配的成员</EmptyTitle>
+              <EmptyDescription>{emptyDescription}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+      </CardContent>
+    </Card>
   );
 }

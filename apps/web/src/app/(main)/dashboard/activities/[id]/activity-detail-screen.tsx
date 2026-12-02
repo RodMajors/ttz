@@ -4,6 +4,7 @@ import dpsRoleIcon from "@media/roles/dps-modern.png";
 import healerRoleIcon from "@media/roles/healer-modern.png";
 import tankRoleIcon from "@media/roles/tank-modern.png";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   type ActivityDetail,
   type ActivityLifecycleStatus,
@@ -19,6 +20,7 @@ import {
   signupSchema,
   updateActivitySchema,
 } from "@ttz/contracts";
+import { formatTtzDateTime, isoToTtzDateTimeInput, minutesBetween, ttzDateTimeInputToIso } from "@ttz/time";
 import {
   ArrowLeft,
   CalendarClock,
@@ -63,7 +65,9 @@ import {
   DialogTrigger,
 } from "@/components/app-dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
+import { CharacterIdentity, CharacterVerificationBadge } from "@/components/character-identity";
 import { ClassAccent } from "@/components/class-accent";
+import { DataTable } from "@/components/data-table";
 import { GameIcon } from "@/components/game-icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -76,7 +80,6 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { UserIdentity } from "@/components/user-identity";
@@ -775,9 +778,7 @@ function ActivityEditDialog({ activity, onChanged }: { activity: ActivityDetail;
     setInviterId(activity.inviter?.id ?? null);
     setInviterSelection(activity.inviter ? { memberName: "发起邀请角色", character: activity.inviter } : null);
   }, [activity.inviter, open]);
-  const durationMinutes = Math.round(
-    (new Date(activity.endAt).getTime() - new Date(activity.beginAt).getTime()) / 60_000,
-  );
+  const durationMinutes = minutesBetween(activity.endAt, activity.beginAt);
   const mutation = useMutation({
     mutationFn: (body: z.infer<typeof updateActivitySchema>) =>
       apiRequest(`/activities/${activity.id}`, activityDetailSchema, {
@@ -821,7 +822,7 @@ function ActivityEditDialog({ activity, onChanged }: { activity: ActivityDetail;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline">
+        <Button size="sm" variant="default">
           <Pencil data-icon="inline-start" />
           编辑
         </Button>
@@ -1228,6 +1229,100 @@ function SignupRoster({
     },
     { TANK: 0, HEALER: 0, MELEE: 0, RANGED: 0 },
   );
+  const signupColumns: ColumnDef<ActivitySignup>[] = [
+    {
+      id: "member",
+      accessorFn: (signup) => signup.member.name,
+      header: "报名成员",
+      cell: ({ row }) => <UserIdentity user={row.original.member} />,
+    },
+    {
+      id: "character",
+      accessorFn: (signup) => signup.character.name,
+      header: "报名角色",
+      cell: ({ row }) => (
+        <span className="flex flex-wrap items-center gap-2">
+          <CharacterIdentity character={row.original.character} />
+          {row.original.character.isRetired ? (
+            <Badge variant="destructive">已退役</Badge>
+          ) : (
+            <CharacterVerificationBadge character={row.original.character} />
+          )}
+        </span>
+      ),
+    },
+    {
+      id: "spec",
+      accessorFn: (signup) =>
+        signup.character.availableSpecs.find((entry) => entry.id === signup.preferredSpecId)?.name ?? "",
+      header: "出战专精",
+      cell: ({ row }) => {
+        const spec = row.original.character.availableSpecs.find((entry) => entry.id === row.original.preferredSpecId);
+        return spec ? (
+          <span className="flex items-center gap-2">
+            <GameIcon src={spec.iconUrl} alt="" className="size-5 rounded" />
+            {spec.name}
+          </span>
+        ) : (
+          "未指定"
+        );
+      },
+    },
+    {
+      id: "role",
+      accessorFn: (signup) => (signup.preferredRole ? roleLabels[signup.preferredRole] : ""),
+      header: "职责",
+      cell: ({ row }) =>
+        row.original.preferredRole ? (
+          <span className="flex items-center gap-2">
+            <RoleIcon role={row.original.preferredRole} />
+            {roleLabels[row.original.preferredRole]}
+          </span>
+        ) : (
+          "未指定"
+        ),
+    },
+    {
+      accessorKey: "status",
+      header: "状态",
+      cell: ({ row }) => (
+        <Badge className={signupStatusColors[row.original.status]}>{statusLabels[row.original.status]}</Badge>
+      ),
+    },
+    {
+      accessorKey: "groupNo",
+      header: "分组",
+      cell: ({ row }) => (row.original.groupNo ? `${row.original.groupNo} 组` : "—"),
+    },
+    {
+      id: "note",
+      accessorFn: (signup) => signup.note ?? "",
+      header: "备注",
+      enableSorting: false,
+      cell: ({ row }) =>
+        row.original.note ? (
+          <HoverCard>
+            <HoverCardTrigger asChild>
+              <button type="button" className="block max-w-56 truncate text-left underline decoration-dotted">
+                {row.original.note}
+              </button>
+            </HoverCardTrigger>
+            <HoverCardContent className="max-w-sm whitespace-pre-wrap">{row.original.note}</HoverCardContent>
+          </HoverCard>
+        ) : (
+          "—"
+        ),
+    },
+  ];
+  if (canManageRoster) {
+    signupColumns.push({
+      id: "actions",
+      header: "处理",
+      enableSorting: false,
+      enableGlobalFilter: false,
+      cell: ({ row }) => <DecisionDialog activity={activity} signup={row.original} onChanged={onChanged} />,
+    });
+  }
   return (
     <Card className="ring-0">
       <CardHeader>
@@ -1282,88 +1377,12 @@ function SignupRoster({
             </EmptyHeader>
           </Empty>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>报名成员</TableHead>
-                <TableHead>报名角色</TableHead>
-                <TableHead>出战专精</TableHead>
-                <TableHead>职责</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead>分组</TableHead>
-                <TableHead>备注</TableHead>
-                {canManageRoster ? <TableHead className="text-right">处理</TableHead> : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visible.map((signup) => (
-                <TableRow key={signup.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <UserIdentity user={signup.member} />
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <GameIcon src={signup.character.classIconUrl} alt="" className="size-6 rounded" />
-                      <ClassAccent color={signup.character.classColor}>
-                        {signup.character.name} · {signup.character.realm}
-                      </ClassAccent>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {(() => {
-                      const spec = signup.character.availableSpecs.find((entry) => entry.id === signup.preferredSpecId);
-                      return spec ? (
-                        <div className="flex items-center gap-2">
-                          <GameIcon src={spec.iconUrl} alt="" className="size-5 rounded" />
-                          <span>{spec.name}</span>
-                        </div>
-                      ) : (
-                        "未指定"
-                      );
-                    })()}
-                  </TableCell>
-                  <TableCell>
-                    {signup.preferredRole ? (
-                      <span className="flex items-center gap-2">
-                        <RoleIcon role={signup.preferredRole} />
-                        {roleLabels[signup.preferredRole]}
-                      </span>
-                    ) : (
-                      "未指定"
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge className={signupStatusColors[signup.status]}>{statusLabels[signup.status]}</Badge>
-                  </TableCell>
-                  <TableCell>{signup.groupNo ? `${signup.groupNo} 组` : "—"}</TableCell>
-                  <TableCell className="max-w-56">
-                    {signup.note ? (
-                      <HoverCard>
-                        <HoverCardTrigger asChild>
-                          <button
-                            type="button"
-                            className="block max-w-56 truncate text-left underline decoration-dotted"
-                          >
-                            {signup.note}
-                          </button>
-                        </HoverCardTrigger>
-                        <HoverCardContent className="max-w-sm whitespace-pre-wrap">{signup.note}</HoverCardContent>
-                      </HoverCard>
-                    ) : (
-                      "—"
-                    )}
-                  </TableCell>
-                  {canManageRoster ? (
-                    <TableCell className="text-right">
-                      <DecisionDialog activity={activity} signup={signup} onChanged={onChanged} />
-                    </TableCell>
-                  ) : null}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <DataTable
+            columns={signupColumns}
+            data={visible}
+            getRowId={(signup) => signup.id}
+            searchPlaceholder="搜索成员、角色、状态…"
+          />
         )}
       </CardContent>
     </Card>
@@ -1573,7 +1592,7 @@ function ActionConfirmButton({
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button size="sm" variant={destructive ? "destructive" : "outline"} disabled={pending}>
+        <Button size="sm" variant={destructive ? "destructive" : "default"} disabled={pending}>
           {pending ? (
             <Spinner data-icon="inline-start" />
           ) : icon === "send" ? (
@@ -1613,20 +1632,14 @@ function Info({ label, value, icon }: { label: string; value: string; icon?: str
   );
 }
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("zh-CN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    hour12: false,
-  }).format(new Date(value));
+  return formatTtzDateTime(value, "yyyy年M月d日 EEEE HH:mm");
 }
 function optionalNumber(value: FormDataEntryValue | null) {
   return value === null || value === "" ? null : Number(value);
 }
 function localDateTimeToIso(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toISOString();
+  return ttzDateTimeInputToIso(value) ?? value;
 }
 function toLocal(value: string) {
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  return isoToTtzDateTimeInput(value);
 }

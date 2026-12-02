@@ -1,7 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
+  type AttendanceRecordList,
   type AttendanceStatus,
   applyWclSuggestionsSchema,
   attendanceBatchSchema,
@@ -11,11 +13,13 @@ import {
   wclReportDetailSchema,
   wclReportListSchema,
 } from "@ttz/contracts";
+import { formatTtzDateTime } from "@ttz/time";
 import { ArrowLeft, Check, CircleAlert, Download, FileSearch, RefreshCw, Save, Upload } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
+import { DataTable } from "@/components/data-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,7 +28,6 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiRequest } from "@/lib/api-client";
 import { AttendanceStatusBadge } from "../../_components/attendance-status";
 
@@ -58,6 +61,7 @@ export function AttendanceDetailScreen({ activityId }: { activityId: string }) {
     queryKey: key,
     queryFn: () => apiRequest(`/activities/${activityId}/attendance`, attendanceRecordListSchema),
   });
+  const canManage = query.data?.canManage ?? false;
   const [drafts, setDrafts] = useState<Record<string, { status: AttendanceStatus; note: string }>>({});
   useEffect(() => {
     if (query.data) {
@@ -90,6 +94,85 @@ export function AttendanceDetailScreen({ activityId }: { activityId: string }) {
       ]);
     },
   });
+  const attendanceColumns: ColumnDef<AttendanceRecordList["records"][number]>[] = [
+    {
+      accessorKey: "memberName",
+      header: "成员",
+      cell: ({ row }) => <span className="font-medium">{row.original.memberName}</span>,
+    },
+    {
+      id: "character",
+      accessorFn: (record) => record.characterName ?? "",
+      header: "出战角色",
+      cell: ({ row }) =>
+        row.original.characterName
+          ? `${row.original.characterName}${row.original.realm ? ` · ${row.original.realm}` : ""}`
+          : "未记录",
+    },
+    {
+      accessorKey: "status",
+      header: "状态",
+      cell: ({ row }) => {
+        const record = row.original;
+        return canManage ? (
+          <Select
+            value={drafts[record.userId]?.status ?? record.status}
+            onValueChange={(value) =>
+              setDrafts((current) => ({
+                ...current,
+                [record.userId]: {
+                  status: value as AttendanceStatus,
+                  note: current[record.userId]?.note ?? "",
+                },
+              }))
+            }
+          >
+            <SelectTrigger aria-label={`${record.memberName} 出勤状态`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {statuses.map((status) => (
+                  <SelectItem key={status} value={status}>
+                    {statusLabels[status]}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        ) : (
+          <AttendanceStatusBadge status={record.status} />
+        );
+      },
+    },
+  ];
+  if (canManage) {
+    attendanceColumns.push({
+      id: "note",
+      accessorFn: (record) => record.note ?? "",
+      header: "备注",
+      enableSorting: false,
+      cell: ({ row }) => {
+        const record = row.original;
+        return (
+          <Input
+            value={drafts[record.userId]?.note ?? ""}
+            maxLength={255}
+            onChange={(event) =>
+              setDrafts((current) => ({
+                ...current,
+                [record.userId]: {
+                  status: current[record.userId]?.status ?? record.status,
+                  note: event.target.value,
+                },
+              }))
+            }
+            aria-label={`${record.memberName} 出勤备注`}
+          />
+        );
+      },
+    });
+  }
   if (query.isPending)
     return (
       <div className="flex flex-col gap-4">
@@ -135,77 +218,12 @@ export function AttendanceDetailScreen({ activityId }: { activityId: string }) {
           </CardAction>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>成员</TableHead>
-                <TableHead>出战角色</TableHead>
-                <TableHead>状态</TableHead>
-                {data.canManage ? <TableHead>备注</TableHead> : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.records.map((record) => (
-                <TableRow key={record.userId}>
-                  <TableCell className="font-medium">{record.memberName}</TableCell>
-                  <TableCell>
-                    {record.characterName
-                      ? `${record.characterName}${record.realm ? ` · ${record.realm}` : ""}`
-                      : "未记录"}
-                  </TableCell>
-                  <TableCell>
-                    {data.canManage ? (
-                      <Select
-                        value={drafts[record.userId]?.status ?? record.status}
-                        onValueChange={(value) =>
-                          setDrafts((current) => ({
-                            ...current,
-                            [record.userId]: {
-                              status: value as AttendanceStatus,
-                              note: current[record.userId]?.note ?? "",
-                            },
-                          }))
-                        }
-                      >
-                        <SelectTrigger aria-label={`${record.memberName} 出勤状态`}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {statuses.map((status) => (
-                              <SelectItem key={status} value={status}>
-                                {statusLabels[status]}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <AttendanceStatusBadge status={record.status} />
-                    )}
-                  </TableCell>
-                  {data.canManage ? (
-                    <TableCell>
-                      <Input
-                        value={drafts[record.userId]?.note ?? ""}
-                        maxLength={255}
-                        onChange={(event) =>
-                          setDrafts((current) => ({
-                            ...current,
-                            [record.userId]: {
-                              status: current[record.userId]?.status ?? record.status,
-                              note: event.target.value,
-                            },
-                          }))
-                        }
-                        aria-label={`${record.memberName} 出勤备注`}
-                      />
-                    </TableCell>
-                  ) : null}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <DataTable
+            columns={attendanceColumns}
+            data={data.records}
+            getRowId={(record) => record.userId}
+            searchPlaceholder="搜索出勤成员…"
+          />
           {save.isError ? (
             <Alert variant="destructive" className="mt-4">
               <AlertTitle>保存失败</AlertTitle>
@@ -467,15 +485,13 @@ function ReportStatus({ status }: { status: number }) {
   );
 }
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", hour12: false }).format(
-    new Date(value),
-  );
+  return formatTtzDateTime(value, "yyyy年M月d日 HH:mm");
 }
 
 function exportRows(data: z.infer<typeof attendanceRecordListSchema>) {
   return data.records.map((record) => ({
     活动: data.activityName,
-    活动时间: new Date(data.beginAt),
+    活动时间: formatTtzDateTime(data.beginAt, "yyyy-MM-dd HH:mm"),
     成员: record.memberName,
     角色: record.characterName ?? "",
     服务器: record.realm ?? "",
@@ -486,7 +502,7 @@ function exportRows(data: z.infer<typeof attendanceRecordListSchema>) {
 
 function exportCsv(data: z.infer<typeof attendanceRecordListSchema>) {
   const columns = ["活动", "活动时间", "成员", "角色", "服务器", "状态", "备注"] as const;
-  const rows = exportRows(data).map((row) => ({ ...row, 活动时间: formatDate(row.活动时间.toISOString()) }));
+  const rows = exportRows(data);
   const csv = [
     columns.join(","),
     ...rows.map((row) => columns.map((column) => csvCell(String(row[column]))).join(",")),
@@ -496,7 +512,7 @@ function exportCsv(data: z.infer<typeof attendanceRecordListSchema>) {
 
 async function exportXlsx(data: z.infer<typeof attendanceRecordListSchema>) {
   const xlsx = await import("xlsx");
-  const worksheet = xlsx.utils.json_to_sheet(exportRows(data), { dateNF: "yyyy-mm-dd hh:mm" });
+  const worksheet = xlsx.utils.json_to_sheet(exportRows(data));
   worksheet["!cols"] = [{ wch: 24 }, { wch: 19 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 32 }];
   const workbook = xlsx.utils.book_new();
   xlsx.utils.book_append_sheet(workbook, worksheet, "出勤记录");

@@ -1,6 +1,7 @@
+import { formatTtzDateTime } from "@ttz/time";
 import packageJson from "../../package.json";
 
-const currentYear = new Date().getFullYear();
+const currentYear = formatTtzDateTime(new Date(), "yyyy");
 
 export const APP_CONFIG = {
   name: "The Twilight Zone",

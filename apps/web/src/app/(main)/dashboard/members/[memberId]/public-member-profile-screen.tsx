@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { publicMemberProfileSchema } from "@ttz/contracts";
+import { authUserSchema, publicMemberProfileSchema } from "@ttz/contracts";
 import { ArrowLeft, CircleAlert, Crown, UserRound } from "lucide-react";
 import Link from "next/link";
 import type { z } from "zod";
@@ -20,6 +20,7 @@ import { getInitials } from "@/lib/utils";
 type PublicMemberProfile = z.infer<typeof publicMemberProfileSchema>;
 
 export function PublicMemberProfileScreen({ memberId }: { memberId: string }) {
+  const me = useQuery({ queryKey: ["auth", "me"], queryFn: () => apiRequest("/auth/me", authUserSchema) });
   const profile = useQuery({
     queryKey: ["public-member-profile", memberId],
     queryFn: () => apiRequest(`/members/${encodeURIComponent(memberId)}/profile`, publicMemberProfileSchema),
@@ -43,18 +44,25 @@ export function PublicMemberProfileScreen({ memberId }: { memberId: string }) {
     );
   }
 
-  return <ProfileContent profile={profile.data} />;
+  return <ProfileContent profile={profile.data} isOwnProfile={me.data?.id === memberId} />;
 }
 
-function ProfileContent({ profile }: { profile: PublicMemberProfile }) {
+function ProfileContent({ profile, isOwnProfile }: { profile: PublicMemberProfile; isOwnProfile: boolean }) {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-      <Button asChild variant="ghost" className="w-fit">
-        <Link href="/dashboard/members">
-          <ArrowLeft data-icon="inline-start" />
-          返回成员列表
-        </Link>
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button asChild variant="ghost" className="w-fit">
+          <Link href="/dashboard/members">
+            <ArrowLeft data-icon="inline-start" />
+            返回成员列表
+          </Link>
+        </Button>
+        {isOwnProfile ? (
+          <Button asChild variant="outline">
+            <Link href="/dashboard/profile">编辑个人资料与角色</Link>
+          </Button>
+        ) : null}
+      </div>
       <Card>
         <CardContent className="flex flex-wrap items-center gap-4">
           <Avatar size="lg" className="size-16!">

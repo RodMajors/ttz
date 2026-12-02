@@ -9,6 +9,7 @@ import {
   raidCatalogSchema,
   raidProgressPlanListSchema,
 } from "@ttz/contracts";
+import { ttzDateTimeInputToIso } from "@ttz/time";
 import { ArrowLeft, CalendarPlus, Info } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -66,14 +67,15 @@ export function ActivityCreateForm() {
         method: "POST",
         body: JSON.stringify(input),
       }),
-    onSuccess: async () => {
+    onSuccess: async ({ id }) => {
       await queryClient.invalidateQueries({ queryKey: ["activities"] });
-      router.push("/dashboard/activities");
+      router.push(`/dashboard/activities/${encodeURIComponent(id)}`);
     },
     onError: (reason) => setError(reason.message),
   });
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (mutation.isPending) return;
     const form = new FormData(event.currentTarget);
     const beginAt = localDateTimeToIso(String(form.get("beginAt") ?? ""));
     const signupDeadline = localDateTimeToIso(String(form.get("signupDeadline") ?? ""));
@@ -366,7 +368,7 @@ export function ActivityCreateForm() {
           <CardFooter className="mt-5 justify-end">
             <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending ? <Spinner data-icon="inline-start" /> : <CalendarPlus data-icon="inline-start" />}
-              保存草稿
+              {mutation.isPending ? "正在创建并打开草稿…" : "保存草稿"}
             </Button>
           </CardFooter>
         </form>
@@ -380,6 +382,5 @@ function optionalNumber(value: FormDataEntryValue | null) {
 }
 
 function localDateTimeToIso(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toISOString();
+  return ttzDateTimeInputToIso(value) ?? value;
 }

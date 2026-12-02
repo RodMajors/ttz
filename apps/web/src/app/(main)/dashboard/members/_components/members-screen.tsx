@@ -12,7 +12,7 @@ import {
   pendingCharacterVerificationSchema,
   pendingMemberListSchema,
 } from "@ttz/contracts";
-import { Check, ChevronLeft, ChevronRight, CircleAlert, Plus, ShieldCheck, UserCheck, Users, X } from "lucide-react";
+import { Check, CircleAlert, Plus, ShieldCheck, UserCheck, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { z } from "zod";
 import {
@@ -31,7 +31,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,15 +38,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { apiRequest } from "@/lib/api-client";
-import { MemberTable } from "../../_components/member-table";
+import { MemberDirectory } from "../../_components/member-table";
 
 const changedSchema = z.unknown();
 
 export function MembersScreen() {
   const client = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [groupId, setGroupId] = useState("");
-  const [memberPage, setMemberPage] = useState(1);
   const me = useQuery({
     queryKey: ["auth", "me"],
     queryFn: () => apiRequest("/auth/me", authUserSchema),
@@ -71,20 +67,6 @@ export function MembersScreen() {
     enabled: (me.data?.privilege ?? 0) >= 1,
   });
   const [error, setError] = useState<string>();
-  const visibleMembers =
-    members.data?.items.filter((member) => {
-      const keyword = search.trim().toLocaleLowerCase("zh-CN");
-      const matchesSearch =
-        !keyword ||
-        [member.name, member.guildNickname, member.wxNickname, ...member.characters.map((character) => character.name)]
-          .filter(Boolean)
-          .some((value) => value?.toLocaleLowerCase("zh-CN").includes(keyword));
-      const matchesGroup = !groupId || member.groups.some((group) => group.id === groupId);
-      return matchesSearch && matchesGroup;
-    }) ?? [];
-  const memberPageSize = 10;
-  const memberPageCount = Math.max(1, Math.ceil(visibleMembers.length / memberPageSize));
-  const pagedMembers = visibleMembers.slice((memberPage - 1) * memberPageSize, memberPage * memberPageSize);
   const mutate = useMutation({
     mutationFn: ({ path, method, body }: { path: string; method: "POST" | "PATCH" | "DELETE"; body?: unknown }) =>
       apiRequest(path, changedSchema, {
@@ -117,109 +99,31 @@ export function MembersScreen() {
     <div className="flex flex-col gap-5">
       {me.data.privilege >= 1 ? <PendingMembers query={pending} mutate={mutate} /> : null}
       {me.data.privilege >= 1 ? <PendingCharacters query={pendingCharacters} mutate={mutate} /> : null}
-      <Card>
-        <CardHeader>
-          <CardTitle>成员列表</CardTitle>
-          <CardDescription>身份组只用于展示和统计，权限由审核状态与管理员决定。</CardDescription>
-          <CardAction className="flex gap-2">
-            <Input
-              className="w-70"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setMemberPage(1);
-              }}
-              placeholder="搜索成员或角色"
-              aria-label="搜索成员或角色"
-            />
-            <Select
-              className="w-50"
-              value={groupId || "all"}
-              onValueChange={(value) => {
-                setGroupId(value === "all" ? "" : value);
-                setMemberPage(1);
-              }}
-            >
-              <SelectTrigger aria-label="按身份组筛选">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="all">全部身份组</SelectItem>
-                  {groups.data.map((group) => (
-                    <SelectItem key={group.id} value={group.id}>
-                      {group.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </CardAction>
-        </CardHeader>
-        <CardContent>
-          {visibleMembers.length === 0 ? (
-            <Empty className="min-h-52 border">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Users />
-                </EmptyMedia>
-                <EmptyTitle>暂无已审核成员</EmptyTitle>
-                <EmptyDescription>成员完成微信登录和管理员审核后会出现在这里。</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            <MemberTable
-              members={pagedMembers}
-              renderActions={
-                me.data.privilege >= 1
-                  ? (member) => (
-                      <MemberManagement
-                        member={member}
-                        groups={groups.data}
-                        currentPrivilege={me.data.privilege}
-                        mutate={mutate}
-                      />
-                    )
-                  : undefined
-              }
-            />
-          )}
-          {visibleMembers.length > memberPageSize ? (
-            <div className="mt-4 flex items-center justify-between border-t pt-3">
-              <p className="text-sm text-muted-foreground">共 {visibleMembers.length} 位成员</p>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="上一页"
-                  disabled={memberPage <= 1}
-                  onClick={() => setMemberPage((page) => page - 1)}
-                >
-                  <ChevronLeft />
-                </Button>
-                <span className="text-sm tabular-nums">
-                  {memberPage} / {memberPageCount}
-                </span>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="下一页"
-                  disabled={memberPage >= memberPageCount}
-                  onClick={() => setMemberPage((page) => page + 1)}
-                >
-                  <ChevronRight />
-                </Button>
-              </div>
-            </div>
-          ) : null}
-          {error ? (
-            <Alert variant="destructive" className="mt-4">
-              <AlertTitle>成员操作失败</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : null}
-        </CardContent>
-      </Card>
+      <MemberDirectory
+        members={members.data.items}
+        groups={groups.data}
+        title="成员列表"
+        description="身份组只用于展示和统计，权限由审核状态与管理员决定。"
+        emptyDescription="成员完成微信登录和管理员审核后会出现在这里。"
+        renderActions={
+          me.data.privilege >= 1
+            ? (member) => (
+                <MemberManagement
+                  member={member}
+                  groups={groups.data}
+                  currentPrivilege={me.data.privilege}
+                  mutate={mutate}
+                />
+              )
+            : undefined
+        }
+      />
+      {error ? (
+        <Alert variant="destructive">
+          <AlertTitle>成员操作失败</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
       {me.data.privilege >= 1 ? <GroupManagement groups={groups.data} /> : null}
     </div>
   );

@@ -9,6 +9,7 @@ import {
   authUserSchema,
   guildGroupListSchema,
 } from "@ttz/contracts";
+import { formatTtzDateTime, isoToTtzDateTimeInput, ttzDateTimeInputToIso } from "@ttz/time";
 import { CircleAlert, Megaphone, Pencil, Pin, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
@@ -302,15 +303,13 @@ function loadGroups() {
   return apiRequest("/guild-groups", guildGroupListSchema);
 }
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", hour12: false }).format(
-    new Date(value),
-  );
+  return formatTtzDateTime(value, "yyyy年M月d日 HH:mm");
 }
 function toLocal(value: string) {
-  const date = new Date(value);
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+  return isoToTtzDateTimeInput(value);
 }
 function localToIso(value: FormDataEntryValue | null) {
-  return new Date(String(value)).toISOString();
+  const iso = ttzDateTimeInputToIso(String(value ?? ""));
+  if (!iso) throw new Error("请选择有效的发布时间");
+  return iso;
 }

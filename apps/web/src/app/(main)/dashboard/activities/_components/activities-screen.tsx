@@ -1,21 +1,25 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import type { ColumnDef, PaginationState } from "@tanstack/react-table";
 import {
   type ActivityLifecycleStatus,
+  type ActivityListItem,
   type ActivityStatus,
   activityListQuerySchema,
   activityListSchema,
   raidCatalogSchema,
 } from "@ttz/contracts";
+import { formatTtzDateTime } from "@ttz/time";
 import { format } from "date-fns";
 import { zhCN } from "date-fns/locale";
-import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import { AlertCircle, CalendarDays, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
+import { DataTable } from "@/components/data-table";
 import { GameIcon } from "@/components/game-icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +31,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { UserIdentity } from "@/components/user-identity";
 import { apiRequest } from "@/lib/api-client";
 
@@ -59,6 +62,7 @@ export function ActivitiesScreen() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const router = useRouter();
   const hasNonDefaultFilter = Boolean(startDate || endDate || raidId || bossId || search) || status !== "PUBLISHED";
   useEffect(() => {
@@ -75,7 +79,7 @@ export function ActivitiesScreen() {
   });
   const queryParametersResult = activityListQuerySchema.safeParse({
     page,
-    pageSize: 20,
+    pageSize,
     status: status || undefined,
     search: search || undefined,
     startDate: startDate || undefined,
@@ -98,6 +102,59 @@ export function ActivitiesScreen() {
     },
   });
   const visible = query.data?.items ?? [];
+  const activityColumns: ColumnDef<ActivityListItem>[] = [
+    {
+      accessorKey: "name",
+      header: "活动",
+      cell: ({ row }) => (
+        <>
+          {row.original.name}
+          <p className="text-xs text-muted-foreground">{row.original.typeName}</p>
+        </>
+      ),
+    },
+    {
+      id: "raid",
+      accessorFn: (activity) => activity.raidName ?? "",
+      header: "团本",
+      cell: ({ row }) =>
+        row.original.raidName ? (
+          <span className="flex items-center gap-2">
+            <GameIcon src={row.original.raidIcon} alt="" className="size-6 rounded object-contain" />
+            {row.original.raidName}
+          </span>
+        ) : (
+          "—"
+        ),
+    },
+    {
+      accessorKey: "beginAt",
+      header: "开始时间",
+      cell: ({ row }) => formatDate(row.original.beginAt),
+    },
+    {
+      accessorKey: "lifecycleStatus",
+      header: "状态",
+      cell: ({ row }) => (
+        <Badge className={lifecycleColors[row.original.lifecycleStatus]}>
+          {lifecycleLabels[row.original.lifecycleStatus]}
+        </Badge>
+      ),
+    },
+    {
+      id: "signups",
+      accessorFn: (activity) => activity.signupCount,
+      header: "报名",
+      cell: ({ row }) => `${row.original.confirmedCount} 已确认 / ${row.original.signupCount} 已报名`,
+    },
+    {
+      id: "creator",
+      accessorFn: (activity) => activity.creator.name,
+      header: "负责人",
+      enableSorting: false,
+      cell: ({ row }) => <UserIdentity user={row.original.creator} />,
+    },
+  ];
   const selectedRaid = catalog.data?.find((raid) => raid.id === raidId);
   const bosses = (selectedRaid ? selectedRaid.bosses : catalog.data?.flatMap((raid) => raid.bosses)) ?? [];
 
@@ -251,82 +308,23 @@ export function ActivitiesScreen() {
             </EmptyContent>
           </Empty>
         ) : null}
-        {visible.length ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>活动</TableHead>
-                <TableHead>团本</TableHead>
-                <TableHead>开始时间</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead>报名</TableHead>
-                <TableHead>负责人</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visible.map((activity) => (
-                <TableRow
-                  key={activity.id}
-                  className="cursor-pointer"
-                  onClick={() => {
-                    router.push(`/dashboard/activities/${activity.id}`);
-                  }}
-                >
-                  <TableCell>
-                    {activity.name}
-                    <p className="text-xs text-muted-foreground">{activity.typeName}</p>
-                  </TableCell>
-                  <TableCell>
-                    {activity.raidName ? (
-                      <span className="flex items-center gap-2">
-                        <GameIcon src={activity.raidIcon} alt="" className="size-6 rounded object-contain" />
-                        {activity.raidName}
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </TableCell>
-                  <TableCell>{formatDate(activity.beginAt)}</TableCell>
-                  <TableCell>
-                    <Badge className={lifecycleColors[activity.lifecycleStatus]}>
-                      {lifecycleLabels[activity.lifecycleStatus]}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {activity.confirmedCount} 已确认 / {activity.signupCount} 已报名
-                  </TableCell>
-                  <TableCell>
-                    <UserIdentity user={activity.creator} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : null}
-        {query.data && query.data.pagination.total > query.data.pagination.pageSize ? (
-          <div className="mt-4 flex items-center justify-between border-t pt-3">
-            <span className="text-sm text-muted-foreground tabular-nums">第 {page} 页</span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="上一页"
-                disabled={page <= 1 || query.isFetching}
-                onClick={() => setPage((value) => value - 1)}
-              >
-                <ChevronLeft />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="下一页"
-                disabled={page * 20 >= query.data.pagination.total || query.isFetching}
-                onClick={() => setPage((value) => value + 1)}
-              >
-                <ChevronRight />
-              </Button>
-            </div>
-          </div>
+        {query.data ? (
+          <DataTable
+            columns={activityColumns}
+            data={visible}
+            getRowId={(activity) => activity.id}
+            bordered={false}
+            manualPagination
+            pageCount={Math.ceil(query.data.pagination.total / pageSize)}
+            rowCount={query.data.pagination.total}
+            pagination={{ pageIndex: page - 1, pageSize }}
+            onPaginationChange={(next: PaginationState) => {
+              setPageSize(next.pageSize);
+              setPage(next.pageIndex + 1);
+            }}
+            getRowClassName={() => "cursor-pointer"}
+            onRowClick={(activity) => router.push(`/dashboard/activities/${activity.id}`)}
+          />
         ) : null}
       </CardContent>
     </Card>
@@ -464,12 +462,5 @@ function FilterField({
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("zh-CN", {
-    month: "numeric",
-    day: "numeric",
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(value));
+  return formatTtzDateTime(value, "M月d日 EEEE HH:mm");
 }

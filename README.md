@@ -33,6 +33,21 @@ ttz/
 
 `DATABASE_URL` 只配置在 `packages/database/.env`。Prisma CLI 会在 database workspace 执行并读取该文件；API/Worker 的启动脚本也会先加载数据库环境，再加载各自的 `.env`。应用环境覆盖数据库环境中的同名变量，进程/部署平台注入的环境变量优先级最高。API 与 Worker 需要访问数据库，因此启动时会消费 database env，但不需要复制存储数据库凭证。
 
+### 时间与时区
+
+全项目使用 `@ttz/time`（基于 date-fns v4 与 `@date-fns/tz`）处理 TTZ 日程时间、格式化、`datetime-local` 输入转换和时长计算。业务时区固定为 `Asia/Shanghai`（UTC+8）；不要在业务页面自行使用宿主机时区的 `Date#toLocaleString`、`getTimezoneOffset` 或 `new Date("YYYY-MM-DDTHH:mm")` 转换本地时间。
+
+MySQL `DATETIME` 字段继续以 UTC 时刻保存，页面和小程序在边界统一转换为 UTC+8 展示/输入。不要把已存值直接整体加 8 小时：`DATETIME` 本身不带时区元数据，这会改变业务时刻，且可能影响 WCL 时间、会话过期、出勤和审计历史。调试数据库时可显式投影 UTC+8 便于人工阅读，例如：
+
+```sql
+SELECT id,
+       DATE_ADD(signup_deadline, INTERVAL 8 HOUR) AS signup_deadline_utc8,
+       DATE_ADD(team_up_at, INTERVAL 8 HOUR)      AS team_up_at_utc8,
+       DATE_ADD(begin_at, INTERVAL 8 HOUR)        AS begin_at_utc8,
+       DATE_ADD(end_at, INTERVAL 8 HOUR)          AS end_at_utc8
+FROM activities;
+```
+
 ```bash
 pnpm install
 pnpm db:generate

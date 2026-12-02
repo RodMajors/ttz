@@ -1,3 +1,4 @@
+import { isSameOrAfter } from "@ttz/time";
 import { z } from "zod";
 
 export const idSchema = z.string().regex(/^\d+$/, "ID 必须为正整数");
@@ -436,20 +437,37 @@ export const createActivitySchema = activityFieldsSchema.superRefine((value, con
     }
   }
   const beginAt = new Date(value.beginAt);
-  if (new Date(value.signupDeadline) >= beginAt) {
+  if (isSameOrAfter(value.signupDeadline, beginAt)) {
     context.addIssue({ code: "custom", path: ["signupDeadline"], message: "报名截止时间必须早于活动开始时间" });
   }
-  if (value.teamUpAt && new Date(value.teamUpAt) > beginAt) {
-    context.addIssue({ code: "custom", path: ["teamUpAt"], message: "集合时间不能晚于活动开始时间" });
+  if (value.teamUpAt && isSameOrAfter(value.teamUpAt, beginAt)) {
+    context.addIssue({ code: "custom", path: ["teamUpAt"], message: "集合时间必须早于活动开始时间" });
   }
   const effectiveTeamUpAt = value.teamUpAt ? new Date(value.teamUpAt) : new Date(beginAt.getTime() - 20 * 60_000);
-  if (new Date(value.signupDeadline) > effectiveTeamUpAt) {
-    context.addIssue({ code: "custom", path: ["signupDeadline"], message: "报名截止时间不能晚于集合时间" });
+  if (isSameOrAfter(value.signupDeadline, effectiveTeamUpAt)) {
+    context.addIssue({ code: "custom", path: ["signupDeadline"], message: "报名截止时间必须早于集合时间" });
   }
 });
 export type CreateActivityInput = z.infer<typeof createActivitySchema>;
 
-export const updateActivitySchema = activityFieldsSchema.partial().extend({ version: z.number().int().positive() });
+export const updateActivitySchema = activityFieldsSchema
+  .partial()
+  .extend({ version: z.number().int().positive() })
+  .superRefine((value, context) => {
+    if (value.beginAt && value.teamUpAt && isSameOrAfter(value.teamUpAt, value.beginAt)) {
+      context.addIssue({ code: "custom", path: ["teamUpAt"], message: "集合时间必须早于活动开始时间" });
+    }
+    if (value.beginAt && value.signupDeadline && isSameOrAfter(value.signupDeadline, value.beginAt)) {
+      context.addIssue({
+        code: "custom",
+        path: ["signupDeadline"],
+        message: "报名截止时间必须早于活动开始时间",
+      });
+    }
+    if (value.signupDeadline && value.teamUpAt && isSameOrAfter(value.signupDeadline, value.teamUpAt)) {
+      context.addIssue({ code: "custom", path: ["signupDeadline"], message: "报名截止时间必须早于集合时间" });
+    }
+  });
 export type UpdateActivityInput = z.infer<typeof updateActivitySchema>;
 
 export const raidActivityDetailSchema = z.object({

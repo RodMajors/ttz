@@ -1,0 +1,274 @@
+"use client";
+
+import {
+  type ColumnDef,
+  flexRender,
+  getCoreRowModel,
+  getExpandedRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  type PaginationState,
+  type Row,
+  type SortingState,
+  useReactTable,
+} from "@tanstack/react-table";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+interface DataTableProps<TData, TValue> {
+  columns: ColumnDef<TData, TValue>[];
+  data: TData[];
+  /** Initial number of rows per page. Defaults to the project standard of 10. */
+  pageSize?: number;
+  /** Optional global search input. */
+  searchPlaceholder?: string;
+  /** Hide the table container border when the surrounding card already provides one. */
+  bordered?: boolean;
+  /** Controlled server-side pagination options. */
+  manualPagination?: boolean;
+  pageCount?: number;
+  rowCount?: number;
+  pagination?: PaginationState;
+  onPaginationChange?: (pagination: PaginationState) => void;
+  /** Optional expandable row content, used for detailed raid pull charts. */
+  renderSubComponent?: (row: TData) => ReactNode;
+  getRowId?: (row: TData, index: number) => string;
+  getRowClassName?: (row: Row<TData>) => string | undefined;
+  onRowClick?: (row: TData) => void;
+}
+
+/**
+ * Shared TanStack-powered data table with consistent sorting, filtering, and pagination.
+ *
+ * @param props Table columns, rows, and optional interaction settings.
+ * @returns An accessible table and pagination controls.
+ * @remarks The default page length is 10; server pagination can be controlled by the caller.
+ */
+export function DataTable<TData, TValue>({
+  columns,
+  data,
+  pageSize = 10,
+  searchPlaceholder,
+  bordered = true,
+  manualPagination = false,
+  pageCount,
+  rowCount,
+  pagination: controlledPagination,
+  onPaginationChange,
+  renderSubComponent,
+  getRowId,
+  getRowClassName,
+  onRowClick,
+}: DataTableProps<TData, TValue>) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [globalFilter, setGlobalFilter] = useState("");
+  const [localPagination, setLocalPagination] = useState<PaginationState>({ pageIndex: 0, pageSize });
+  const pagination = controlledPagination ?? localPagination;
+  const table = useReactTable({
+    data,
+    columns,
+    getRowId,
+    state: { sorting, globalFilter, pagination },
+    onSortingChange: setSorting,
+    onGlobalFilterChange: setGlobalFilter,
+    onPaginationChange: (updater) => {
+      const next = typeof updater === "function" ? updater(pagination) : updater;
+      if (onPaginationChange) onPaginationChange(next);
+      else setLocalPagination(next);
+    },
+    globalFilterFn: "includesString",
+    manualPagination,
+    pageCount,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: manualPagination ? undefined : getPaginationRowModel(),
+    getExpandedRowModel: getExpandedRowModel(),
+    getRowCanExpand: () => Boolean(renderSubComponent),
+    autoResetPageIndex: false,
+  });
+  const canPreviousPage = table.getCanPreviousPage();
+  const canNextPage = table.getCanNextPage();
+  const visibleRows = table.getRowModel().rows;
+  const totalRows = rowCount ?? table.getFilteredRowModel().rows.length;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      {searchPlaceholder ? (
+        <div className="flex justify-end">
+          <Input
+            className="max-w-sm"
+            value={globalFilter}
+            onChange={(event) => setGlobalFilter(event.target.value)}
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+          />
+        </div>
+      ) : null}
+      <div className={`w-full min-w-0 overflow-x-auto ${bordered ? "rounded-md border" : ""}`}>
+        <table className="w-full caption-bottom text-sm">
+          <thead className="[&_tr]:border-b">
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id} className="border-b transition-colors">
+                {headerGroup.headers.map((header) => (
+                  <th key={header.id} colSpan={header.colSpan} className="h-10 px-3 text-left align-middle font-medium">
+                    {header.isPlaceholder ? null : header.column.getCanSort() ? (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        onClick={header.column.getToggleSortingHandler()}
+                      >
+                        {flexRender(header.column.columnDef.header, header.getContext())}
+                        {header.column.getIsSorted() === "asc" ? (
+                          <ArrowUp className="size-3.5 text-muted-foreground" />
+                        ) : header.column.getIsSorted() === "desc" ? (
+                          <ArrowDown className="size-3.5 text-muted-foreground" />
+                        ) : (
+                          <ArrowUpDown className="size-3.5 text-muted-foreground/60" />
+                        )}
+                      </button>
+                    ) : (
+                      flexRender(header.column.columnDef.header, header.getContext())
+                    )}
+                  </th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+          <tbody className="[&_tr:last-child]:border-0">
+            {visibleRows.length ? (
+              visibleRows.map((row) => (
+                <FragmentRow
+                  key={row.id}
+                  row={row}
+                  columnCount={table.getVisibleLeafColumns().length}
+                  renderSubComponent={renderSubComponent}
+                  className={getRowClassName?.(row) ?? (renderSubComponent ? "cursor-pointer" : undefined)}
+                  onClick={
+                    onRowClick
+                      ? () => onRowClick(row.original)
+                      : renderSubComponent
+                        ? () => row.toggleExpanded()
+                        : undefined
+                  }
+                />
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan={table.getVisibleLeafColumns().length}
+                  className="h-24 px-3 text-center text-muted-foreground"
+                >
+                  暂无数据
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+          <span className="shrink-0 whitespace-nowrap tabular-nums">
+            {totalRows ? (
+              <>
+                {pagination.pageIndex * pagination.pageSize + 1}–
+                {manualPagination
+                  ? pagination.pageIndex * pagination.pageSize + visibleRows.length
+                  : Math.min((pagination.pageIndex + 1) * pagination.pageSize, totalRows)}
+                {` / ${totalRows} 条`}
+              </>
+            ) : (
+              "0 条"
+            )}
+          </span>
+          <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
+            <span>每页</span>
+            <Select
+              aria-label="每页行数"
+              value={String(pagination.pageSize)}
+              onValueChange={(value) => table.setPageSize(Number(value))}
+            >
+              <SelectTrigger className="w-16 shrink-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="w-28 min-w-28">
+                {[10, 20, 50, 100].map((size) => (
+                  <SelectItem key={size} value={String(size)} textValue={String(size)}>
+                    {size}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span>条</span>
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-2 sm:justify-end">
+          <span className="text-muted-foreground tabular-nums">
+            第 {pagination.pageIndex + 1} 页{table.getPageCount() > 0 ? ` / ${table.getPageCount()} 页` : ""}
+          </span>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="上一页"
+            disabled={!canPreviousPage}
+            onClick={() => table.previousPage()}
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="下一页"
+            disabled={!canNextPage}
+            onClick={() => table.nextPage()}
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FragmentRow<TData>({
+  row,
+  columnCount,
+  renderSubComponent,
+  className,
+  onClick,
+}: {
+  row: Row<TData>;
+  columnCount: number;
+  renderSubComponent?: (row: TData) => ReactNode;
+  className?: string;
+  onClick?: () => void;
+}) {
+  return (
+    <>
+      <tr
+        data-state={row.getIsSelected() ? "selected" : undefined}
+        className={`border-b transition-colors hover:bg-muted/50 ${className ?? ""}`}
+        onClick={onClick}
+        onKeyDown={onClick ? (event) => event.key === "Enter" && onClick() : undefined}
+        tabIndex={onClick ? 0 : undefined}
+      >
+        {row.getVisibleCells().map((cell) => (
+          <td key={cell.id} className="p-3 align-middle">
+            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+          </td>
+        ))}
+      </tr>
+      {row.getIsExpanded() && renderSubComponent ? (
+        <tr className="border-b bg-muted/20">
+          <td colSpan={columnCount} className="p-4">
+            {renderSubComponent(row.original)}
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+}

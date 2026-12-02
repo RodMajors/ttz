@@ -24,6 +24,7 @@ import {
   activityTeamLayoutSchema,
 } from "@ttz/contracts";
 import type { Prisma } from "@ttz/database";
+import { addMinutesToDate } from "@ttz/time";
 import type { AuthUser } from "../../auth/auth.types";
 import { assetUrl } from "../../common/asset-url";
 import { PrismaService } from "../../database/prisma.service";
@@ -144,7 +145,7 @@ export class ActivitiesService {
           now,
         }),
         beginAt: activity.beginAt.toISOString(),
-        teamUpAt: (activity.teamUpAt ?? new Date(activity.beginAt.getTime() - 20 * 60_000)).toISOString(),
+        teamUpAt: (activity.teamUpAt ?? addMinutesToDate(activity.beginAt, -20)).toISOString(),
         maxPlayers: activity.maxPlayers,
         signupDeadline: activity.signupDeadline?.toISOString() ?? null,
         signupCount: activity._count.signups,
@@ -251,7 +252,7 @@ export class ActivitiesService {
       inviter: activity.characters ? serializeCharacter(activity.characters) : null,
       beginAt: activity.beginAt.toISOString(),
       endAt: activity.endAt.toISOString(),
-      teamUpAt: (activity.teamUpAt ?? new Date(activity.beginAt.getTime() - 20 * 60_000)).toISOString(),
+      teamUpAt: (activity.teamUpAt ?? addMinutesToDate(activity.beginAt, -20)).toISOString(),
       signupDeadline: activity.signupDeadline?.toISOString() ?? null,
       maxPlayers: activity.maxPlayers,
       tankSlots: activity.tankSlots,
@@ -350,11 +351,11 @@ export class ActivitiesService {
     if (!type) throw new ConflictException({ code: "ACTIVITY_TYPE_NOT_READY", message: "活动类型基础数据尚未配置" });
     const beginAt = new Date(input.beginAt);
     const signupDeadline = new Date(input.signupDeadline);
-    const teamUpAt = input.teamUpAt ? new Date(input.teamUpAt) : new Date(beginAt.getTime() - 20 * 60_000);
-    if (signupDeadline > teamUpAt)
+    const teamUpAt = input.teamUpAt ? new Date(input.teamUpAt) : addMinutesToDate(beginAt, -20);
+    if (signupDeadline >= teamUpAt || teamUpAt >= beginAt)
       throw new ConflictException({
         code: "INVALID_ACTIVITY_SCHEDULE",
-        message: "时间顺序必须为报名截止、集合、开始、结束",
+        message: "时间顺序必须为报名截止、集合、开始，且每个时间点不能相同",
       });
     const raid = input.raid;
     const inviterId = await this.resolveInviterId(input.inviterId);
@@ -382,7 +383,7 @@ export class ActivitiesService {
           inviter: inviterId,
           beginAt,
           teamUpAt,
-          endAt: new Date(beginAt.getTime() + input.durationMinutes * 60_000),
+          endAt: addMinutesToDate(beginAt, input.durationMinutes),
           signupDeadline,
           durationMinutes: input.durationMinutes,
           maxPlayers: input.maxPlayers ?? null,
@@ -525,17 +526,15 @@ export class ActivitiesService {
     const beginAt = input.beginAt ? new Date(input.beginAt) : activity.beginAt;
     const durationMinutes = input.durationMinutes ?? activity.durationMinutes;
     const signupDeadline = input.signupDeadline ? new Date(input.signupDeadline) : activity.signupDeadline;
-    const teamUpAt = input.teamUpAt
-      ? new Date(input.teamUpAt)
-      : (activity.teamUpAt ?? new Date(beginAt.getTime() - 20 * 60_000));
+    const teamUpAt = input.teamUpAt ? new Date(input.teamUpAt) : (activity.teamUpAt ?? addMinutesToDate(beginAt, -20));
     if (!signupDeadline || signupDeadline >= beginAt) {
       throw new ConflictException({ code: "INVALID_SIGNUP_DEADLINE", message: "报名截止时间必须早于活动开始时间" });
     }
-    if (teamUpAt && teamUpAt > beginAt) {
-      throw new ConflictException({ code: "INVALID_TEAM_UP_TIME", message: "集合时间不能晚于活动开始时间" });
+    if (teamUpAt && teamUpAt >= beginAt) {
+      throw new ConflictException({ code: "INVALID_TEAM_UP_TIME", message: "集合时间必须早于活动开始时间" });
     }
-    if (signupDeadline && signupDeadline > teamUpAt) {
-      throw new ConflictException({ code: "INVALID_ACTIVITY_SCHEDULE", message: "报名截止时间不能晚于集合时间" });
+    if (signupDeadline && signupDeadline >= teamUpAt) {
+      throw new ConflictException({ code: "INVALID_ACTIVITY_SCHEDULE", message: "报名截止时间必须早于集合时间" });
     }
     const inviterId = input.inviterId === undefined ? undefined : await this.resolveInviterId(input.inviterId);
     const type = input.type ? await this.prisma.activityType.findUnique({ where: { code: input.type } }) : undefined;
@@ -552,7 +551,7 @@ export class ActivitiesService {
         ...(inviterId !== undefined ? { inviter: inviterId } : {}),
         beginAt,
         teamUpAt,
-        endAt: new Date(beginAt.getTime() + durationMinutes * 60_000),
+        endAt: addMinutesToDate(beginAt, durationMinutes),
         signupDeadline,
         durationMinutes,
         ...(input.maxPlayers !== undefined ? { maxPlayers: input.maxPlayers } : {}),

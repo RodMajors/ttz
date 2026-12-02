@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { AppEnv } from "@ttz/config";
 import { Prisma, type PrismaClient } from "@ttz/database";
+import { addMillisecondsToDate } from "@ttz/time";
 import type { WarcraftLogsClient, WclGuildReportsPage, WclRaidZoneInfo } from "@ttz/warcraft-logs";
 
 const modes = [
@@ -302,7 +303,10 @@ async function saveFight(tx: Prisma.TransactionClient, planId: bigint, progressI
           encounterId: fight.encounterId,
           difficulty: fight.difficulty,
           kill: fight.kill,
-          startedAt: { gte: new Date(fight.startedAt - 30_000), lte: new Date(fight.startedAt + 30_000) },
+          startedAt: {
+            gte: addMillisecondsToDate(fight.startedAt, -30_000),
+            lte: addMillisecondsToDate(fight.startedAt, 30_000),
+          },
         },
         include: { sources: { select: { reportCode: true } } },
       });

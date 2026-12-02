@@ -7,6 +7,7 @@ import {
   raidBossBestPullGraphSchema,
   raidProgressPlanListSchema,
 } from "@ttz/contracts";
+import { formatTtzDateTime } from "@ttz/time";
 import { CircleAlert, CloudDownload, ScrollText } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -66,7 +67,6 @@ const syncResultSchema = z.object({ followUpJobIds: z.array(z.string()).default(
 type Plan = z.infer<typeof raidProgressPlanListSchema>[number];
 type BossAttempt = z.infer<typeof raidBossAttemptListSchema>[number];
 type BestPullGraph = z.infer<typeof raidBossBestPullGraphSchema>;
-
 export function RaidProgressScreen() {
   const client = useQueryClient();
   const [syncJobIds, setSyncJobIds] = useState<string[]>([]);
@@ -216,18 +216,7 @@ export function RaidProgressScreen() {
 }
 
 function formatDateTime(value: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(value));
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
-  return `${get("year")}/${get("month")}/${get("day")} - ${get("hour")}:${get("minute")}:${get("second")}`;
+  return formatTtzDateTime(value, "yyyy/MM/dd - HH:mm:ss");
 }
 
 function PlanTable({ plan }: { plan: Plan }) {
@@ -619,113 +608,115 @@ function BossProgressRow({ planId, boss }: { planId: string; boss: Plan["bosses"
       {open ? (
         <TableRow>
           <TableCell colSpan={6} className="p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">
-                {chartMode === "progress"
-                  ? "灰线为 WCL 当前 Boss 剩余血量，橙线为整体战斗进度；悬停可查看累计到达阶段。"
-                  : "展示首次击杀；若尚未击杀，则展示 Boss 剩余血量最低的一 Pull。"}
-              </p>
-              <ToggleGroup
-                type="single"
-                value={chartMode}
-                onValueChange={(value) => {
-                  if (value === "progress" || value === "best-pull") setChartMode(value);
-                }}
-                size="sm"
-                variant="outline"
-                aria-label="选择 Boss 拉次图表"
-              >
-                <ToggleGroupItem value="progress">进度</ToggleGroupItem>
-                <ToggleGroupItem value="best-pull">最佳 Pull 数据</ToggleGroupItem>
-              </ToggleGroup>
-            </div>
-            {chartMode === "progress" ? (
-              attempts.isPending ? (
-                <Skeleton className="h-48 w-full" />
-              ) : attempts.error ? (
-                <p className="text-sm text-destructive">{attempts.error.message}</p>
-              ) : chartAttempts?.length ? (
-                <ChartContainer
-                  config={{
-                    bossPercent: {
-                      label: "Boss 剩余血量",
-                      color: "var(--muted-foreground)",
-                    },
-                    fightPercent: {
-                      label: "整体战斗进度",
-                      color: "var(--color-orange-500)",
-                    },
+            <div>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground">
+                  {chartMode === "progress"
+                    ? "灰线为 WCL 当前 Boss 剩余血量，橙线为整体战斗进度；悬停可查看累计到达阶段。"
+                    : "展示首次击杀；若尚未击杀，则展示 Boss 剩余血量最低的一 Pull。"}
+                </p>
+                <ToggleGroup
+                  type="single"
+                  value={chartMode}
+                  onValueChange={(value) => {
+                    if (value === "progress" || value === "best-pull") setChartMode(value);
                   }}
-                  className="h-56 w-full aspect-auto"
+                  size="sm"
+                  variant="outline"
+                  aria-label="选择 Boss 拉次图表"
                 >
-                  <LineChart data={chartAttempts} margin={{ left: 8, right: 12, top: 8, bottom: 0 }}>
-                    <CartesianGrid vertical={false} />
-                    <XAxis dataKey="pull" tickLine={false} axisLine={false} tickMargin={8} />
-                    <YAxis
-                      domain={[0, 100]}
-                      tickLine={false}
-                      axisLine={false}
-                      tickFormatter={(value: number) => `${value}%`}
-                    />
-                    <ChartTooltip
-                      content={
-                        <ChartTooltipContent
-                          formatter={(value, name) => [`${Number(value).toFixed(2)}%`, name]}
-                          labelFormatter={(value, payload) => {
-                            const point = payload[0]?.payload as
-                              | (BossAttempt & { phaseLabel: string | null })
-                              | undefined;
-                            return [`Pull ${value}`, point?.phaseLabel].filter(Boolean).join(" · ");
-                          }}
-                        />
-                      }
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="bossPercent"
-                      name="Boss 剩余血量"
-                      connectNulls={false}
-                      stroke="var(--color-bossPercent)"
-                      strokeWidth={2}
-                      dot={createAttemptDot("var(--muted-foreground)")}
-                      activeDot={false}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="fightPercent"
-                      name="整体战斗进度"
-                      connectNulls={false}
-                      stroke="var(--color-fightPercent)"
-                      strokeWidth={2}
-                      strokeDasharray="6 3"
-                      dot={createAttemptDot("var(--color-orange-500)")}
-                      activeDot={false}
-                    />
-                    <ChartLegend content={<ChartLegendContent />} />
-                  </LineChart>
-                </ChartContainer>
+                  <ToggleGroupItem value="progress">进度</ToggleGroupItem>
+                  <ToggleGroupItem value="best-pull">最佳 Pull 数据</ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+              {chartMode === "progress" ? (
+                attempts.isPending ? (
+                  <Skeleton className="h-48 w-full" />
+                ) : attempts.error ? (
+                  <p className="text-sm text-destructive">{attempts.error.message}</p>
+                ) : chartAttempts?.length ? (
+                  <ChartContainer
+                    config={{
+                      bossPercent: {
+                        label: "Boss 剩余血量",
+                        color: "var(--muted-foreground)",
+                      },
+                      fightPercent: {
+                        label: "整体战斗进度",
+                        color: "var(--color-orange-500)",
+                      },
+                    }}
+                    className="h-56 w-full aspect-auto"
+                  >
+                    <LineChart data={chartAttempts} margin={{ left: 8, right: 12, top: 8, bottom: 0 }}>
+                      <CartesianGrid vertical={false} />
+                      <XAxis dataKey="pull" tickLine={false} axisLine={false} tickMargin={8} />
+                      <YAxis
+                        domain={[0, 100]}
+                        tickLine={false}
+                        axisLine={false}
+                        tickFormatter={(value: number) => `${value}%`}
+                      />
+                      <ChartTooltip
+                        content={
+                          <ChartTooltipContent
+                            formatter={(value, name) => [`${Number(value).toFixed(2)}%`, name]}
+                            labelFormatter={(value, payload) => {
+                              const point = payload[0]?.payload as
+                                | (BossAttempt & { phaseLabel: string | null })
+                                | undefined;
+                              return [`Pull ${value}`, point?.phaseLabel].filter(Boolean).join(" · ");
+                            }}
+                          />
+                        }
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="bossPercent"
+                        name="Boss 剩余血量"
+                        connectNulls={false}
+                        stroke="var(--color-bossPercent)"
+                        strokeWidth={2}
+                        dot={createAttemptDot("var(--muted-foreground)")}
+                        activeDot={false}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="fightPercent"
+                        name="整体战斗进度"
+                        connectNulls={false}
+                        stroke="var(--color-fightPercent)"
+                        strokeWidth={2}
+                        strokeDasharray="6 3"
+                        dot={createAttemptDot("var(--color-orange-500)")}
+                        activeDot={false}
+                      />
+                      <ChartLegend content={<ChartLegendContent />} />
+                    </LineChart>
+                  </ChartContainer>
+                ) : (
+                  <Empty className="border">
+                    <EmptyHeader>
+                      <EmptyTitle>暂无 WCL 拉次数据</EmptyTitle>
+                      <EmptyDescription>同步完成后会显示 Boss 剩余血量、整体战斗进度和阶段信息。</EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                )
+              ) : bestPullGraph.isPending ? (
+                <Skeleton className="h-64 w-full" />
+              ) : bestPullGraph.error ? (
+                <p className="text-sm text-destructive">{bestPullGraph.error.message}</p>
+              ) : bestPullGraph.data ? (
+                <BestPullMetricsChart graph={bestPullGraph.data} />
               ) : (
                 <Empty className="border">
                   <EmptyHeader>
-                    <EmptyTitle>暂无 WCL 拉次数据</EmptyTitle>
-                    <EmptyDescription>同步完成后会显示 Boss 剩余血量、整体战斗进度和阶段信息。</EmptyDescription>
+                    <EmptyTitle>暂无可用的最佳 Pull 数据</EmptyTitle>
+                    <EmptyDescription>请先同步 WCL 拉次记录，或检查该 Pull 是否有公开报告。</EmptyDescription>
                   </EmptyHeader>
                 </Empty>
-              )
-            ) : bestPullGraph.isPending ? (
-              <Skeleton className="h-64 w-full" />
-            ) : bestPullGraph.error ? (
-              <p className="text-sm text-destructive">{bestPullGraph.error.message}</p>
-            ) : bestPullGraph.data ? (
-              <BestPullMetricsChart graph={bestPullGraph.data} />
-            ) : (
-              <Empty className="border">
-                <EmptyHeader>
-                  <EmptyTitle>暂无可用的最佳 Pull 数据</EmptyTitle>
-                  <EmptyDescription>请先同步 WCL 拉次记录，或检查该 Pull 是否有公开报告。</EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            )}
+              )}
+            </div>
           </TableCell>
         </TableRow>
       ) : null}

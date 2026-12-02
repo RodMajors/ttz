@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTtzDateTimeInput, parseTtzDateTimeInput, shiftTtzDateTimeInput } from "@ttz/time";
 import { zhCN } from "date-fns/locale";
 import { CalendarDays, Clock3 } from "lucide-react";
 import { useState } from "react";
@@ -31,8 +32,8 @@ export function ActivityScheduleFields({
     !initialTeamUpAt || initialTeamUpAt === shiftLocalDateTime(initialBeginAt, -20),
   );
   const [durationMinutes, setDurationMinutes] = useState(String(initialDurationMinutes));
-  const signupDeadline = followsDeadline ? shiftLocalDateTime(beginAt, -60) : manualDeadline;
-  const teamUpAt = followsTeamUp ? shiftLocalDateTime(beginAt, -20) : manualTeamUp;
+  const signupDeadline = followsDeadline ? shiftTtzDateTimeInput(beginAt, -60) : manualDeadline;
+  const teamUpAt = followsTeamUp ? shiftTtzDateTimeInput(beginAt, -20) : manualTeamUp;
 
   return (
     <FieldGroup>
@@ -107,15 +108,8 @@ function DateTimePicker({
   onChange: (value: string) => void;
 }) {
   const [datePart, timePart = "21:00"] = value.split("T");
-  const selectedDate = parseLocalDate(datePart);
-  const triggerLabel = selectedDate
-    ? selectedDate.toLocaleDateString("zh-CN", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-        weekday: "short",
-      })
-    : "选择日期";
+  const selectedDate = parseTtzDateTimeInput(value) ?? undefined;
+  const triggerLabel = selectedDate ? formatTtzDateTimeInput(value, "yyyy年M月d日 EEEE", zhCN) : "选择日期";
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_10rem] gap-2">
@@ -168,25 +162,11 @@ function DateTimePicker({
   );
 }
 
-function parseLocalDate(value: string) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return undefined;
-  const [, year, month, day] = match;
-  return new Date(Number(year), Number(month) - 1, Number(day));
-}
-
 function formatLocalDate(date: Date) {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 function shiftLocalDateTime(value: string, minutes: number) {
-  if (!value) return "";
-  const [datePart, timePart = "21:00"] = value.split("T");
-  const date = parseLocalDate(datePart);
-  if (!date) return "";
-  const [hours, mins] = timePart.split(":").map(Number);
-  date.setHours(hours ?? 21, mins ?? 0, 0, 0);
-  date.setMinutes(date.getMinutes() + minutes);
-  return `${formatLocalDate(date)}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  return shiftTtzDateTimeInput(value, minutes);
 }
