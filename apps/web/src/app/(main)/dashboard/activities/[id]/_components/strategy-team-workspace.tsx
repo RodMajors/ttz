@@ -1,7 +1,7 @@
 "use client";
 
-import healerRoleIcon from "@media/roles/healer-modern.png";
-import tankRoleIcon from "@media/roles/tank-modern.png";
+import healerRoleIcon from "@media/roles/healer.png";
+import tankRoleIcon from "@media/roles/tank.png";
 import { useMutation } from "@tanstack/react-query";
 import type { ActivityDetail } from "@ttz/contracts";
 import { activityTeamLayoutSaveResultSchema, activityTeamLayoutSaveSchema } from "@ttz/contracts";

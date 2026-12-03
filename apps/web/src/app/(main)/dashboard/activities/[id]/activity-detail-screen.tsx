@@ -1,8 +1,8 @@
 "use client";
 
-import dpsRoleIcon from "@media/roles/dps-modern.png";
-import healerRoleIcon from "@media/roles/healer-modern.png";
-import tankRoleIcon from "@media/roles/tank-modern.png";
+import dpsRoleIcon from "@media/roles/dps-melee.png";
+import healerRoleIcon from "@media/roles/healer.png";
+import tankRoleIcon from "@media/roles/tank.png";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
