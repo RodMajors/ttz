@@ -66,7 +66,7 @@ import {
   DialogTrigger,
 } from "@/components/app-dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
-import { CharacterIdentity, CharacterVerificationBadge } from "@/components/character-identity";
+import { CharacterIdentity } from "@/components/character-identity";
 import { ClassAccent } from "@/components/class-accent";
 import { DataTable } from "@/components/data-table";
 import { GameIcon } from "@/components/game-icon";
@@ -594,7 +594,7 @@ function formatTaskOffset(offsetMs: number) {
 
 function RoleIcon({ role }: { role: Role }) {
   const image = role === "TANK" ? tankRoleIcon : role === "HEALER" ? healerRoleIcon : dpsRoleIcon;
-  return <GameIcon src={image.src} alt={roleLabels[role]} className="size-5 shrink-0 rounded" />;
+  return <GameIcon src={image.src} alt={roleLabels[role]} className="size-6 shrink-0 rounded" />;
 }
 
 function ActivityOverview({ activity, onChanged }: { activity: ActivityDetail; onChanged: () => Promise<void> }) {
@@ -925,11 +925,11 @@ function SignupPanel({ activity, onChanged }: { activity: ActivityDetail; onChan
     <Card>
       <CardHeader>
         <CardTitle>{active ? "我的报名" : "参与活动"}</CardTitle>
-        <CardDescription>普通成员仅可在截止前且尚未确认时修改或取消报名。</CardDescription>
+        <CardDescription>注意：当您的报名被团长确认之后将不能再修改报名信息</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {active ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3">
             <div>
               <p className="font-medium">
                 {signup.character.name} · {signup.character.realm}
@@ -1076,6 +1076,7 @@ function SignupDialog({
                       ?.find((character) => character.id === selectedCharacterId)
                       ?.availableSpecs.map((spec) => (
                         <SelectItem key={spec.id} value={String(spec.id)}>
+                          <GameIcon src={spec.iconUrl} className="mr-1 inline-block size-4 rounded align-[-3px]" />
                           {spec.name}
                         </SelectItem>
                       ))}
@@ -1251,11 +1252,6 @@ function SignupRoster({
       cell: ({ row }) => (
         <span className="flex flex-wrap items-center gap-2">
           <CharacterIdentity character={row.original.character} />
-          {row.original.character.isRetired ? (
-            <Badge variant="destructive">已退役</Badge>
-          ) : (
-            <CharacterVerificationBadge character={row.original.character} />
-          )}
         </span>
       ),
     },
@@ -1268,7 +1264,7 @@ function SignupRoster({
         const spec = row.original.character.availableSpecs.find((entry) => entry.id === row.original.preferredSpecId);
         return spec ? (
           <span className="flex items-center gap-2">
-            <GameIcon src={spec.iconUrl} alt="" className="size-5 rounded" />
+            <GameIcon src={spec.iconUrl} alt="" className="size-6 rounded" />
             {spec.name}
           </span>
         ) : (

@@ -1,6 +1,7 @@
 "use client";
 
 import type { CharacterSummary } from "@ttz/contracts";
+import { SquareArrowUpRightExit } from "lucide-react";
 import { ClassAccent } from "@/components/class-accent";
 import { GameIcon } from "@/components/game-icon";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +32,7 @@ export function CharacterIdentity({ character, className }: { character: Charact
           <div className="flex items-center gap-3">
             <GameIcon src={character.classIconUrl} alt="" className="size-12 rounded-md" />
             <div className="min-w-0">
-              <p className="truncate font-semibold">
+              <p className="truncate font-semibold text-lg">
                 <ClassAccent color={character.classColor}>{character.name}</ClassAccent>
               </p>
               <p className="truncate text-xs text-muted-foreground">{character.realm}</p>
@@ -48,7 +49,7 @@ export function CharacterIdentity({ character, className }: { character: Charact
             <Detail label="公会" value={character.guildName} />
           </div>
           {character.availableSpecs.length ? (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5 justify-center">
               {character.availableSpecs.map((spec) => (
                 <span key={spec.id} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-1 text-xs">
                   <GameIcon src={spec.iconUrl} alt="" className="size-4 rounded-sm" />
@@ -57,9 +58,17 @@ export function CharacterIdentity({ character, className }: { character: Charact
               ))}
             </div>
           ) : null}
-          <a href={wclUrl} target="_blank" rel="noreferrer" className="text-right text-xs text-primary hover:underline">
-            在 Warcraft Logs 打开
-          </a>
+          <div className="text-right">
+            <a
+              href={wclUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+            >
+              在 Warcraft Logs 中打开
+              <SquareArrowUpRightExit className="size-3 shrink-0" />
+            </a>
+          </div>
         </div>
       </HoverCardContent>
     </HoverCard>
