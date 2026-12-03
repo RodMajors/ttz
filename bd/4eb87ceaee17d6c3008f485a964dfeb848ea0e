@@ -1,0 +1,30 @@
+apps/web/src/app/(main)/dashboard/activities/[id]/_components/final-roster-grid.tsx
+  s_d0b0c16abfe273::t_f3690b5012c4bd 141
+apps/web/src/stores/activity-signup-view-store.ts
+  s_d0b0c16abfe273::t_b29252909c17b0 1-31
+packages/warcraft-logs/src/index.test.ts
+  s_d0b0c16abfe273::t_da749e9a7023c8 456-529
+packages/warcraft-logs/src/index.ts
+  s_d0b0c16abfe273::t_89d3fef1d46e69 109-133,367-435
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bd4eb87ceaee17d6c3008f485a964dfeb848ea0e",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "unknown"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
