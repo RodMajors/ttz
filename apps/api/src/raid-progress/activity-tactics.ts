@@ -54,13 +54,13 @@ export async function validateActivityTactics(
       if (id == null) continue;
       const row = byId.get(id);
       if (
-        !row ||
+        !row?.character ||
         (row.status !== signupStatusToCode.CONFIRMED &&
           !(role === "后备执行者" && row.status === signupStatusToCode.BENCH))
       ) {
         fail("STRATEGY_SIGNUP_INVALID", `的${role}不在本场可用名单中，请重新分配`);
       }
-      if (row && role === "主执行者") {
+      if (row?.character && role === "主执行者") {
         if (task.playerSpell?.classId != null && task.playerSpell.classId !== row.character.classId)
           fail("STRATEGY_TASK_SKILL_CLASS_MISMATCH", "的玩家技能与主执行者职业不符");
         if (task.playerSpell?.specId != null && task.playerSpell.specId !== row.preferredSpecId)
@@ -81,7 +81,7 @@ export async function validateActivityTactics(
   }
   function person(id: bigint | null) {
     const row = id == null ? undefined : byId.get(id);
-    if (!row) return null;
+    if (!row?.character) return null;
     return {
       userId: String(row.userId),
       memberName: row.user.guildNickname ?? row.user.name ?? "TTZ 成员",

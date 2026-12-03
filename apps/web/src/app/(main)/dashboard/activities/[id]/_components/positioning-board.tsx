@@ -141,7 +141,7 @@ export function PositioningBoard({
     const slot = slotLabels.get(slotKey);
     if (!slot) return slotKey;
     const signup = slot.signupId ? activity.signups.find((entry) => entry.id === slot.signupId) : undefined;
-    return signup?.character.name ?? slot.characterName ?? slot.label;
+    return signup?.character?.name ?? slot.characterName ?? slot.label;
   };
 
   const addShape = (type: "circle" | "rect" | "arrow" | "line" | "text") => {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canMemberChangeSignup } from "../service/signup-policy";
+import {
+  canApplySignupDecision,
+  canMemberChangeSignup,
+  initialSignupStatus,
+  signupStatusAfterDecision,
+} from "../service/signup-policy";
 
 const beforeDeadline = {
   now: new Date("2026-11-12T10:00:00Z"),
@@ -24,4 +29,32 @@ describe("canMemberChangeSignup", () => {
       false,
     );
   });
+});
+
+describe("signup intent and leader decision state machine", () => {
+  it.each([
+    ["SIGNUP", "PENDING"],
+    ["SUBSTITUTE", "BENCH"],
+    ["LEAVE", "LEAVE"],
+  ] as const)("starts %s intent in %s", (intent, status) => {
+    expect(initialSignupStatus(intent)).toBe(status);
+  });
+
+  it.each([
+    ["SIGNUP", "PENDING", "CONFIRM", true, "CONFIRMED"],
+    ["SIGNUP", "PENDING", "SET_SUBSTITUTE", true, "BENCH"],
+    ["SIGNUP", "CONFIRMED", "SET_SUBSTITUTE", true, "BENCH"],
+    ["SIGNUP", "CONFIRMED", "REOPEN", true, "PENDING"],
+    ["SIGNUP", "BENCH", "REOPEN", true, "PENDING"],
+    ["SUBSTITUTE", "BENCH", "CONFIRM", true, "CONFIRMED"],
+    ["SUBSTITUTE", "CONFIRMED", "REOPEN", true, "BENCH"],
+    ["SUBSTITUTE", "BENCH", "REOPEN", false, null],
+    ["LEAVE", "LEAVE", "CONFIRM", false, null],
+  ] as const)(
+    "maps %s + %s + %s to allowed=$expectedAllowed/status=$expectedStatus",
+    (intent, status, action, expectedAllowed, expectedStatus) => {
+      expect(canApplySignupDecision(intent, status, action)).toBe(expectedAllowed);
+      if (expectedAllowed) expect(signupStatusAfterDecision(intent, action)).toBe(expectedStatus);
+    },
+  );
 });

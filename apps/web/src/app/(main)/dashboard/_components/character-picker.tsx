@@ -44,7 +44,7 @@ export function CharacterPicker({
         : null
     : null;
   const label = selected
-    ? `${selected.character.name} · ${selected.character.realm} · ${selected.memberName}`
+    ? `${selected.character.name}-${selected.character.realm} · ${selected.memberName}`
     : "搜索角色";
 
   function choose(result: CharacterPickerSelection | null) {
@@ -73,7 +73,10 @@ export function CharacterPicker({
             aria-expanded={open}
             className="min-w-0 flex-1 justify-between font-normal cursor-pointer"
           >
-            <span className={selected ? "truncate" : "truncate text-muted-foreground"}>{label}</span>
+            <span className={selected ? "flex min-w-0 items-center gap-2 truncate" : "truncate text-muted-foreground"}>
+              {selected ? <GameIcon src={selected.character.classIconUrl} className="size-5 shrink-0 rounded" /> : null}
+              <span className="truncate">{label}</span>
+            </span>
             <ChevronsUpDown className="ml-2 size-4 shrink-0 text-muted-foreground" />
           </Button>
         </PopoverTrigger>

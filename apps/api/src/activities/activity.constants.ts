@@ -1,4 +1,4 @@
-import type { ActivityStatus, AttendanceStatus, Role, SignupStatus } from "@ttz/contracts";
+import type { ActivityStatus, AttendanceStatus, Role, SignupIntent, SignupStatus } from "@ttz/contracts";
 
 export const activityStatusToCode: Record<ActivityStatus, number> = {
   DRAFT: 0,
@@ -13,8 +13,11 @@ export const signupStatusToCode: Record<SignupStatus, number> = {
   BENCH: 2,
   CANCELLED: 3,
   REJECTED: 4,
+  LEAVE: 5,
 };
-export const signupCodeToStatus = ["PENDING", "CONFIRMED", "BENCH", "CANCELLED", "REJECTED"] as const;
+export const signupCodeToStatus = ["PENDING", "CONFIRMED", "BENCH", "CANCELLED", "REJECTED", "LEAVE"] as const;
+export const signupIntentToCode: Record<SignupIntent, number> = { SIGNUP: 0, SUBSTITUTE: 1, LEAVE: 2 };
+export const signupCodeToIntent = ["SIGNUP", "SUBSTITUTE", "LEAVE"] as const;
 export const roleToCode: Record<Role, number> = { TANK: 1, HEALER: 2, MELEE: 3, RANGED: 4 };
 export const attendanceStatusToCode: Record<AttendanceStatus, number> = {
   UNKNOWN: 0,

@@ -25,6 +25,7 @@ import {
   activityRosterSchema,
   activityRosterUpdateResultSchema,
   activitySignupCancelledResultSchema,
+  activitySignupHistorySchema,
   activityTeamLayoutSaveResultSchema,
   activityTeamLayoutSaveSchema,
   type CreateActivityInput,
@@ -158,11 +159,11 @@ export class ActivitiesController {
     return this.activities.transition(BigInt(id), "finish", user);
   }
 
-  /** 以当前用户的有效角色和专精报名，备选角色/专精按优先顺序提交。 */
+  /** 提交正常报名、主动替补或请假意图。 */
   @Post(":id/signups")
   @ApiOperation({
-    summary: "报名活动",
-    description: "只能使用本人有效角色；角色专精必须匹配职业。已确认报名不能由成员自行修改。",
+    summary: "提交活动报名意图",
+    description: "成员可选择正常报名、主动替补或请假；请假必须填写原因，报名/替补需要本人角色和出战专精。",
   })
   @ApiParam({ name: "id", description: "活动 ID" })
   @ApiBody({ schema: toOpenApiSchema(signupSchema, "input") })
@@ -188,7 +189,8 @@ export class ActivitiesController {
   @Post(":id/signups/:signupId/decision")
   @ApiOperation({
     summary: "处理报名",
-    description: "可设为待确认、确认、替补或拒绝；将已确认报名改为其他状态时，会清理团队分组和未锁定战术快照中的关联。",
+    description:
+      "可确认、安排为替补或撤销确认；撤销确认会恢复用户原始报名意图对应的状态。请假记录不可处理；替补和撤销确认须填写原因。",
   })
   @ApiParam({ name: "id", description: "活动 ID" })
   @ApiParam({ name: "signupId", description: "报名记录 ID" })
@@ -201,6 +203,20 @@ export class ActivitiesController {
     @Body(new ZodValidationPipe(signupDecisionSchema)) body: SignupDecisionInput,
   ) {
     return this.activities.decide(BigInt(id), BigInt(signupId), body, user);
+  }
+
+  /** 查看单条报名的全部状态变更历史。 */
+  @Get(":id/signups/:signupId/history")
+  @ApiOperation({ summary: "查询报名操作历史", description: "按时间顺序返回报名提交、意图修改和团长处理记录。" })
+  @ApiParam({ name: "id", description: "活动 ID" })
+  @ApiParam({ name: "signupId", description: "报名记录 ID" })
+  @apiSuccessResponse(200, toOpenApiSchema(activitySignupHistorySchema), "报名操作历史")
+  signupHistory(
+    @CurrentUser() user: AuthUser,
+    @Param("id", new ZodValidationPipe(idSchema)) id: string,
+    @Param("signupId", new ZodValidationPipe(idSchema)) signupId: string,
+  ) {
+    return this.activities.getSignupHistory(BigInt(id), BigInt(signupId), user);
   }
 
   /** 一次性确认全部待确认报名；替补和拒绝状态不受影响。 */

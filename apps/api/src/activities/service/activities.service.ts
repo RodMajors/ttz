@@ -9,6 +9,7 @@ import type {
   ActivityRosterLockResult,
   ActivityRosterUpdateResult,
   ActivitySignupCancelledResult,
+  ActivitySignupHistory,
   ActivityTeamLayoutSaveInput,
   ActivityTeamLayoutSaveResult,
   CreateActivityInput,
@@ -20,6 +21,7 @@ import type {
 import {
   activityDetailSchema,
   activityListSchema,
+  activitySignupHistorySchema,
   activitySignupSchema,
   activityTeamLayoutSchema,
 } from "@ttz/contracts";
@@ -35,11 +37,18 @@ import {
   activityCodeToStatus,
   activityStatusToCode,
   attendanceStatusToCode,
+  signupCodeToIntent,
   signupCodeToStatus,
+  signupIntentToCode,
   signupStatusToCode,
 } from "../activity.constants";
 import { getActivityLifecycleStatus } from "./activity-lifecycle";
-import { canMemberChangeSignup } from "./signup-policy";
+import {
+  canApplySignupDecision,
+  canMemberChangeSignup,
+  initialSignupStatus,
+  signupStatusAfterDecision,
+} from "./signup-policy";
 
 const activitySignupInclude = {
   user: { select: { id: true, name: true, guildNickname: true, avatar: true } },
@@ -268,8 +277,8 @@ export class ActivitiesService {
         canChangeMySignup &&
         (!mySignup || [signupStatusToCode.CANCELLED, signupStatusToCode.REJECTED].includes(mySignup.status)),
       canChangeMySignup,
-      mySignup: mySignup ? serializeSignup(mySignup, canManage) : null,
-      signups: activity.signups.map((signup) => serializeSignup(signup, canManage)),
+      mySignup: mySignup ? serializeSignup(mySignup, canManage, true) : null,
+      signups: activity.signups.map((signup) => serializeSignup(signup, canManage, signup.userId === user.id)),
       teamLayout: activity.teamLayout ? serializeTeamLayout(activity.teamLayout) : null,
       raid: activity.activity_raid_ext
         ? {
@@ -633,7 +642,7 @@ export class ActivitiesService {
           const signup = signupByUser.get(member.id.toString());
           const isRostered =
             signup?.status === signupStatusToCode.CONFIRMED || signup?.status === signupStatusToCode.BENCH;
-          const character = isRostered ? signup.character : member.characters[0];
+          const character = isRostered && signup.character ? signup.character : member.characters[0];
           return {
             activityId: id,
             signupId: isRostered ? signup.id : null,
@@ -660,32 +669,41 @@ export class ActivitiesService {
   }
 
   /**
-   * 新建或更新当前用户报名，并替换其有序备选角色/专精。
+   * 新建或更新当前用户的正常报名、主动替补或请假记录。
    *
    * @param id 活动主键。
-   * @param input 本次出战角色、专精、备注及备选项。
-   * @param user 报名成员；主角色和备选角色都必须归该用户所有。
+   * @param input 报名意图、对应角色/专精或请假原因。
+   * @param user 报名成员；报名/替补的角色必须归该用户所有。
    * @returns 新建或更新的报名 ID。
-   * @throws ForbiddenException 报名角色或备选角色不属于当前用户。
-   * @throws ConflictException 报名已关闭、已确认或专精与角色职业不匹配。
+   * @throws ForbiddenException 报名角色不属于当前用户。
+   * @throws ConflictException 报名已关闭、已确认、请假原因无效或专精与角色职业不匹配。
    * @remarks 报名窗口和名单锁定条件在事务中再次校验，避免并发请求越过截止时间。
    */
   async signup(id: bigint, input: SignupInput, user: AuthUser): Promise<ActivityIdResult> {
     const activity = await this.requireOpenSignup(id);
-    const characterId = BigInt(input.characterId);
-    const character = await this.prisma.character.findFirst({
-      where: { id: characterId, userId: user.id, isRetired: 0 },
-    });
-    if (!character)
-      throw new ForbiddenException({ code: "CHARACTER_NOT_OWNED", message: "只能使用自己的有效角色报名" });
-    if (!input.preferredSpecId) {
-      throw new ConflictException({ code: "SIGNUP_SPEC_REQUIRED", message: "请选择本次出战专精" });
-    }
-    const primarySpec = await this.prisma.specs.findFirst({
-      where: { id: input.preferredSpecId, class: character.classId },
-    });
-    if (!primarySpec) {
-      throw new ConflictException({ code: "SIGNUP_SPEC_INVALID", message: "所选专精不属于出战角色职业" });
+    const isLeave = input.intent === "LEAVE";
+    const characterId = !isLeave && input.characterId ? BigInt(input.characterId) : null;
+    let character: { classId: number } | null = null;
+    let primarySpec: { id: number; role: number | null } | null = null;
+    if (!isLeave) {
+      if (!characterId || !input.preferredSpecId) {
+        throw new ConflictException({ code: "SIGNUP_CHARACTER_REQUIRED", message: "报名或替补时请选择角色和出战专精" });
+      }
+      character = await this.prisma.character.findFirst({
+        where: { id: characterId, userId: user.id, isRetired: 0 },
+        select: { classId: true },
+      });
+      if (!character)
+        throw new ForbiddenException({ code: "CHARACTER_NOT_OWNED", message: "只能使用自己的有效角色报名" });
+      primarySpec = await this.prisma.specs.findFirst({
+        where: { id: input.preferredSpecId, class: character.classId },
+        select: { id: true, role: true },
+      });
+      if (!primarySpec) {
+        throw new ConflictException({ code: "SIGNUP_SPEC_INVALID", message: "所选专精不属于出战角色职业" });
+      }
+    } else if (!input.leaveReason?.trim()) {
+      throw new ConflictException({ code: "LEAVE_REASON_REQUIRED", message: "请填写请假原因" });
     }
     const existing = await this.prisma.activitySignup.findUnique({
       where: { activityId_userId: { activityId: id, userId: user.id } },
@@ -697,38 +715,13 @@ export class ActivitiesService {
         activityStatus: activity.status,
         rosterLockedAt: activity.rosterLockedAt,
         signupStatus: existing
-          ? (["PENDING", "CONFIRMED", "BENCH", "CANCELLED", "REJECTED"] as const)[existing.status]
+          ? (["PENDING", "CONFIRMED", "BENCH", "CANCELLED", "REJECTED", "LEAVE"] as const)[existing.status]
           : undefined,
       })
     ) {
       throw new ConflictException({ code: "CONFIRMED_SIGNUP_LOCKED", message: "报名已由团长确认，不能自行修改" });
     }
-    const choiceIds = input.choices.map((choice) => BigInt(choice.characterId));
-    const ownedChoices = choiceIds.length
-      ? await this.prisma.character.findMany({
-          where: { id: { in: choiceIds }, userId: user.id, isRetired: 0 },
-          select: { id: true, classId: true },
-        })
-      : [];
-    if (ownedChoices.length !== new Set(choiceIds.map(String)).size) {
-      throw new ForbiddenException({ code: "CHARACTER_NOT_OWNED", message: "备选角色必须属于当前成员" });
-    }
-    if (input.choices.length) {
-      const specs = await this.prisma.specs.findMany({
-        where: { id: { in: [...new Set(input.choices.map((choice) => choice.specId))] } },
-        select: { id: true, class: true },
-      });
-      const specById = new Map(specs.map((spec) => [spec.id, spec]));
-      const characterById = new Map(ownedChoices.map((choice) => [choice.id.toString(), choice]));
-      const invalid = input.choices.some((choice) => {
-        const spec = specById.get(choice.specId);
-        const choiceCharacter = characterById.get(choice.characterId);
-        return !spec || !choiceCharacter || spec.class !== choiceCharacter.classId;
-      });
-      if (invalid) {
-        throw new ConflictException({ code: "SIGNUP_SPEC_INVALID", message: "备选专精必须属于对应角色职业" });
-      }
-    }
+    const nextStatus = signupStatusToCode[initialSignupStatus(input.intent)];
     const signupId = await this.prisma.$transaction(async (transaction) => {
       const open = await transaction.activity.updateMany({
         where: { id, status: 1, isDeleted: 0, rosterLockedAt: null, signupDeadline: { gt: new Date() } },
@@ -747,12 +740,20 @@ export class ActivitiesService {
           },
           data: {
             characterId,
-            preferredRole: primarySpec.role,
-            preferredSpecId: input.preferredSpecId,
+            signupIntent: signupIntentToCode[input.intent],
+            leaveReason: isLeave ? input.leaveReason?.trim() : null,
+            preferredRole: primarySpec?.role ?? null,
+            preferredSpecId: isLeave ? null : (input.preferredSpecId ?? null),
             note: input.note,
-            status: 0,
+            status: nextStatus,
             signedUpAt: new Date(),
             cancelledAt: null,
+            decisionReason: null,
+            handledBy: null,
+            handledAt: null,
+            confirmedAt: null,
+            groupNo: null,
+            orderIndex: 0,
           },
         });
         if (!result.count) {
@@ -761,6 +762,7 @@ export class ActivitiesService {
             message: "报名已确认或报名已截止，不能自行修改",
           });
         }
+        await clearSignupAssignments(transaction, id, existing.id);
         signup = await transaction.activitySignup.findUniqueOrThrow({ where: { id: existing.id } });
       } else {
         signup = await transaction.activitySignup.create({
@@ -768,23 +770,28 @@ export class ActivitiesService {
             activityId: id,
             userId: user.id,
             characterId,
-            preferredRole: primarySpec.role,
-            preferredSpecId: input.preferredSpecId,
+            signupIntent: signupIntentToCode[input.intent],
+            leaveReason: isLeave ? input.leaveReason?.trim() : null,
+            preferredRole: primarySpec?.role ?? null,
+            preferredSpecId: isLeave ? null : (input.preferredSpecId ?? null),
             note: input.note,
+            status: nextStatus,
           },
         });
       }
       await transaction.activitySignupChoice.deleteMany({ where: { signupId: signup.id } });
-      if (input.choices.length) {
-        await transaction.activitySignupChoice.createMany({
-          data: input.choices.map((choice, index) => ({
-            signupId: signup.id,
-            characterId: BigInt(choice.characterId),
-            specId: choice.specId,
-            priority: index + 1,
-          })),
-        });
-      }
+      await transaction.activitySignupEvent.create({
+        data: {
+          signupId: signup.id,
+          actorId: user.id,
+          action: existing ? "UPDATED" : "SUBMITTED",
+          fromIntent: existing ? existing.signupIntent : null,
+          toIntent: signupIntentToCode[input.intent],
+          fromStatus: existing ? existing.status : null,
+          toStatus: nextStatus,
+          reason: isLeave ? (input.leaveReason?.trim() ?? null) : null,
+        },
+      });
       return signup.id;
     });
     return { id: signupId.toString() };
@@ -811,30 +818,46 @@ export class ActivitiesService {
         signupDeadline: activity.signupDeadline,
         activityStatus: activity.status,
         rosterLockedAt: activity.rosterLockedAt,
-        signupStatus: (["PENDING", "CONFIRMED", "BENCH", "CANCELLED", "REJECTED"] as const)[signup.status],
+        signupStatus: (["PENDING", "CONFIRMED", "BENCH", "CANCELLED", "REJECTED", "LEAVE"] as const)[signup.status],
       })
     )
       throw new ConflictException({ code: "CONFIRMED_SIGNUP_LOCKED", message: "报名已由团长确认，不能自行取消" });
-    const result = await this.prisma.activitySignup.updateMany({
-      where: {
-        id: signup.id,
-        status: { not: signupStatusToCode.CONFIRMED },
-        activity: { status: 1, isDeleted: 0, rosterLockedAt: null, signupDeadline: { gt: new Date() } },
-      },
-      data: { status: signupStatusToCode.CANCELLED, cancelledAt: new Date() },
+    const cancelled = await this.prisma.$transaction(async (transaction) => {
+      const result = await transaction.activitySignup.updateMany({
+        where: {
+          id: signup.id,
+          status: { not: signupStatusToCode.CONFIRMED },
+          activity: { status: 1, isDeleted: 0, rosterLockedAt: null, signupDeadline: { gt: new Date() } },
+        },
+        data: { status: signupStatusToCode.CANCELLED, cancelledAt: new Date() },
+      });
+      if (!result.count) return false;
+      await clearSignupAssignments(transaction, id, signup.id);
+      await transaction.activitySignupEvent.create({
+        data: {
+          signupId: signup.id,
+          actorId: user.id,
+          action: "WITHDRAWN",
+          fromIntent: signup.signupIntent,
+          toIntent: signup.signupIntent,
+          fromStatus: signup.status,
+          toStatus: signupStatusToCode.CANCELLED,
+        },
+      });
+      return true;
     });
-    if (!result.count) {
+    if (!cancelled) {
       throw new ConflictException({ code: "SIGNUP_CHANGE_LOCKED", message: "报名已确认或报名已截止，不能自行取消" });
     }
     return { cancelled: true };
   }
 
   /**
-   * 处理单条报名，并在确认状态撤销时清理其活动/战术位置绑定。
+   * 按明确动作处理报名；撤销确认时恢复报名意图对应的初始状态。
    *
    * @param id 活动主键。
    * @param signupId 报名记录主键。
-   * @param input 新状态、分组顺序及负责人备注。
+   * @param input 确认、安排替补或撤销确认操作及原因。
    * @param user 当前负责人或管理员。
    * @returns 被处理的报名 ID。
    * @throws ForbiddenException 用户无权管理此活动。
@@ -858,94 +881,103 @@ export class ActivitiesService {
       }
       const signup = await transaction.activitySignup.findFirst({ where: { id: signupId, activityId: id } });
       if (!signup) throw new NotFoundException({ code: "SIGNUP_NOT_FOUND", message: "报名记录不存在" });
+      const signupIntent = signupCodeToIntent[signup.signupIntent] ?? "SIGNUP";
+      const signupStatus = signupCodeToStatus[signup.status] ?? "PENDING";
+      if (signupIntent === "LEAVE" || signupStatus === "LEAVE") {
+        throw new ConflictException({ code: "LEAVE_SIGNUP_IMMUTABLE", message: "请假记录不需要团长处理" });
+      }
+      if (!canApplySignupDecision(signupIntent, signupStatus, input.action)) {
+        const message =
+          input.action === "CONFIRM"
+            ? "仅待确认或替补报名可以确认"
+            : input.action === "SET_SUBSTITUTE"
+              ? "仅待确认或已确认报名可以调整为替补"
+              : "当前报名无需撤销确认";
+        throw new ConflictException({ code: "SIGNUP_ACTION_INVALID", message });
+      }
+      const nextStatus = signupStatusToCode[signupStatusAfterDecision(signupIntent, input.action)];
+      const now = new Date();
       const updated = await transaction.activitySignup.update({
         where: { id: signupId },
         data: {
-          status: signupStatusToCode[input.status],
-          officerNote: input.officerNote,
-          decisionReason: input.reason,
-          groupNo: input.status === "CONFIRMED" ? (input.groupNo ?? null) : null,
+          status: nextStatus,
+          decisionReason: input.reason?.trim() || null,
+          groupNo: nextStatus === signupStatusToCode.CONFIRMED ? (input.groupNo ?? null) : null,
           orderIndex: input.orderIndex,
           handledBy: user.id,
-          handledAt: new Date(),
-          confirmedAt: input.status === "CONFIRMED" ? new Date() : null,
+          handledAt: now,
+          confirmedAt: nextStatus === signupStatusToCode.CONFIRMED ? now : null,
         },
       });
-      if (signup.status === signupStatusToCode.CONFIRMED && input.status !== "CONFIRMED") {
-        const layout = await transaction.activityTeamLayout.findUnique({
-          where: { activityId: id },
-          select: { id: true },
-        });
-        if (layout) {
-          const cleared = await transaction.activityTeamSeat.updateMany({
-            where: { layoutId: layout.id, signupId },
-            data: {
-              signupId: null,
-              assignedBy: null,
-              assignedAt: null,
-              userIdSnapshot: null,
-              userNameSnapshot: null,
-              characterIdSnapshot: null,
-              characterName: null,
-              realmName: null,
-              classIdSnapshot: null,
-              className: null,
-              specIdSnapshot: null,
-              specNameSnapshot: null,
-            },
-          });
-          if (cleared.count) {
-            await transaction.activityTeamLayout.update({
-              where: { id: layout.id },
-              data: { revision: { increment: 1 } },
-            });
-          }
-        }
-        const snapshots = await transaction.activityStrategySnapshot.findMany({
-          where: { target: { activityId: id }, status: "EDITING" },
-          select: { id: true },
-        });
-        for (const snapshot of snapshots) {
-          const slotResult = await transaction.activityStrategySnapshotSlot.updateMany({
-            where: { snapshotId: snapshot.id, signupId },
-            data: {
-              signupId: null,
-              userIdSnapshot: null,
-              userNameSnapshot: null,
-              characterIdSnapshot: null,
-              characterName: null,
-              realmName: null,
-              className: null,
-              specIdSnapshot: null,
-              specName: null,
-              classIdSnapshot: null,
-              assignedBy: null,
-              assignedAt: null,
-            },
-          });
-          const executorResult = await transaction.activityStrategySnapshotTask.updateMany({
-            where: { snapshotId: snapshot.id, executorSignupId: signupId },
-            data: { executorSignupId: null },
-          });
-          const fallbackResult = await transaction.activityStrategySnapshotTask.updateMany({
-            where: { snapshotId: snapshot.id, fallbackSignupId: signupId },
-            data: { fallbackSignupId: null },
-          });
-          const targetResult = await transaction.activityStrategySnapshotTask.updateMany({
-            where: { snapshotId: snapshot.id, targetSignupId: signupId },
-            data: { targetSignupId: null },
-          });
-          if (slotResult.count || executorResult.count || fallbackResult.count || targetResult.count) {
-            await transaction.activityStrategySnapshot.update({
-              where: { id: snapshot.id },
-              data: { revision: { increment: 1 } },
-            });
-          }
-        }
+      await transaction.activitySignupEvent.create({
+        data: {
+          signupId: signup.id,
+          actorId: user.id,
+          action:
+            input.action === "CONFIRM"
+              ? "CONFIRMED"
+              : input.action === "SET_SUBSTITUTE"
+                ? "SET_SUBSTITUTE"
+                : "REOPENED",
+          fromIntent: signup.signupIntent,
+          toIntent: signup.signupIntent,
+          fromStatus: signup.status,
+          toStatus: nextStatus,
+          reason: input.reason?.trim() || null,
+        },
+      });
+      if (signup.status === signupStatusToCode.CONFIRMED && nextStatus !== signupStatusToCode.CONFIRMED) {
+        await clearSignupAssignments(transaction, id, signupId);
       }
       return updated.id;
     });
     return { id: updatedSignupId.toString() };
+  }
+
+  /**
+   * 查询一条报名的完整操作历史。
+   *
+   * @param activityId 活动主键。
+   * @param signupId 报名记录主键。
+   * @param viewer 当前查看成员；请假原因仅本人/负责人/管理员可见。
+   * @returns 按时间正序排列的报名操作及操作者资料。
+   * @throws NotFoundException 报名记录不属于该活动或不存在。
+   */
+  async getSignupHistory(activityId: bigint, signupId: bigint, viewer: AuthUser): Promise<ActivitySignupHistory> {
+    const signup = await this.prisma.activitySignup.findFirst({
+      where: { id: signupId, activityId },
+      select: { id: true, userId: true, activity: { select: { creator: true } } },
+    });
+    if (!signup) throw new NotFoundException({ code: "SIGNUP_NOT_FOUND", message: "报名记录不存在" });
+    const canViewLeaveReason =
+      signup.userId === viewer.id || signup.activity.creator === viewer.id || viewer.privilege >= 1;
+
+    const events = await this.prisma.activitySignupEvent.findMany({
+      where: { signupId },
+      include: {
+        actor: { select: { id: true, name: true, guildNickname: true, avatar: true } },
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
+
+    return activitySignupHistorySchema.parse(
+      events.map((event) => ({
+        id: event.id.toString(),
+        actor: {
+          id: event.actor.id.toString(),
+          name: event.actor.name ?? event.actor.guildNickname ?? "TTZ 成员",
+          avatar: event.actor.avatar,
+          mainCharacter: null,
+        },
+        action: event.action,
+        fromIntent: event.fromIntent === null ? null : (signupCodeToIntent[event.fromIntent] ?? "SIGNUP"),
+        toIntent: signupCodeToIntent[event.toIntent] ?? "SIGNUP",
+        fromStatus: event.fromStatus === null ? null : (signupCodeToStatus[event.fromStatus] ?? "PENDING"),
+        toStatus: signupCodeToStatus[event.toStatus] ?? "PENDING",
+        reason: canViewLeaveReason || event.toIntent !== signupIntentToCode.LEAVE ? event.reason : null,
+        createdAt: event.createdAt.toISOString(),
+      })),
+    );
   }
 
   /**
@@ -969,6 +1001,10 @@ export class ActivitiesService {
       });
       if (!changed.count) throw versionConflict();
       const now = new Date();
+      const pendingSignups = await transaction.activitySignup.findMany({
+        where: { activityId: id, status: signupStatusToCode.PENDING },
+        select: { id: true, signupIntent: true, status: true },
+      });
       const result = await transaction.activitySignup.updateMany({
         where: { activityId: id, status: signupStatusToCode.PENDING },
         data: {
@@ -978,6 +1014,19 @@ export class ActivitiesService {
           handledBy: user.id,
         },
       });
+      if (pendingSignups.length) {
+        await transaction.activitySignupEvent.createMany({
+          data: pendingSignups.map((signup) => ({
+            signupId: signup.id,
+            actorId: user.id,
+            action: "CONFIRMED",
+            fromIntent: signup.signupIntent,
+            toIntent: signup.signupIntent,
+            fromStatus: signup.status,
+            toStatus: signupStatusToCode.CONFIRMED,
+          })),
+        });
+      }
       return { confirmedCount: result.count };
     });
   }
@@ -1201,7 +1250,7 @@ export class ActivitiesService {
           if (
             executor &&
             task.playerSpell?.classId != null &&
-            executor.character.classId !== task.playerSpell.classId
+            executor.character?.classId !== task.playerSpell.classId
           ) {
             throw new ConflictException({
               code: "STRATEGY_TASK_SKILL_CLASS_MISMATCH",
@@ -1219,6 +1268,9 @@ export class ActivitiesService {
       for (const slot of assignedSlots) {
         const signup = slot.signup;
         if (!signup) continue;
+        if (!signup.character) {
+          throw new ConflictException({ code: "SIGNUP_CHARACTER_REQUIRED", message: "已确认报名缺少出战角色" });
+        }
         await transaction.activityStrategySnapshotSlot.update({
           where: { id: slot.id },
           data: {
@@ -1240,6 +1292,9 @@ export class ActivitiesService {
       for (const seat of assignedTeamSeats) {
         const signup = seat.signup;
         if (!signup) continue;
+        if (!signup.character) {
+          throw new ConflictException({ code: "SIGNUP_CHARACTER_REQUIRED", message: "已确认报名缺少出战角色" });
+        }
         await transaction.activityTeamSeat.update({
           where: { id: seat.id },
           data: {
@@ -1434,34 +1489,108 @@ export class ActivitiesService {
         data: { version: { increment: 1 } },
       });
       if (!version.count) throw versionConflict();
-      await transaction.activitySignup.updateMany({
+      const omittedSignups = await transaction.activitySignup.findMany({
         where: {
           activityId: id,
           status: { in: [signupStatusToCode.CONFIRMED, signupStatusToCode.BENCH] },
           id: { notIn: signupIds.length ? signupIds : [0n] },
         },
-        data: {
-          status: signupStatusToCode.PENDING,
-          groupNo: null,
-          orderIndex: 0,
-          confirmedAt: null,
-          handledBy: user.id,
-          handledAt: new Date(),
-        },
+        select: { id: true, signupIntent: true, status: true },
       });
-      for (const entry of input.entries) {
+      const signupsToReopen = omittedSignups.filter((signup) => {
+        const intent = signupCodeToIntent[signup.signupIntent] ?? "SIGNUP";
+        return signup.status !== signupStatusToCode[initialSignupStatus(intent)];
+      });
+      if (signupsToReopen.length && !input.reopenReason?.trim()) {
+        throw new ConflictException({
+          code: "SIGNUP_REOPEN_REASON_REQUIRED",
+          message: "从最终名单移除成员时必须填写恢复待处理原因",
+        });
+      }
+      const now = new Date();
+      for (const signup of signupsToReopen) {
+        const intent = signupCodeToIntent[signup.signupIntent] ?? "SIGNUP";
+        const nextStatus = signupStatusToCode[initialSignupStatus(intent)];
+        if (signup.status !== nextStatus) await clearSignupAssignments(transaction, id, signup.id);
         await transaction.activitySignup.update({
-          where: { id: BigInt(entry.signupId) },
+          where: { id: signup.id },
           data: {
-            status: signupStatusToCode[entry.status],
-            characterId: BigInt(entry.characterId),
+            status: nextStatus,
+            groupNo: null,
+            orderIndex: 0,
+            confirmedAt: null,
+            handledBy: user.id,
+            handledAt: now,
+          },
+        });
+        await transaction.activitySignupEvent.create({
+          data: {
+            signupId: signup.id,
+            actorId: user.id,
+            action: "REOPENED",
+            fromIntent: signup.signupIntent,
+            toIntent: signup.signupIntent,
+            fromStatus: signup.status,
+            toStatus: nextStatus,
+            reason: input.reopenReason?.trim() ?? null,
+          },
+        });
+      }
+      for (const entry of input.entries) {
+        const signupId = BigInt(entry.signupId);
+        const current = await transaction.activitySignup.findFirst({
+          where: { id: signupId, activityId: id },
+          select: { signupIntent: true, status: true, characterId: true, preferredSpecId: true },
+        });
+        if (!current) throw new NotFoundException({ code: "SIGNUP_NOT_FOUND", message: "名单包含无效报名" });
+        const intent = signupCodeToIntent[current.signupIntent] ?? "SIGNUP";
+        const currentStatus = signupCodeToStatus[current.status] ?? "PENDING";
+        if (intent === "LEAVE" || currentStatus === "LEAVE" || ["CANCELLED", "REJECTED"].includes(currentStatus)) {
+          throw new ConflictException({
+            code: "SIGNUP_NOT_ELIGIBLE",
+            message: "请假、已撤回或已拒绝报名不能进入最终名单",
+          });
+        }
+        if (entry.status === "BENCH" && currentStatus !== "BENCH" && !entry.reason?.trim()) {
+          throw new ConflictException({ code: "SIGNUP_SUBSTITUTE_REASON_REQUIRED", message: "安排替补时必须填写原因" });
+        }
+        const nextStatus = signupStatusToCode[entry.status];
+        const characterId = BigInt(entry.characterId);
+        const identityChanged =
+          current.characterId !== characterId || current.preferredSpecId !== entry.preferredSpecId;
+        if (identityChanged || (currentStatus === "CONFIRMED" && nextStatus !== signupStatusToCode.CONFIRMED)) {
+          await clearSignupAssignments(transaction, id, signupId);
+        }
+        const spec = await transaction.specs.findUnique({
+          where: { id: entry.preferredSpecId },
+          select: { role: true },
+        });
+        await transaction.activitySignup.update({
+          where: { id: signupId },
+          data: {
+            status: nextStatus,
+            characterId,
             preferredSpecId: entry.preferredSpecId,
-            preferredRole: (await transaction.specs.findUnique({ where: { id: entry.preferredSpecId } }))?.role,
-            groupNo: entry.groupNo,
+            preferredRole: spec?.role ?? null,
+            groupNo: nextStatus === signupStatusToCode.CONFIRMED ? (entry.groupNo ?? null) : null,
             orderIndex: entry.orderIndex,
             handledBy: user.id,
-            handledAt: new Date(),
-            confirmedAt: entry.status === "CONFIRMED" ? new Date() : null,
+            handledAt: now,
+            confirmedAt: nextStatus === signupStatusToCode.CONFIRMED ? now : null,
+            decisionReason: entry.reason?.trim() || null,
+          },
+        });
+        await transaction.activitySignupEvent.create({
+          data: {
+            signupId,
+            actorId: user.id,
+            action:
+              entry.status === "CONFIRMED" ? "CONFIRMED" : currentStatus === "BENCH" ? "UPDATED" : "SET_SUBSTITUTE",
+            fromIntent: current.signupIntent,
+            toIntent: current.signupIntent,
+            fromStatus: current.status,
+            toStatus: nextStatus,
+            reason: entry.reason?.trim() || null,
           },
         });
       }
@@ -1504,6 +1633,81 @@ export class ActivitiesService {
   }
 }
 
+/** 当报名的参与状态或出战身份发生变化时，清理可编辑的分组与战术绑定。 */
+async function clearSignupAssignments(transaction: Prisma.TransactionClient, activityId: bigint, signupId: bigint) {
+  const layout = await transaction.activityTeamLayout.findUnique({
+    where: { activityId },
+    select: { id: true },
+  });
+  if (layout) {
+    const cleared = await transaction.activityTeamSeat.updateMany({
+      where: { layoutId: layout.id, signupId },
+      data: {
+        signupId: null,
+        assignedBy: null,
+        assignedAt: null,
+        userIdSnapshot: null,
+        userNameSnapshot: null,
+        characterIdSnapshot: null,
+        characterName: null,
+        realmName: null,
+        classIdSnapshot: null,
+        className: null,
+        specIdSnapshot: null,
+        specNameSnapshot: null,
+      },
+    });
+    if (cleared.count) {
+      await transaction.activityTeamLayout.update({
+        where: { id: layout.id },
+        data: { revision: { increment: 1 } },
+      });
+    }
+  }
+
+  const snapshots = await transaction.activityStrategySnapshot.findMany({
+    where: { target: { activityId }, status: "EDITING" },
+    select: { id: true },
+  });
+  for (const snapshot of snapshots) {
+    const slotResult = await transaction.activityStrategySnapshotSlot.updateMany({
+      where: { snapshotId: snapshot.id, signupId },
+      data: {
+        signupId: null,
+        userIdSnapshot: null,
+        userNameSnapshot: null,
+        characterIdSnapshot: null,
+        characterName: null,
+        realmName: null,
+        className: null,
+        specIdSnapshot: null,
+        specName: null,
+        classIdSnapshot: null,
+        assignedBy: null,
+        assignedAt: null,
+      },
+    });
+    const executorResult = await transaction.activityStrategySnapshotTask.updateMany({
+      where: { snapshotId: snapshot.id, executorSignupId: signupId },
+      data: { executorSignupId: null },
+    });
+    const fallbackResult = await transaction.activityStrategySnapshotTask.updateMany({
+      where: { snapshotId: snapshot.id, fallbackSignupId: signupId },
+      data: { fallbackSignupId: null },
+    });
+    const targetResult = await transaction.activityStrategySnapshotTask.updateMany({
+      where: { snapshotId: snapshot.id, targetSignupId: signupId },
+      data: { targetSignupId: null },
+    });
+    if (slotResult.count || executorResult.count || fallbackResult.count || targetResult.count) {
+      await transaction.activityStrategySnapshot.update({
+        where: { id: snapshot.id },
+        data: { revision: { increment: 1 } },
+      });
+    }
+  }
+}
+
 function localDateBoundary(date: string) {
   return new Date(`${date}T00:00:00.000+08:00`);
 }
@@ -1527,7 +1731,7 @@ function isJsonRecord(value: unknown): value is Record<string, unknown> {
 
 const roleCodeToRole = [null, "TANK", "HEALER", "MELEE", "RANGED"] as const;
 
-function serializeSignup(signup: ActivitySignupForSerialization, canManage: boolean) {
+function serializeSignup(signup: ActivitySignupForSerialization, canManage: boolean, isOwner = false) {
   return activitySignupSchema.parse({
     id: signup.id.toString(),
     userId: signup.userId.toString(),
@@ -1538,7 +1742,9 @@ function serializeSignup(signup: ActivitySignupForSerialization, canManage: bool
       avatar: signup.user.avatar,
       mainCharacter: null,
     },
-    character: serializeCharacter(signup.character),
+    character: signup.character ? serializeCharacter(signup.character) : null,
+    signupIntent: signupCodeToIntent[signup.signupIntent] ?? "SIGNUP",
+    leaveReason: canManage || isOwner ? (signup.leaveReason ?? null) : null,
     preferredRole: roleCodeToRole[signup.preferredRole ?? 0] ?? null,
     preferredSpecId: signup.preferredSpecId,
     groupNo: signup.groupNo,
@@ -1579,13 +1785,13 @@ function serializeTeamLayout(layout: ActivityTeamLayoutForSerialization) {
       positionNo: seat.positionNo,
       signupId: seat.signupId?.toString() ?? null,
       userName: seat.userNameSnapshot ?? seat.signup?.user.guildNickname ?? seat.signup?.user.name ?? null,
-      characterName: seat.characterName ?? seat.signup?.character.name ?? null,
-      realmName: seat.realmName ?? seat.signup?.character.serverName ?? null,
-      classId: seat.classIdSnapshot ?? seat.signup?.character.classId ?? null,
+      characterName: seat.characterName ?? seat.signup?.character?.name ?? null,
+      realmName: seat.realmName ?? seat.signup?.character?.serverName ?? null,
+      classId: seat.classIdSnapshot ?? seat.signup?.character?.classId ?? null,
       className:
         seat.className ??
-        seat.signup?.character.characterClass.name ??
-        seat.signup?.character.characterClass.en_name ??
+        seat.signup?.character?.characterClass.name ??
+        seat.signup?.character?.characterClass.en_name ??
         null,
       specName: seat.specNameSnapshot ?? seat.signup?.specs?.name ?? null,
     })),

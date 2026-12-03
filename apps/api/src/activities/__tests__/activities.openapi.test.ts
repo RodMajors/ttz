@@ -30,6 +30,7 @@ describe("activities OpenAPI contract", () => {
       const update = document.paths["/activities/{id}"]?.patch;
       const signup = document.paths["/activities/{id}/signups"]?.post;
       const decision = document.paths["/activities/{id}/signups/{signupId}/decision"]?.post;
+      const history = document.paths["/activities/{id}/signups/{signupId}/history"]?.get;
       const rosterRead = document.paths["/activities/{id}/roster"]?.get;
       const roster = document.paths["/activities/{id}/roster"]?.put;
       const createResponse = create?.responses["201"] as {
@@ -44,7 +45,7 @@ describe("activities OpenAPI contract", () => {
         content?: Record<string, { schema?: { properties?: Record<string, unknown> } }>;
       };
 
-      expect(operations).toHaveLength(17);
+      expect(operations).toHaveLength(18);
       expect(operations.every((operation) => Boolean(operation?.summary))).toBe(true);
       expect(list?.summary).toBe("分页查询活动");
       expect(list?.security).toEqual([{ sessionCookie: [] }, { sessionBearer: [] }]);
@@ -62,6 +63,7 @@ describe("activities OpenAPI contract", () => {
         id: expect.any(Object),
       });
       expect(decision?.requestBody).toBeDefined();
+      expect(history?.responses["200"]).toBeDefined();
       expect(roster?.responses["200"]).toBeDefined();
       expect(rosterResponse.content?.["application/json"]?.schema?.properties?.data?.properties).toEqual(
         expect.objectContaining({ entries: expect.any(Object), canManage: expect.any(Object) }),

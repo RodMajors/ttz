@@ -13,9 +13,9 @@ import {
   activityDetailSchema,
   activityIdResultSchema,
   activityRosterLockResultSchema,
-  activitySignupCancelledResultSchema,
   characterListSchema,
   type Role,
+  type SignupIntent,
   signupDecisionSchema,
   signupSchema,
   updateActivitySchema,
@@ -76,7 +76,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -98,6 +98,7 @@ const statusLabels = {
   BENCH: "替补",
   CANCELLED: "已取消",
   REJECTED: "已拒绝",
+  LEAVE: "请假",
 } as const;
 const activityLifecycleLabels: Record<ActivityLifecycleStatus, string> = {
   DRAFT: "草稿",
@@ -129,7 +130,15 @@ const signupStatusColors: Record<ActivitySignup["status"], string> = {
   BENCH: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300",
   CANCELLED: "border-muted-foreground/30 bg-muted text-muted-foreground",
   REJECTED: "border-destructive/30 bg-destructive/10 text-destructive",
+  LEAVE: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
 };
+function signupDisplayStatus(signup: ActivitySignup): string {
+  if (signup.status === "CONFIRMED" && signup.signupIntent === "SUBSTITUTE") return "替补转正 · 已确认";
+  if (signup.status === "CONFIRMED") return "报名 · 已确认";
+  if (signup.status === "BENCH" && signup.signupIntent === "SIGNUP") return "团长安排替补";
+  if (signup.status === "BENCH") return "本人报名替补";
+  return statusLabels[signup.status];
+}
 const activityTypeLabels: Record<ActivityDetail["type"], string> = {
   raid_progress: "团本开荒",
   raid_farm: "团本 Farm",
@@ -498,7 +507,7 @@ function ActivityTaskPlan({
     if (!slot) return slotKey;
     const signup = slot.signupId ? activity.signups.find((entry) => entry.id === slot.signupId) : undefined;
     const name = signup?.memberName ?? slot.userName;
-    const character = signup?.character.name ?? slot.characterName;
+    const character = signup?.character?.name ?? slot.characterName;
     return (
       <span>
         {slot.label}：{name ?? "未分配"}
@@ -920,66 +929,139 @@ function ActivityEditDialog({ activity, onChanged }: { activity: ActivityDetail;
 function SignupPanel({ activity, onChanged }: { activity: ActivityDetail; onChanged: () => Promise<void> }) {
   const signup = activity.mySignup;
   const active = signup && !["CANCELLED", "REJECTED"].includes(signup.status);
+  const [dialogIntent, setDialogIntent] = useState<SignupIntent | null>(null);
   if (!activity.canSignup && !activity.canChangeMySignup && !active) return null;
+  const spec = signup?.character?.availableSpecs.find((entry) => entry.id === signup.preferredSpecId);
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{active ? "我的报名" : "参与活动"}</CardTitle>
-        <CardDescription>注意：当您的报名被团长确认之后将不能再修改报名信息</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {active ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3">
-            <div>
-              <p className="font-medium">
-                {signup.character.name} · {signup.character.realm}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {statusLabels[signup.status]}
-                {signup.preferredRole ? ` · ${roleLabels[signup.preferredRole]}` : ""}
-              </p>
-            </div>
-            <div className="flex gap-2">
-              {activity.canChangeMySignup ? (
-                <SignupDialog activity={activity} onChanged={onChanged} triggerLabel="修改报名" />
-              ) : null}
-              {activity.canChangeMySignup ? (
-                <CancelSignup activity={activity} onChanged={onChanged} />
-              ) : signup.status === "CONFIRMED" ? (
-                <Badge variant="outline">已确认，需联系负责人调整</Badge>
+    <section className="relative overflow-hidden rounded-xl border bg-card shadow-sm">
+      <div className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden="true" />
+      <div className="flex flex-col gap-5 p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-semibold">{active ? "我的活动安排" : "参与本场活动"}</h2>
+              {active ? (
+                <Badge className={signupStatusColors[signup.status]}>{signupDisplayStatus(signup)}</Badge>
               ) : null}
             </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {activity.canChangeMySignup
+                ? "报名截止前可调整报名意图；团长确认后如需调整，请联系负责人。"
+                : "报名已关闭；如需调整已确认名单，请联系活动负责人。"}
+            </p>
           </div>
-        ) : activity.canSignup ? (
-          <SignupDialog activity={activity} onChanged={onChanged} triggerLabel="立即报名" />
+          {active ? (
+            <Badge variant="outline">
+              {signup.signupIntent === "SIGNUP"
+                ? "正常报名"
+                : signup.signupIntent === "SUBSTITUTE"
+                  ? "主动替补"
+                  : "请假申请"}
+            </Badge>
+          ) : null}
+        </div>
+
+        {active ? (
+          <div className="flex flex-wrap items-center gap-4 rounded-lg bg-muted/45 p-4">
+            {signup.character ? (
+              <>
+                <GameIcon src={signup.character.classIconUrl} className="size-11 rounded-md" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">
+                    {signup.character.name} · {signup.character.realm}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                      {spec ? <GameIcon src={spec.iconUrl} className="size-5 rounded" /> : null}
+                      <ClassAccent color={signup.character.classColor}>{spec?.name ?? "未指定专精"}</ClassAccent>
+                    </span>
+                    {signup.preferredRole ? (
+                      <span className="flex items-center gap-1.5">
+                        <RoleIcon role={signup.preferredRole} />
+                        {roleLabels[signup.preferredRole]}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">请假原因</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{signup.leaveReason}</p>
+              </div>
+            )}
+          </div>
         ) : null}
-      </CardContent>
-    </Card>
+
+        {activity.canSignup || activity.canChangeMySignup ? (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant={signup?.signupIntent === "SIGNUP" ? "default" : "outline"}
+              onClick={() => setDialogIntent("SIGNUP")}
+            >
+              <UserRoundPlus data-icon="inline-start" />
+              {signup ? "正常报名" : "我要报名"}
+            </Button>
+            <Button
+              variant={signup?.signupIntent === "SUBSTITUTE" ? "secondary" : "outline"}
+              onClick={() => setDialogIntent("SUBSTITUTE")}
+            >
+              <UsersRound data-icon="inline-start" />
+              报名替补
+            </Button>
+            <Button
+              variant={signup?.signupIntent === "LEAVE" ? "secondary" : "outline"}
+              onClick={() => setDialogIntent("LEAVE")}
+            >
+              <X data-icon="inline-start" />
+              请假
+            </Button>
+          </div>
+        ) : signup?.status === "CONFIRMED" ? (
+          <Badge variant="outline" className="w-fit">
+            已确认出战 · 如需调整请联系负责人
+          </Badge>
+        ) : null}
+      </div>
+      {dialogIntent ? (
+        <SignupDialog
+          key={dialogIntent}
+          activity={activity}
+          intent={dialogIntent}
+          open
+          onOpenChange={(open) => {
+            if (!open) setDialogIntent(null);
+          }}
+          onChanged={onChanged}
+        />
+      ) : null}
+    </section>
   );
 }
 
 function SignupDialog({
   activity,
+  intent,
+  open,
+  onOpenChange,
   onChanged,
-  triggerLabel,
 }: {
   activity: ActivityDetail;
+  intent: SignupIntent;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onChanged: () => Promise<void>;
-  triggerLabel: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const [selectedCharacterId, setSelectedCharacterId] = useState(activity.mySignup?.character.id ?? "");
+  const [selectedCharacterId, setSelectedCharacterId] = useState(activity.mySignup?.character?.id ?? "");
   const [preferredSpecId, setPreferredSpecId] = useState<string>(
     activity.mySignup?.preferredSpecId ? String(activity.mySignup.preferredSpecId) : "",
-  );
-  const [choiceSpecs, setChoiceSpecs] = useState<Record<string, string>>(() =>
-    Object.fromEntries(activity.mySignup?.choices.map((choice) => [choice.character.id, String(choice.specId)]) ?? []),
   );
   const [error, setError] = useState<string>();
   const characters = useQuery({
     queryKey: ["characters"],
     queryFn: () => apiRequest("/characters", characterListSchema),
-    enabled: open,
+    enabled: open && intent !== "LEAVE",
   });
   const mutation = useMutation({
     mutationFn: (body: z.infer<typeof signupSchema>) =>
@@ -988,7 +1070,7 @@ function SignupDialog({
         body: JSON.stringify(body),
       }),
     onSuccess: async () => {
-      setOpen(false);
+      onOpenChange(false);
       await onChanged();
     },
     onError: (reason) => setError(reason.message),
@@ -996,149 +1078,136 @@ function SignupDialog({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const characterId = String(data.get("characterId") ?? "");
-    const character = characters.data?.find((item) => item.id === characterId);
-    const parsed = signupSchema.safeParse({
-      characterId,
-      preferredSpecId: preferredSpecId ? Number(preferredSpecId) : null,
-      note: data.get("note") || null,
-      choices: Object.entries(choiceSpecs)
-        .filter(([id, specId]) => id !== characterId && Boolean(specId) && specId !== "none")
-        .map(([id, specId]) => ({ characterId: id, specId: Number(specId) })),
-    });
+    const isLeave = intent === "LEAVE";
+    const characterId = isLeave ? null : String(data.get("characterId") ?? "");
+    const character = characterId ? characters.data?.find((item) => item.id === characterId) : undefined;
+    const parsed = signupSchema.safeParse(
+      isLeave
+        ? { intent, leaveReason: data.get("leaveReason"), note: null }
+        : {
+            intent,
+            characterId,
+            preferredSpecId: preferredSpecId ? Number(preferredSpecId) : null,
+            note: data.get("note") || null,
+          },
+    );
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "请检查报名信息");
-    if (!character?.availableSpecs.some((spec) => spec.id === parsed.data.preferredSpecId)) {
+    if (!isLeave && !character?.availableSpecs.some((spec) => spec.id === parsed.data.preferredSpecId)) {
       return setError("所选专精不属于当前出战角色职业");
     }
     setError(undefined);
     mutation.mutate(parsed.data);
   }
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>
-          <UserRoundPlus data-icon="inline-start" />
-          {triggerLabel}
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{triggerLabel}</DialogTitle>
-          <DialogDescription>角色职业固定，专精按本次活动选择。未验证角色仍可报名。</DialogDescription>
+          <DialogTitle>{intent === "SIGNUP" ? "正常报名" : intent === "SUBSTITUTE" ? "报名替补" : "请假"}</DialogTitle>
+          <DialogDescription>
+            {intent === "LEAVE"
+              ? "请填写请假原因，负责人无需处理请假申请。"
+              : intent === "SUBSTITUTE"
+                ? "替补并不代表无需参加；如人数不足，负责人确认后仍需准时参加。"
+                : "选择本次出战角色和专精。报名截止前可以修改意图。"}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit}>
           <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="characterId">出战角色</FieldLabel>
-              <Select
-                name="characterId"
-                required
-                value={selectedCharacterId}
-                onValueChange={(value) => {
-                  setSelectedCharacterId(value);
-                  setPreferredSpecId("");
-                }}
-              >
-                <SelectTrigger id="characterId">
-                  <SelectValue placeholder={characters.isPending ? "正在加载角色…" : "请选择角色"} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {characters.data
-                      ?.filter((character) => !character.isRetired)
-                      .map((character) => (
-                        <SelectItem key={character.id} value={character.id}>
-                          <GameIcon
-                            src={character.classIconUrl}
-                            alt=""
-                            className="mr-1 inline-block size-4 rounded align-[-3px]"
-                          />
-                          {character.name} · {character.realm} ·{" "}
-                          <ClassAccent color={character.classColor}>{character.className}</ClassAccent>
-                          {character.verificationStatus !== "VERIFIED" ? "（未验证）" : ""}
-                          {character.isMain ? "（主角色）" : ""}
-                        </SelectItem>
-                      ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-              <FieldDescription>角色需先通过 WCL 认领或 WCL 搜索后提交审核。</FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="preferredSpecId">本次出战专精</FieldLabel>
-              <Select name="preferredSpecId" value={preferredSpecId} onValueChange={setPreferredSpecId} required>
-                <SelectTrigger id="preferredSpecId">
-                  <SelectValue placeholder="请选择本次专精" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {characters.data
-                      ?.find((character) => character.id === selectedCharacterId)
-                      ?.availableSpecs.map((spec) => (
-                        <SelectItem key={spec.id} value={String(spec.id)}>
-                          <GameIcon src={spec.iconUrl} className="mr-1 inline-block size-4 rounded align-[-3px]" />
-                          {spec.name}
-                        </SelectItem>
-                      ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-              <FieldDescription>请先选择出战角色，再选择该职业本次使用的专精。</FieldDescription>
-            </Field>
-            <FieldSet>
-              <FieldLegend variant="label">备选角色 / 专精</FieldLegend>
-              <FieldDescription>每个备选角色的专精按本次活动选择。</FieldDescription>
-              <FieldGroup data-slot="checkbox-group">
-                {characters.data
-                  ?.filter((character) => !character.isRetired && character.id !== activity.mySignup?.character.id)
-                  .map((character) => (
-                    <Field key={character.id}>
-                      <FieldLabel htmlFor={`choice-${activity.id}-${character.id}`}>
-                        <GameIcon
-                          src={character.classIconUrl}
-                          alt=""
-                          className="mr-1 inline-block size-4 rounded align-[-3px]"
-                        />
-                        {character.name} · {character.realm} ·{" "}
-                        <ClassAccent color={character.classColor}>{character.className}</ClassAccent>
-                      </FieldLabel>
-                      <Select
-                        value={choiceSpecs[character.id] ?? "none"}
-                        onValueChange={(value) =>
-                          setChoiceSpecs((current) => ({
-                            ...current,
-                            [character.id]: value,
-                          }))
-                        }
-                      >
-                        <SelectTrigger id={`choice-${activity.id}-${character.id}`}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="none">不作为备选</SelectItem>
-                            {character.availableSpecs.map((spec) => (
-                              <SelectItem key={spec.id} value={String(spec.id)}>
-                                <GameIcon
-                                  src={spec.iconUrl}
-                                  alt=""
-                                  className="mr-1 inline-block size-4 rounded align-[-3px]"
-                                />
-                                {spec.name}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  ))}
-              </FieldGroup>
-            </FieldSet>
-            <Field>
-              <FieldLabel htmlFor="note">报名备注</FieldLabel>
-              <Textarea id="note" name="note" maxLength={255} defaultValue={activity.mySignup?.note ?? ""} />
-            </Field>
-            {characters.isError ? (
+            {intent === "LEAVE" ? (
+              <Field>
+                <FieldLabel htmlFor="leaveReason">请假原因</FieldLabel>
+                <Textarea
+                  id="leaveReason"
+                  name="leaveReason"
+                  maxLength={255}
+                  required
+                  defaultValue={
+                    activity.mySignup?.signupIntent === "LEAVE" ? (activity.mySignup.leaveReason ?? "") : ""
+                  }
+                  placeholder="请简要说明无法参加本次活动的原因"
+                />
+              </Field>
+            ) : (
+              <>
+                <Field>
+                  <FieldLabel htmlFor="characterId">出战角色</FieldLabel>
+                  <Select
+                    name="characterId"
+                    required
+                    value={selectedCharacterId}
+                    onValueChange={(value) => {
+                      setSelectedCharacterId(value);
+                      setPreferredSpecId("");
+                    }}
+                  >
+                    <SelectTrigger id="characterId">
+                      <SelectValue placeholder={characters.isPending ? "正在加载角色…" : "请选择角色"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {characters.data
+                          ?.filter((character) => !character.isRetired)
+                          .map((character) => (
+                            <SelectItem key={character.id} value={character.id}>
+                              <GameIcon
+                                src={character.classIconUrl}
+                                alt=""
+                                className="mr-1 inline-block size-4 rounded align-[-3px]"
+                              />
+                              {character.name} · {character.realm} ·{" "}
+                              <ClassAccent color={character.classColor}>{character.className}</ClassAccent>
+                              {character.verificationStatus !== "VERIFIED" ? "（未验证）" : ""}
+                              {character.isMain ? "（主角色）" : ""}
+                            </SelectItem>
+                          ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  <FieldDescription>角色需先通过 WCL 认领或 WCL 搜索后提交审核。</FieldDescription>
+                </Field>
+                <Field data-disabled={!selectedCharacterId}>
+                  <FieldLabel htmlFor="preferredSpecId">本次出战专精</FieldLabel>
+                  <Select
+                    name="preferredSpecId"
+                    value={preferredSpecId}
+                    onValueChange={setPreferredSpecId}
+                    isDisabled={!selectedCharacterId}
+                    required
+                  >
+                    <SelectTrigger id="preferredSpecId" aria-disabled={!selectedCharacterId}>
+                      <SelectValue placeholder={selectedCharacterId ? "请选择本次专精" : "请先选择出战角色"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {characters.data
+                          ?.find((character) => character.id === selectedCharacterId)
+                          ?.availableSpecs.map((spec) => (
+                            <SelectItem key={spec.id} value={String(spec.id)}>
+                              <GameIcon src={spec.iconUrl} className="mr-1 inline-block size-4 rounded align-[-3px]" />
+                              {spec.name}
+                            </SelectItem>
+                          ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  <FieldDescription>请先选择出战角色，再选择该职业本次使用的专精。</FieldDescription>
+                </Field>
+                {intent === "SUBSTITUTE" ? (
+                  <Alert>
+                    <CircleAlert />
+                    <AlertTitle>替补也需要准时参加</AlertTitle>
+                    <AlertDescription>
+                      替补只是人数充足时不优先出战；如报名人数不足，负责人确认后仍需准时参加。当天无法参加请改为请假。
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+                <Field>
+                  <FieldLabel htmlFor="note">报名备注</FieldLabel>
+                  <Textarea id="note" name="note" maxLength={255} defaultValue={activity.mySignup?.note ?? ""} />
+                </Field>
+              </>
+            )}
+            {characters.isError && intent !== "LEAVE" ? (
               <Alert variant="destructive">
                 <AlertTitle>角色加载失败</AlertTitle>
                 <AlertDescription>{characters.error.message}</AlertDescription>
@@ -1146,51 +1215,26 @@ function SignupDialog({
             ) : null}
             {error ? (
               <Alert variant="destructive">
-                <AlertTitle>报名失败</AlertTitle>
+                <AlertTitle>报名信息提交失败</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             ) : null}
           </FieldGroup>
           <DialogFooter className="mt-4">
-            <Button type="submit" disabled={mutation.isPending || !characters.data?.length || !preferredSpecId}>
+            <Button
+              type="submit"
+              disabled={
+                mutation.isPending ||
+                (intent !== "LEAVE" && (!characters.data?.length || !selectedCharacterId || !preferredSpecId))
+              }
+            >
               {mutation.isPending ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" />}
-              提交报名
+              {intent === "LEAVE" ? "提交请假" : "提交报名意图"}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function CancelSignup({ activity, onChanged }: { activity: ActivityDetail; onChanged: () => Promise<void> }) {
-  const mutation = useMutation({
-    mutationFn: () =>
-      apiRequest(`/activities/${activity.id}/signups/me`, activitySignupCancelledResultSchema, {
-        method: "DELETE",
-      }),
-    onSuccess: onChanged,
-  });
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="outline">取消报名</Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>确认取消报名？</AlertDialogTitle>
-          <AlertDialogDescription>
-            取消后仍可在截止前重新报名；如果负责人已经确认，服务端会拒绝本次操作。
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>返回</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => mutation.mutate()}>
-            确认取消
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }
 
@@ -1220,7 +1264,8 @@ function SignupRoster({
         CONFIRMED: 1,
         BENCH: 2,
         REJECTED: 3,
-        CANCELLED: 4,
+        LEAVE: 4,
+        CANCELLED: 5,
       } as const;
       return order[left.status] - order[right.status] || left.signedUpAt.localeCompare(right.signedUpAt);
     });
@@ -1247,21 +1292,24 @@ function SignupRoster({
     },
     {
       id: "character",
-      accessorFn: (signup) => signup.character.name,
+      accessorFn: (signup) => signup.character?.name ?? signup.memberName,
       header: "报名角色",
-      cell: ({ row }) => (
-        <span className="flex flex-wrap items-center gap-2">
-          <CharacterIdentity character={row.original.character} />
-        </span>
-      ),
+      cell: ({ row }) =>
+        row.original.character ? (
+          <span className="flex flex-wrap items-center gap-2">
+            <CharacterIdentity character={row.original.character} />
+          </span>
+        ) : (
+          <Badge variant="outline">请假</Badge>
+        ),
     },
     {
       id: "spec",
       accessorFn: (signup) =>
-        signup.character.availableSpecs.find((entry) => entry.id === signup.preferredSpecId)?.name ?? "",
+        signup.character?.availableSpecs.find((entry) => entry.id === signup.preferredSpecId)?.name ?? "",
       header: "出战专精",
       cell: ({ row }) => {
-        const spec = row.original.character.availableSpecs.find((entry) => entry.id === row.original.preferredSpecId);
+        const spec = row.original.character?.availableSpecs.find((entry) => entry.id === row.original.preferredSpecId);
         return spec ? (
           <span className="flex items-center gap-2">
             <GameIcon src={spec.iconUrl} alt="" className="size-6 rounded" />
@@ -1290,7 +1338,7 @@ function SignupRoster({
       accessorKey: "status",
       header: "状态",
       cell: ({ row }) => (
-        <Badge className={signupStatusColors[row.original.status]}>{statusLabels[row.original.status]}</Badge>
+        <Badge className={signupStatusColors[row.original.status]}>{signupDisplayStatus(row.original)}</Badge>
       ),
     },
     {
@@ -1425,7 +1473,7 @@ function BulkConfirmDialog({ activity, onChanged }: { activity: ActivityDetail; 
             <div key={signup.id} className="border-b px-3 py-2 last:border-b-0">
               <p className="truncate font-medium">{signup.memberName}</p>
               <p className="truncate text-xs text-muted-foreground">
-                {signup.character.name} · {signup.character.realm}
+                {signup.character ? `${signup.character.name} · ${signup.character.realm}` : signup.leaveReason}
               </p>
             </div>
           ))}
@@ -1459,6 +1507,9 @@ function DecisionDialog({
   signup: ActivitySignup;
   onChanged: () => Promise<void>;
 }) {
+  const [action, setAction] = useState<z.infer<typeof signupDecisionSchema>["action"]>(
+    signup.status === "CONFIRMED" ? "SET_SUBSTITUTE" : "CONFIRM",
+  );
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
   const mutation = useMutation({
@@ -1477,15 +1528,17 @@ function DecisionDialog({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const parsed = signupDecisionSchema.safeParse({
-      status: data.get("status"),
+      action: data.get("action"),
       groupNo: data.get("groupNo") ? Number(data.get("groupNo")) : null,
       orderIndex: Number(data.get("orderIndex")),
-      officerNote: data.get("officerNote") || null,
       reason: data.get("reason") || null,
     });
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "请检查处理信息");
     setError(undefined);
     mutation.mutate(parsed.data);
+  }
+  if (signup.signupIntent === "LEAVE" || signup.status === "LEAVE") {
+    return <Badge variant="outline">请假，无需处理</Badge>;
   }
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -1497,68 +1550,70 @@ function DecisionDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>处理 {signup.memberName} 的报名</DialogTitle>
-          <DialogDescription>确认后普通成员不能自行修改或取消；负责人仍可调整。</DialogDescription>
+          <DialogDescription>处理结果不会覆盖成员最初选择的报名意图。</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit}>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor={`status-${signup.id}`}>处理结果</FieldLabel>
-              <Select name="status" defaultValue={signup.status === "CANCELLED" ? "PENDING" : signup.status}>
-                <SelectTrigger id={`status-${signup.id}`}>
+              <FieldLabel htmlFor={`action-${signup.id}`}>团长操作</FieldLabel>
+              <Select name="action" value={action} onValueChange={(value) => setAction(value as typeof action)}>
+                <SelectTrigger id={`action-${signup.id}`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="PENDING">待确认</SelectItem>
-                    <SelectItem value="CONFIRMED">确认</SelectItem>
-                    <SelectItem value="BENCH">替补</SelectItem>
-                    <SelectItem value="REJECTED">拒绝</SelectItem>
+                    {signup.status === "PENDING" || signup.status === "BENCH" ? (
+                      <SelectItem value="CONFIRM">确认出战</SelectItem>
+                    ) : null}
+                    {signup.status === "PENDING" || signup.status === "CONFIRMED" ? (
+                      <SelectItem value="SET_SUBSTITUTE">调整为替补</SelectItem>
+                    ) : null}
+                    {signup.status === "CONFIRMED" ||
+                    (signup.status === "BENCH" && signup.signupIntent === "SIGNUP") ? (
+                      <SelectItem value="REOPEN">撤销确认并恢复原意图</SelectItem>
+                    ) : null}
                   </SelectGroup>
                 </SelectContent>
               </Select>
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
+            {action === "CONFIRM" ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor={`group-${signup.id}`}>分组</FieldLabel>
+                  <Input
+                    id={`group-${signup.id}`}
+                    name="groupNo"
+                    type="number"
+                    min={1}
+                    max={8}
+                    defaultValue={signup.groupNo ?? ""}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor={`order-${signup.id}`}>排序</FieldLabel>
+                  <Input
+                    id={`order-${signup.id}`}
+                    name="orderIndex"
+                    type="number"
+                    min={0}
+                    max={100}
+                    defaultValue={signup.orderIndex}
+                  />
+                </Field>
+              </div>
+            ) : null}
+            {action !== "CONFIRM" ? (
               <Field>
-                <FieldLabel htmlFor={`group-${signup.id}`}>分组</FieldLabel>
-                <Input
-                  id={`group-${signup.id}`}
-                  name="groupNo"
-                  type="number"
-                  min={1}
-                  max={8}
-                  defaultValue={signup.groupNo ?? ""}
+                <FieldLabel htmlFor={`reason-${signup.id}`}>调整原因</FieldLabel>
+                <Textarea
+                  id={`reason-${signup.id}`}
+                  name="reason"
+                  maxLength={255}
+                  required
+                  defaultValue={signup.decisionReason ?? ""}
                 />
               </Field>
-              <Field>
-                <FieldLabel htmlFor={`order-${signup.id}`}>排序</FieldLabel>
-                <Input
-                  id={`order-${signup.id}`}
-                  name="orderIndex"
-                  type="number"
-                  min={0}
-                  max={100}
-                  defaultValue={signup.orderIndex}
-                />
-              </Field>
-            </div>
-            <Field>
-              <FieldLabel htmlFor={`officer-${signup.id}`}>管理备注</FieldLabel>
-              <Textarea
-                id={`officer-${signup.id}`}
-                name="officerNote"
-                maxLength={255}
-                defaultValue={signup.officerNote ?? ""}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`reason-${signup.id}`}>决定说明</FieldLabel>
-              <Textarea
-                id={`reason-${signup.id}`}
-                name="reason"
-                maxLength={255}
-                defaultValue={signup.decisionReason ?? ""}
-              />
-            </Field>
+            ) : null}
             {error ? (
               <Alert variant="destructive">
                 <AlertTitle>处理失败</AlertTitle>
@@ -1569,7 +1624,7 @@ function DecisionDialog({
           <DialogFooter className="mt-4">
             <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" />}
-              保存结果
+              执行操作
             </Button>
           </DialogFooter>
         </form>

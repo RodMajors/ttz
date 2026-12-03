@@ -82,8 +82,8 @@ export function ActivityTactics({
   const focusedTitle =
     target.tasks.find((task) => task.id === focusTaskId)?.label ??
     target.blocks.find((block) => block.id === focusNoteId)?.title;
-  const confirmed = activity.signups.filter((signup) => signup.status === "CONFIRMED");
-  const reserves = activity.signups.filter((signup) => signup.status === "BENCH");
+  const confirmed = activity.signups.filter((signup) => signup.status === "CONFIRMED" && signup.character !== null);
+  const reserves = activity.signups.filter((signup) => signup.status === "BENCH" && signup.character !== null);
   const defaultType =
     catalog.data?.taskTypes.find((type) => type.code === "CUSTOM")?.id ?? catalog.data?.taskTypes[0]?.id;
   function startEditing() {
@@ -153,7 +153,7 @@ export function ActivityTactics({
     if (!id) return "未分配";
     const signup = (role === "fallback" ? [...confirmed, ...reserves] : confirmed).find((entry) => entry.id === id);
     return signup
-      ? `${signup.memberName} · ${signup.character.name}${signup.status === "BENCH" ? "（替补）" : ""}`
+      ? `${signup.memberName} · ${signup.character?.name ?? "角色未指定"}${signup.status === "BENCH" ? "（替补）" : ""}`
       : "原分配已失效，请重新选择";
   }
   return (
@@ -299,7 +299,7 @@ export function ActivityTactics({
                   { value: "none", label: "未分配" },
                   ...(field === "fallbackSignupId" ? [...confirmed, ...reserves] : confirmed).map((signup) => ({
                     value: signup.id,
-                    label: `${signup.memberName} · ${signup.character.name}${signup.status === "BENCH" ? "（替补）" : ""}`,
+                    label: `${signup.memberName} · ${signup.character?.name ?? "角色未指定"}${signup.status === "BENCH" ? "（替补）" : ""}`,
                   })),
                 ];
                 const selected = task[field];

@@ -108,6 +108,8 @@ function fixture(signupStatus: number) {
       {
         id: 12n,
         userId: 7n,
+        signupIntent: 0,
+        leaveReason: null,
         preferredRole: 1,
         preferredSpecId: 250,
         groupNo: null,

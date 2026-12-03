@@ -22,6 +22,7 @@ describe("signup decision serialization", () => {
           return { id: 8n };
         }),
       },
+      activitySignupEvent: { create: vi.fn().mockResolvedValue({ id: 20n }) },
     };
     const prisma = {
       activity: { findFirst: vi.fn().mockResolvedValue({ id: 1n, creator: 3n, status: 1 }) },
@@ -29,7 +30,7 @@ describe("signup decision serialization", () => {
     };
     const service = new ActivitiesService(prisma as unknown as PrismaService);
 
-    await service.decide(1n, 8n, { status: "CONFIRMED", orderIndex: 0 }, leader());
+    await service.decide(1n, 8n, { action: "CONFIRM", orderIndex: 0 }, leader());
 
     expect(calls).toEqual(["lock", "find", "update"]);
     expect(transaction.activity.update).toHaveBeenCalledWith({
@@ -45,9 +46,10 @@ describe("signup decision serialization", () => {
         update: vi.fn().mockResolvedValue({ status: 1, rosterLockedAt: null }),
       },
       activitySignup: {
-        findFirst: vi.fn().mockResolvedValue({ id: 8n, status: 1 }),
+        findFirst: vi.fn().mockResolvedValue({ id: 8n, status: 1, signupIntent: 0 }),
         update: vi.fn().mockResolvedValue({ id: 8n }),
       },
+      activitySignupEvent: { create: vi.fn().mockResolvedValue({ id: 20n }) },
       activityTeamLayout: {
         findUnique: vi.fn().mockResolvedValue({ id: 5n }),
         update: vi.fn().mockResolvedValue({}),
@@ -66,7 +68,7 @@ describe("signup decision serialization", () => {
     };
     const service = new ActivitiesService(prisma as unknown as PrismaService);
 
-    await service.decide(1n, 8n, { status: "PENDING", orderIndex: 0 }, leader());
+    await service.decide(1n, 8n, { action: "REOPEN", reason: "名单调整", orderIndex: 0 }, leader());
 
     expect(transaction.activitySignup.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: 0, groupNo: null }) }),

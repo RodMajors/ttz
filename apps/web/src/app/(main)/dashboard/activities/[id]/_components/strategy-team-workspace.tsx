@@ -17,6 +17,9 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import { apiRequest } from "@/lib/api-client";
 
 type Assignment = { groupNo: number; positionNo: number; signupId: string };
+type SignupWithCharacter = ActivityDetail["signups"][number] & {
+  character: NonNullable<ActivityDetail["signups"][number]["character"]>;
+};
 const roleLabels = {
   TANK: "坦克",
   HEALER: "治疗",
@@ -35,7 +38,10 @@ export function StrategyTeamWorkspace({
 }) {
   const layout = activity.teamLayout;
   const eligible = useMemo(
-    () => activity.signups.filter((signup) => signup.status === "CONFIRMED"),
+    () =>
+      activity.signups.filter(
+        (signup): signup is SignupWithCharacter => signup.status === "CONFIRMED" && signup.character !== null,
+      ),
     [activity.signups],
   );
   const groupsToShow = Math.min(6, Math.max(4, Math.ceil(eligible.length / 5)));
@@ -256,11 +262,12 @@ export function StrategyTeamWorkspace({
                   const assignment = currentAssignment(groupNo, positionNo);
                   const signup = assignment ? eligible.find((entry) => entry.id === assignment.signupId) : undefined;
                   const seat = signup ? undefined : historicalSeat(groupNo, positionNo);
-                  const name = signup?.character.name ?? seat?.characterName ?? "空席";
+                  const name = signup?.character?.name ?? seat?.characterName ?? "空席";
                   const isOwn = Boolean(signup && signup.userId === activity.mySignup?.userId);
                   const classColor = signup
                     ? signup.character.classColor
-                    : activity.signups.find((entry) => entry.character.classId === seat?.classId)?.character.classColor;
+                    : activity.signups.find((entry) => entry.character?.classId === seat?.classId)?.character
+                        ?.classColor;
                   const seatButton = (
                     <button
                       key={positionNo}
@@ -355,19 +362,21 @@ function classBackground(color: string | null | undefined) {
 }
 
 function SignupCharacterHoverCard({ signup }: { signup: ActivityDetail["signups"][number] }) {
-  const spec = signup.character.availableSpecs.find((entry) => entry.id === signup.preferredSpecId);
+  const character = signup.character;
+  if (!character) return null;
+  const spec = character.availableSpecs.find((entry) => entry.id === signup.preferredSpecId);
   return (
     <HoverCardContent className="w-50">
       <div className="flex items-start gap-3">
         {spec?.iconUrl ? <GameIcon src={spec.iconUrl} alt="" className="size-10 rounded" /> : null}
         <div className="min-w-0 flex-1">
           <p className="font-semibold">
-            {signup.character.name} - {signup.character.realm}
+            {character.name} - {character.realm}
           </p>
           <p className="text-xs text-muted-foreground text-nowrap">{signup.memberName}</p>
           <div className="mt-2 flex items-center gap-2 text-sm">
             <span>
-              {signup.character.className} · {spec?.name ?? signup.character.activeSpecName ?? "未指定专精"}
+              {character.className} · {spec?.name ?? character.activeSpecName ?? "未指定专精"}
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -376,7 +385,7 @@ function SignupCharacterHoverCard({ signup }: { signup: ActivityDetail["signups"
               : signup.preferredRole
                 ? roleLabels[signup.preferredRole]
                 : "职责未指定"}
-            {signup.character.averageItemLevel != null ? ` · 装等 ${signup.character.averageItemLevel}` : ""}
+            {character.averageItemLevel != null ? ` · 装等 ${character.averageItemLevel}` : ""}
           </p>
         </div>
       </div>

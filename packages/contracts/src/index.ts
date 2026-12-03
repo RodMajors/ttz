@@ -123,7 +123,10 @@ export const notificationPreferenceSchema = z.object({
 });
 export type NotificationPreference = z.infer<typeof notificationPreferenceSchema>;
 
-export const signupStatusSchema = z.enum(["PENDING", "CONFIRMED", "BENCH", "CANCELLED", "REJECTED"]);
+export const signupIntentSchema = z.enum(["SIGNUP", "SUBSTITUTE", "LEAVE"]);
+export type SignupIntent = z.infer<typeof signupIntentSchema>;
+
+export const signupStatusSchema = z.enum(["PENDING", "CONFIRMED", "BENCH", "CANCELLED", "REJECTED", "LEAVE"]);
 export type SignupStatus = z.infer<typeof signupStatusSchema>;
 
 export const activityTypeCodeSchema = z.enum([
@@ -256,7 +259,9 @@ export const activitySignupSchema = z.object({
   userId: idSchema,
   memberName: z.string(),
   member: publicMemberSummarySchema,
-  character: characterSummarySchema,
+  character: characterSummarySchema.nullable(),
+  signupIntent: signupIntentSchema,
+  leaveReason: z.string().nullable(),
   preferredRole: roleSchema.nullable(),
   preferredSpecId: z.number().int().nullable(),
   groupNo: z.number().int().nullable(),
@@ -697,34 +702,61 @@ export const guildGroupMemberSchema = z.object({ userId: idSchema });
 
 export const signupSchema = z
   .object({
-    characterId: idSchema,
-    preferredSpecId: z.number().int().positive(),
+    intent: signupIntentSchema.default("SIGNUP"),
+    characterId: idSchema.nullable().optional(),
+    preferredSpecId: z.number().int().positive().nullable().optional(),
     note: z.string().trim().max(255).nullable().optional(),
-    choices: z
-      .array(
-        z.object({
-          characterId: idSchema,
-          specId: z.number().int().positive(),
-        }),
-      )
-      .max(10)
-      .default([]),
+    leaveReason: z.string().trim().max(255).nullable().optional(),
   })
   .superRefine((value, context) => {
-    const keys = value.choices.map((choice) => [choice.characterId, choice.specId].join(":"));
-    if (new Set(keys).size !== keys.length) {
-      context.addIssue({ code: "custom", path: ["choices"], message: "备选角色和专精不能重复" });
+    if (value.intent === "LEAVE") {
+      if (!value.leaveReason?.trim()) {
+        context.addIssue({ code: "custom", path: ["leaveReason"], message: "请填写请假原因" });
+      }
+      if (value.characterId || value.preferredSpecId) {
+        context.addIssue({ code: "custom", path: ["characterId"], message: "请假无需选择出战角色或专精" });
+      }
+      return;
+    }
+    if (!value.characterId) {
+      context.addIssue({ code: "custom", path: ["characterId"], message: "请选择本次出战角色" });
+    }
+    if (!value.preferredSpecId) {
+      context.addIssue({ code: "custom", path: ["preferredSpecId"], message: "请选择本次出战专精" });
+    }
+    if (value.leaveReason?.trim()) {
+      context.addIssue({ code: "custom", path: ["leaveReason"], message: "只有请假意图可以填写请假原因" });
     }
   });
 export type SignupInput = z.infer<typeof signupSchema>;
 
-export const signupDecisionSchema = z.object({
-  status: z.enum(["PENDING", "CONFIRMED", "BENCH", "REJECTED"]),
-  officerNote: z.string().trim().max(255).nullable().optional(),
-  reason: z.string().trim().max(255).nullable().optional(),
-  groupNo: z.number().int().min(1).max(8).nullable().optional(),
-  orderIndex: z.number().int().min(0).max(100).default(0),
+export const signupDecisionSchema = z
+  .object({
+    action: z.enum(["CONFIRM", "SET_SUBSTITUTE", "REOPEN"]),
+    reason: z.string().trim().max(255).nullable().optional(),
+    groupNo: z.number().int().min(1).max(8).nullable().optional(),
+    orderIndex: z.number().int().min(0).max(100).default(0),
+  })
+  .superRefine((value, context) => {
+    if (value.action !== "CONFIRM" && !value.reason?.trim()) {
+      context.addIssue({ code: "custom", path: ["reason"], message: "请填写本次调整原因" });
+    }
+  });
+
+export const activitySignupEventSchema = z.object({
+  id: idSchema,
+  actor: publicMemberSummarySchema,
+  action: z.enum(["MIGRATED", "SUBMITTED", "UPDATED", "CONFIRMED", "SET_SUBSTITUTE", "REOPENED", "WITHDRAWN"]),
+  fromIntent: signupIntentSchema.nullable(),
+  toIntent: signupIntentSchema,
+  fromStatus: signupStatusSchema.nullable(),
+  toStatus: signupStatusSchema,
+  reason: z.string().nullable(),
+  createdAt: isoDateTimeSchema,
 });
+export type ActivitySignupEvent = z.infer<typeof activitySignupEventSchema>;
+export const activitySignupHistorySchema = z.array(activitySignupEventSchema);
+export type ActivitySignupHistory = z.infer<typeof activitySignupHistorySchema>;
 
 export const rosterEntrySchema = z.object({
   signupId: idSchema,
@@ -733,11 +765,13 @@ export const rosterEntrySchema = z.object({
   preferredSpecId: z.number().int().positive(),
   groupNo: z.number().int().min(1).max(8).nullable().optional(),
   orderIndex: z.number().int().min(0).max(100),
+  reason: z.string().trim().max(255).nullable().optional(),
 });
 export const rosterUpdateSchema = z
   .object({
     version: z.number().int().positive(),
     entries: z.array(rosterEntrySchema).max(100),
+    reopenReason: z.string().trim().max(255).nullable().optional(),
   })
   .superRefine((value, context) => {
     const signupIds = value.entries.map((entry) => entry.signupId);

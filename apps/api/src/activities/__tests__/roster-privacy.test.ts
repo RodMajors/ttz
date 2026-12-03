@@ -11,6 +11,8 @@ describe("roster privacy", () => {
           {
             id: 3n,
             userId: 4n,
+            signupIntent: 0,
+            leaveReason: null,
             preferredRole: 1,
             preferredSpecId: 62,
             groupNo: 1,

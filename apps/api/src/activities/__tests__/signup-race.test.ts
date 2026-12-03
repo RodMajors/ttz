@@ -15,6 +15,11 @@ describe("signup concurrent confirmation", () => {
         }),
       },
       activitySignup: { findUnique: vi.fn().mockResolvedValue({ id: 8n, status: 0 }), updateMany },
+      $transaction: vi.fn(async (callback) =>
+        callback({
+          activitySignup: { updateMany },
+        }),
+      ),
     };
     const service = new ActivitiesService(prisma as unknown as PrismaService);
     await expect(

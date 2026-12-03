@@ -8,15 +8,16 @@ describe("activity request rules", () => {
     expect(activityListQuerySchema.safeParse({ startDate: "2026-02-30" }).success).toBe(false);
   });
 
-  it("rejects duplicate alternative character/spec choices", () => {
-    const result = signupSchema.safeParse({
-      characterId: "1",
-      choices: [
-        { characterId: "2", specId: 3 },
-        { characterId: "2", specId: 3 },
-      ],
-    });
-    expect(result.success).toBe(false);
+  it("requires a character and spec for normal signup or substitute intent", () => {
+    expect(signupSchema.safeParse({ intent: "SIGNUP" }).success).toBe(false);
+    expect(signupSchema.safeParse({ intent: "SUBSTITUTE" }).success).toBe(false);
+    expect(signupSchema.safeParse({ intent: "SIGNUP", characterId: "1", preferredSpecId: 3 }).success).toBe(true);
+    expect(signupSchema.safeParse({ intent: "SUBSTITUTE", characterId: "1", preferredSpecId: 3 }).success).toBe(true);
+  });
+
+  it("requires a reason for leave intent and does not require a character", () => {
+    expect(signupSchema.safeParse({ intent: "LEAVE" }).success).toBe(false);
+    expect(signupSchema.safeParse({ intent: "LEAVE", leaveReason: "临时有事" }).success).toBe(true);
   });
 
   it("rejects a duplicate signup in the final roster", () => {

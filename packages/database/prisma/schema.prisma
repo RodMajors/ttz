@@ -28,6 +28,7 @@ model User {
   updatedAt                                                               DateTime                       @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
   activities                                                              Activity[]
   activity_signups_activity_signups_handled_byTousers                     ActivitySignup[]               @relation("activity_signups_handled_byTousers")
+  activitySignupEvents                                                    ActivitySignupEvent[]          @relation("ActivitySignupEventActor")
   signups                                                                 ActivitySignup[]
   announcementsCreated                                                    Announcement[]                 @relation("AnnouncementCreatedBy")
   announcementsUpdated                                                    Announcement[]                 @relation("AnnouncementUpdatedBy")
@@ -373,7 +374,9 @@ model ActivitySignup {
   id                                       BigInt                         @id @default(autoincrement()) @db.UnsignedBigInt
   activityId                               BigInt                         @map("activity_id") @db.UnsignedBigInt
   userId                                   BigInt                         @map("user_id") @db.UnsignedBigInt
-  characterId                              BigInt                         @map("character_id") @db.UnsignedBigInt
+  characterId                              BigInt?                        @map("character_id") @db.UnsignedBigInt
+  signupIntent                             Int                            @default(0) @map("signup_intent") @db.TinyInt
+  leaveReason                              String?                        @map("leave_reason") @db.VarChar(255)
   preferredRole                            Int?                           @map("preferred_role") @db.TinyInt
   preferredSpecId                          Int?                           @map("preferred_spec_id")
   groupNo                                  Int?                           @map("group_no") @db.UnsignedTinyInt
@@ -390,8 +393,9 @@ model ActivitySignup {
   created_at                               DateTime                       @default(now()) @db.DateTime(0)
   updated_at                               DateTime                       @default(now()) @db.DateTime(0)
   choices                                  ActivitySignupChoice[]
+  events                                   ActivitySignupEvent[]
   activity                                 Activity                       @relation(fields: [activityId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_signup_activity")
-  character                                Character                      @relation(fields: [characterId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_signup_character")
+  character                                Character?                     @relation(fields: [characterId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_signup_character")
   users_activity_signups_handled_byTousers User?                          @relation("activity_signups_handled_byTousers", fields: [handledBy], references: [id], onUpdate: Restrict, map: "fk_signup_handled_by")
   specs                                    specs?                         @relation(fields: [preferredSpecId], references: [id], onUpdate: Restrict, map: "fk_signup_preferred_spec")
   user                                     User                           @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_signup_user")
@@ -410,6 +414,25 @@ model ActivitySignup {
   @@index([handledBy], map: "idx_signup_handled_by")
   @@index([preferredSpecId], map: "idx_signup_preferred_spec")
   @@map("activity_signups")
+}
+
+model ActivitySignupEvent {
+  id         BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  signupId   BigInt         @map("signup_id") @db.UnsignedBigInt
+  actorId    BigInt         @map("actor_id") @db.UnsignedBigInt
+  action     String         @db.VarChar(32)
+  fromIntent Int?           @map("from_intent") @db.TinyInt
+  toIntent   Int            @map("to_intent") @db.TinyInt
+  fromStatus Int?           @map("from_status") @db.TinyInt
+  toStatus   Int            @map("to_status") @db.TinyInt
+  reason     String?        @db.VarChar(255)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.DateTime(0)
+  actor      User           @relation("ActivitySignupEventActor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_signup_event_actor")
+  signup     ActivitySignup @relation(fields: [signupId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_signup_event_signup")
+
+  @@index([signupId, createdAt], map: "idx_signup_event_history")
+  @@index([actorId, createdAt], map: "idx_signup_event_actor")
+  @@map("activity_signup_events")
 }
 
 model ActivitySignupChoice {
