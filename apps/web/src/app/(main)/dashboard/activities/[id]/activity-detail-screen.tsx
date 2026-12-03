@@ -1,6 +1,7 @@
 "use client";
 
 import dpsRoleIcon from "@media/roles/dps-melee.png";
+import dpsRangedRoleIcon from "@media/roles/dps-ranged.png";
 import healerRoleIcon from "@media/roles/healer.png";
 import tankRoleIcon from "@media/roles/tank.png";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,7 +17,7 @@ import {
   characterListSchema,
   type Role,
   type SignupIntent,
-  signupDecisionSchema,
+  type SignupStatus,
   signupSchema,
   updateActivitySchema,
 } from "@ttz/contracts";
@@ -24,6 +25,7 @@ import { formatTtzDateTime, isoToTtzDateTimeInput, minutesBetween, ttzDateTimeIn
 import {
   ArrowLeft,
   CalendarClock,
+  CalendarOff,
   Check,
   CircleAlert,
   ClipboardList,
@@ -89,7 +91,9 @@ import { ActivityRosterGuidance } from "../../_components/activity-roster-guidan
 import { ActivityScheduleFields } from "../../_components/activity-schedule-fields";
 import { CharacterPicker, type CharacterPickerSelection } from "../../_components/character-picker";
 import { ActivityTactics } from "./_components/activity-tactics";
+import { FinalRosterGrid } from "./_components/final-roster-grid";
 import { PositioningBoardLoader } from "./_components/positioning-board-loader";
+import { SignupActions } from "./_components/signup-actions";
 import { StrategyTeamWorkspace } from "./_components/strategy-team-workspace";
 
 const statusLabels = {
@@ -602,7 +606,14 @@ function formatTaskOffset(offsetMs: number) {
 }
 
 function RoleIcon({ role }: { role: Role }) {
-  const image = role === "TANK" ? tankRoleIcon : role === "HEALER" ? healerRoleIcon : dpsRoleIcon;
+  const image =
+    role === "TANK"
+      ? tankRoleIcon
+      : role === "HEALER"
+        ? healerRoleIcon
+        : role === "RANGED"
+          ? dpsRangedRoleIcon
+          : dpsRoleIcon;
   return <GameIcon src={image.src} alt={roleLabels[role]} className="size-6 shrink-0 rounded" />;
 }
 
@@ -1249,6 +1260,9 @@ function SignupRoster({
   finalRosterOnly: boolean;
   onFinalRosterOnlyChange: (value: boolean) => void;
 }) {
+  const [statusFilter, setStatusFilter] = useState<SignupStatus | "ALL">("ALL");
+  const [classFilter, setClassFilter] = useState<number | "ALL">("ALL");
+  const [roleFilter, setRoleFilter] = useState<Role | "ALL">("ALL");
   const mutation = useMutation({
     mutationFn: (path: string) =>
       apiRequest(`/activities/${activity.id}/roster/${path}`, activityRosterLockResultSchema, {
@@ -1269,7 +1283,35 @@ function SignupRoster({
       } as const;
       return order[left.status] - order[right.status] || left.signedUpAt.localeCompare(right.signedUpAt);
     });
-  const visible = finalRosterOnly ? allRows.filter((signup) => signup.status === "CONFIRMED") : allRows;
+  const classOptions = Array.from(
+    new Map(
+      allRows.flatMap((signup) =>
+        signup.character
+          ? [
+              [
+                signup.character.classId,
+                {
+                  id: signup.character.classId,
+                  name: signup.character.className,
+                  color: signup.character.classColor,
+                  iconUrl: signup.character.classIconUrl,
+                },
+              ] as const,
+            ]
+          : [],
+      ),
+    ).values(),
+  ).sort((left, right) => left.name.localeCompare(right.name, "zh-CN"));
+  const filteredRows = allRows.filter((signup) => {
+    if (statusFilter !== "ALL" && signup.status !== statusFilter) return false;
+    if (roleFilter !== "ALL" && signup.preferredRole !== roleFilter) return false;
+    if (classFilter !== "ALL" && signup.character?.classId !== classFilter) return false;
+    return true;
+  });
+  const rosterRows = allRows.filter(
+    (signup) => signup.status === "CONFIRMED" || signup.status === "BENCH" || signup.status === "LEAVE",
+  );
+  const visible = finalRosterOnly ? rosterRows : filteredRows;
   const canManageRoster =
     activity.canManage &&
     activity.status !== "FINISHED" &&
@@ -1278,7 +1320,7 @@ function SignupRoster({
     activity.lifecycleStatus !== "CANCELLED";
   const roleCounts = visible.reduce<Record<Role, number>>(
     (counts, signup) => {
-      if (signup.preferredRole) counts[signup.preferredRole] += 1;
+      if (signup.preferredRole && signup.status !== "LEAVE") counts[signup.preferredRole] += 1;
       return counts;
     },
     { TANK: 0, HEALER: 0, MELEE: 0, RANGED: 0 },
@@ -1366,27 +1408,31 @@ function SignupRoster({
         ),
     },
   ];
-  if (canManageRoster) {
-    signupColumns.push({
-      id: "actions",
-      header: "处理",
-      enableSorting: false,
-      enableGlobalFilter: false,
-      cell: ({ row }) => <DecisionDialog activity={activity} signup={row.original} onChanged={onChanged} />,
-    });
-  }
+  signupColumns.push({
+    id: "actions",
+    header: canManageRoster ? "记录 / 处理" : "历史",
+    enableSorting: false,
+    enableGlobalFilter: false,
+    cell: ({ row }) => (
+      <SignupActions activityId={activity.id} signup={row.original} canManage={canManageRoster} onChanged={onChanged} />
+    ),
+  });
   return (
     <Card className="ring-0">
       <CardHeader>
-        <CardTitle>报名列表</CardTitle>
-        <CardDescription>按待确认、已确认、替补、已拒绝排序；最终名单仅显示已确认成员。</CardDescription>
+        <CardTitle>{finalRosterOnly ? "最终名单" : "报名列表"}</CardTitle>
+        <CardDescription>
+          {finalRosterOnly
+            ? "已确认成员和替补按职责归类展示；请假成员单独列出。"
+            : "成员意图与团长处理结果分别保留；请假无需团长处理。"}
+        </CardDescription>
         <CardAction className="flex flex-wrap gap-2">
           <Button
             variant={finalRosterOnly ? "default" : "outline"}
             onClick={() => onFinalRosterOnlyChange(!finalRosterOnly)}
             aria-pressed={finalRosterOnly}
           >
-            {finalRosterOnly ? "显示全部报名" : "切换最终名单"}
+            {finalRosterOnly ? "返回报名列表" : "查看最终名单"}
           </Button>
           {canManageRoster ? (
             <>
@@ -1404,21 +1450,26 @@ function SignupRoster({
         </CardAction>
       </CardHeader>
       <CardContent>
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 p-3">
-          <Badge variant="outline">总人数 {visible.length}</Badge>
-          {(["TANK", "HEALER", "MELEE", "RANGED"] as const).map((role) => (
-            <Badge key={role} variant="secondary">
-              {roleLabels[role]} {roleCounts[role]}
-            </Badge>
-          ))}
-        </div>
+        {!finalRosterOnly ? (
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 p-3">
+            <Badge variant="outline">筛选后 {filteredRows.length} 人</Badge>
+            {(["TANK", "HEALER", "MELEE", "RANGED"] as const).map((role) => (
+              <Badge key={role} variant="secondary" className="gap-1.5">
+                <RoleIcon role={role} />
+                {roleLabels[role]} {roleCounts[role]}
+              </Badge>
+            ))}
+          </div>
+        ) : null}
         {mutation.error ? (
           <Alert variant="destructive">
             <AlertTitle>名单操作失败</AlertTitle>
             <AlertDescription>{mutation.error.message}</AlertDescription>
           </Alert>
         ) : null}
-        {visible.length === 0 ? (
+        {finalRosterOnly ? (
+          <FinalRosterGrid signups={rosterRows} myUserId={activity.mySignup?.userId ?? null} />
+        ) : visible.length === 0 ? (
           <Empty className="min-h-48 border">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -1433,7 +1484,81 @@ function SignupRoster({
             columns={signupColumns}
             data={visible}
             getRowId={(signup) => signup.id}
-            searchPlaceholder="搜索成员、角色、状态…"
+            getRowClassName={(row) =>
+              row.original.userId === activity.mySignup?.userId ? "bg-primary/5 hover:bg-primary/10" : undefined
+            }
+            searchPlaceholder="搜索成员、角色…"
+            bordered={false}
+            paginationResetKey={`${statusFilter}:${classFilter}:${roleFilter}`}
+            toolbarContent={
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as SignupStatus | "ALL")}>
+                  <SelectTrigger aria-label="按报名状态筛选" className="w-36 shrink-0 cursor-pointer">
+                    <SelectValue placeholder="全部状态" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">全部状态</SelectItem>
+                      <SelectItem value="PENDING" textValue="待确认">
+                        <Clock3 />
+                        待确认
+                      </SelectItem>
+                      <SelectItem value="CONFIRMED" textValue="已确认">
+                        <Check />
+                        已确认
+                      </SelectItem>
+                      <SelectItem value="BENCH" textValue="替补">
+                        <UsersRound />
+                        替补
+                      </SelectItem>
+                      <SelectItem value="LEAVE" textValue="请假">
+                        <CalendarOff />
+                        请假
+                      </SelectItem>
+                      <SelectItem value="REJECTED" textValue="已拒绝">
+                        <X />
+                        已拒绝
+                      </SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={classFilter === "ALL" ? "ALL" : String(classFilter)}
+                  onValueChange={(value) => setClassFilter(value === "ALL" ? "ALL" : Number(value))}
+                >
+                  <SelectTrigger aria-label="按职业筛选" className="w-36 shrink-0 cursor-pointer">
+                    <SelectValue placeholder="全部职业" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">全部职业</SelectItem>
+                      {classOptions.map((entry) => (
+                        <SelectItem key={entry.id} value={String(entry.id)} textValue={entry.name}>
+                          {entry.iconUrl ? <GameIcon src={entry.iconUrl} className="size-4 rounded-sm" /> : null}
+                          <ClassAccent color={entry.color}>{entry.name}</ClassAccent>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <Select value={roleFilter} onValueChange={(value) => setRoleFilter(value as Role | "ALL")}>
+                  <SelectTrigger aria-label="按职责筛选" className="w-32 shrink-0 cursor-pointer">
+                    <SelectValue placeholder="全部职责" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">全部职责</SelectItem>
+                      {(["TANK", "HEALER", "MELEE", "RANGED"] as const).map((role) => (
+                        <SelectItem key={role} value={role} textValue={roleLabels[role]}>
+                          <RoleIcon role={role} />
+                          {roleLabels[role]}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            }
           />
         )}
       </CardContent>
@@ -1493,141 +1618,6 @@ function BulkConfirmDialog({ activity, onChanged }: { activity: ActivityDetail; 
             确认 {pending.length} 人
           </Button>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function DecisionDialog({
-  activity,
-  signup,
-  onChanged,
-}: {
-  activity: ActivityDetail;
-  signup: ActivitySignup;
-  onChanged: () => Promise<void>;
-}) {
-  const [action, setAction] = useState<z.infer<typeof signupDecisionSchema>["action"]>(
-    signup.status === "CONFIRMED" ? "SET_SUBSTITUTE" : "CONFIRM",
-  );
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string>();
-  const mutation = useMutation({
-    mutationFn: (body: z.infer<typeof signupDecisionSchema>) =>
-      apiRequest(`/activities/${activity.id}/signups/${signup.id}/decision`, activityIdResultSchema, {
-        method: "POST",
-        body: JSON.stringify(body),
-      }),
-    onSuccess: async () => {
-      setOpen(false);
-      await onChanged();
-    },
-    onError: (reason) => setError(reason.message),
-  });
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const parsed = signupDecisionSchema.safeParse({
-      action: data.get("action"),
-      groupNo: data.get("groupNo") ? Number(data.get("groupNo")) : null,
-      orderIndex: Number(data.get("orderIndex")),
-      reason: data.get("reason") || null,
-    });
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "请检查处理信息");
-    setError(undefined);
-    mutation.mutate(parsed.data);
-  }
-  if (signup.signupIntent === "LEAVE" || signup.status === "LEAVE") {
-    return <Badge variant="outline">请假，无需处理</Badge>;
-  }
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          处理
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>处理 {signup.memberName} 的报名</DialogTitle>
-          <DialogDescription>处理结果不会覆盖成员最初选择的报名意图。</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit}>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor={`action-${signup.id}`}>团长操作</FieldLabel>
-              <Select name="action" value={action} onValueChange={(value) => setAction(value as typeof action)}>
-                <SelectTrigger id={`action-${signup.id}`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {signup.status === "PENDING" || signup.status === "BENCH" ? (
-                      <SelectItem value="CONFIRM">确认出战</SelectItem>
-                    ) : null}
-                    {signup.status === "PENDING" || signup.status === "CONFIRMED" ? (
-                      <SelectItem value="SET_SUBSTITUTE">调整为替补</SelectItem>
-                    ) : null}
-                    {signup.status === "CONFIRMED" ||
-                    (signup.status === "BENCH" && signup.signupIntent === "SIGNUP") ? (
-                      <SelectItem value="REOPEN">撤销确认并恢复原意图</SelectItem>
-                    ) : null}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            {action === "CONFIRM" ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor={`group-${signup.id}`}>分组</FieldLabel>
-                  <Input
-                    id={`group-${signup.id}`}
-                    name="groupNo"
-                    type="number"
-                    min={1}
-                    max={8}
-                    defaultValue={signup.groupNo ?? ""}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor={`order-${signup.id}`}>排序</FieldLabel>
-                  <Input
-                    id={`order-${signup.id}`}
-                    name="orderIndex"
-                    type="number"
-                    min={0}
-                    max={100}
-                    defaultValue={signup.orderIndex}
-                  />
-                </Field>
-              </div>
-            ) : null}
-            {action !== "CONFIRM" ? (
-              <Field>
-                <FieldLabel htmlFor={`reason-${signup.id}`}>调整原因</FieldLabel>
-                <Textarea
-                  id={`reason-${signup.id}`}
-                  name="reason"
-                  maxLength={255}
-                  required
-                  defaultValue={signup.decisionReason ?? ""}
-                />
-              </Field>
-            ) : null}
-            {error ? (
-              <Alert variant="destructive">
-                <AlertTitle>处理失败</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            ) : null}
-          </FieldGroup>
-          <DialogFooter className="mt-4">
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" />}
-              执行操作
-            </Button>
-          </DialogFooter>
-        </form>
       </DialogContent>
     </Dialog>
   );

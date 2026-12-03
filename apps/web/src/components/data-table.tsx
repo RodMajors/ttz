@@ -14,7 +14,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -26,6 +26,10 @@ interface DataTableProps<TData, TValue> {
   pageSize?: number;
   /** Optional global search input. */
   searchPlaceholder?: string;
+  /** Optional filters/actions rendered alongside the global search field. */
+  toolbarContent?: ReactNode;
+  /** Resets the page index when an external filter set changes. */
+  paginationResetKey?: string | number;
   /** Hide the table container border when the surrounding card already provides one. */
   bordered?: boolean;
   /** Controlled server-side pagination options. */
@@ -53,6 +57,8 @@ export function DataTable<TData, TValue>({
   data,
   pageSize = 10,
   searchPlaceholder,
+  toolbarContent,
+  paginationResetKey,
   bordered = true,
   manualPagination = false,
   pageCount,
@@ -91,6 +97,9 @@ export function DataTable<TData, TValue>({
     getRowCanExpand: () => Boolean(renderSubComponent),
     autoResetPageIndex: false,
   });
+  useEffect(() => {
+    if (paginationResetKey !== undefined) table.setPageIndex(0);
+  }, [paginationResetKey, table]);
   const canPreviousPage = table.getCanPreviousPage();
   const canNextPage = table.getCanNextPage();
   const visibleRows = table.getRowModel().rows;
@@ -98,15 +107,18 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {searchPlaceholder ? (
-        <div className="flex justify-end">
-          <Input
-            className="max-w-sm"
-            value={globalFilter}
-            onChange={(event) => setGlobalFilter(event.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label={searchPlaceholder}
-          />
+      {searchPlaceholder || toolbarContent ? (
+        <div className={`flex flex-wrap items-center gap-2 ${toolbarContent ? "" : "justify-end"}`}>
+          {toolbarContent}
+          {searchPlaceholder ? (
+            <Input
+              className={toolbarContent ? "ml-auto w-full sm:w-64" : "max-w-sm"}
+              value={globalFilter}
+              onChange={(event) => setGlobalFilter(event.target.value)}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+            />
+          ) : null}
         </div>
       ) : null}
       <div className={`w-full min-w-0 overflow-x-auto ${bordered ? "rounded-md border" : ""}`}>
