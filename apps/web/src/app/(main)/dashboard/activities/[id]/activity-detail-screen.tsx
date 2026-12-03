@@ -84,6 +84,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { UserIdentity } from "@/components/user-identity";
 import { apiRequest } from "@/lib/api-client";
+import { useActivitySignupViewStore } from "@/stores/activity-signup-view-store";
 import { ActivityRosterGuidance } from "../../_components/activity-roster-guidance";
 import { ActivityScheduleFields } from "../../_components/activity-schedule-fields";
 import { CharacterPicker, type CharacterPickerSelection } from "../../_components/character-picker";
@@ -209,7 +210,14 @@ export function ActivityDetailScreen({ activityId }: { activityId: string }) {
 }
 
 function ActivityDetailTabs({ activity, onChanged }: { activity: ActivityDetail; onChanged: () => Promise<void> }) {
-  const [finalRosterOnly, setFinalRosterOnly] = useState(false);
+  const finalRosterOnly = useActivitySignupViewStore((state) => state.finalRosterByActivity[activity.id] ?? false);
+  const isSignupViewHydrated = useActivitySignupViewStore((state) => state.hasHydrated);
+  const setFinalRosterOnly = useActivitySignupViewStore((state) => state.setFinalRosterOnly);
+  useEffect(() => {
+    if (!useActivitySignupViewStore.persist.hasHydrated()) {
+      void useActivitySignupViewStore.persist.rehydrate();
+    }
+  }, []);
   const targets = activity.raid?.targets ?? [];
   const bosses = targets.reduce<ActivityRaidTarget[]>((groups, target) => {
     if (!groups.some((entry) => entry.bossId === target.bossId)) groups.push(target);
@@ -252,7 +260,8 @@ function ActivityDetailTabs({ activity, onChanged }: { activity: ActivityDetail;
           activity={activity}
           onChanged={onChanged}
           finalRosterOnly={finalRosterOnly}
-          onFinalRosterOnlyChange={setFinalRosterOnly}
+          onFinalRosterOnlyChange={(value) => setFinalRosterOnly(activity.id, value)}
+          isViewStateHydrated={isSignupViewHydrated}
         />
       </TabsContent>
       {activity.raid ? (
@@ -1242,11 +1251,13 @@ function SignupRoster({
   onChanged,
   finalRosterOnly,
   onFinalRosterOnlyChange,
+  isViewStateHydrated,
 }: {
   activity: ActivityDetail;
   onChanged: () => Promise<void>;
   finalRosterOnly: boolean;
   onFinalRosterOnlyChange: (value: boolean) => void;
+  isViewStateHydrated: boolean;
 }) {
   const [statusFilter, setStatusFilter] = useState<SignupStatus | "ALL">("ALL");
   const [classFilter, setClassFilter] = useState<number | "ALL">("ALL");
@@ -1399,6 +1410,15 @@ function SignupRoster({
       <SignupActions activityId={activity.id} signup={row.original} canManage={canManageRoster} onChanged={onChanged} />
     ),
   });
+  if (!isViewStateHydrated) {
+    return (
+      <Card className="ring-0">
+        <CardContent>
+          <Skeleton className="h-48 w-full" />
+        </CardContent>
+      </Card>
+    );
+  }
   return (
     <Card className="ring-0">
       <CardHeader>

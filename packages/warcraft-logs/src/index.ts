@@ -106,6 +106,31 @@ export interface WclGuildReportsPage {
   hasMorePages: boolean;
 }
 
+export interface WclGuildAttendancePlayer {
+  name: string;
+  type: string;
+  /** WCL 标记：1 为出席，2 为出席但替补。 */
+  presence: 1 | 2;
+}
+
+export interface WclGuildAttendanceReport {
+  code: string;
+  startTime: number;
+  zone: { id: number; name: string } | null;
+  players: WclGuildAttendancePlayer[];
+}
+
+export interface WclGuildAttendancePage {
+  total: number;
+  perPage: number;
+  currentPage: number;
+  lastPage: number;
+  from: number | null;
+  to: number | null;
+  hasMorePages: boolean;
+  reports: WclGuildAttendanceReport[];
+}
+
 export interface WclCurrentUser {
   id: number;
   name: string;
@@ -336,6 +361,75 @@ export class WarcraftLogsClient {
           }),
         };
       }),
+    };
+  }
+
+  /** 查询 WCL 公会在指定副本与可选公会标签下的分页出勤数据。
+   *
+   * @param input 公会、副本、页码及可选公会标签筛选条件。
+   * @returns 报告场次、玩家职业以及出席/替补标记。
+   * @throws RangeError 每页数量超出 WCL API 的 1–25 限制。
+   * @remarks API 没有时间范围参数，调用方需要分页后按 `startTime` 本地筛选；玩家项仅提供名称与职业，不含角色 ID 或服务器字段。
+   */
+  async getGuildAttendancePage(input: {
+    guildId: number;
+    zoneId?: number;
+    guildTagId?: number;
+    page: number;
+    limit?: number;
+    region?: WclRegion;
+  }): Promise<WclGuildAttendancePage> {
+    const limit = input.limit ?? 25;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 25) {
+      throw new RangeError("WCL guild attendance page size must be between 1 and 25");
+    }
+    const query = [
+      "query TTZGuildAttendance($guildId: Int!, $guildTagId: Int, $zoneId: Int, $page: Int, $limit: Int) {",
+      " guildData { guild(id: $guildId) {",
+      " attendance(guildTagID: $guildTagId, zoneID: $zoneId, page: $page, limit: $limit) {",
+      " total per_page current_page last_page from to has_more_pages",
+      " data { code startTime zone { id name } players { name type presence } }",
+      " } } }",
+      "}",
+    ].join(" ");
+    const data = await this.graphqlClient<{
+      guildData: {
+        guild: {
+          attendance: {
+            total: number;
+            per_page: number;
+            current_page: number;
+            last_page: number;
+            from: number | null;
+            to: number | null;
+            has_more_pages: boolean;
+            data: Array<{
+              code: string;
+              startTime: number;
+              zone: { id: number; name: string } | null;
+              players: WclGuildAttendancePlayer[];
+            }>;
+          };
+        } | null;
+      };
+    }>(input.region ?? "cn", query, {
+      guildId: input.guildId,
+      ...(input.guildTagId !== undefined ? { guildTagId: input.guildTagId } : {}),
+      ...(input.zoneId !== undefined ? { zoneId: input.zoneId } : {}),
+      page: input.page,
+      limit,
+    });
+    const attendance = data.guildData.guild?.attendance;
+    if (!attendance) throw new Error("WCL guild attendance was not returned");
+    return {
+      total: attendance.total,
+      perPage: attendance.per_page,
+      currentPage: attendance.current_page,
+      lastPage: attendance.last_page,
+      from: attendance.from,
+      to: attendance.to,
+      hasMorePages: attendance.has_more_pages,
+      reports: attendance.data ?? [],
     };
   }
 

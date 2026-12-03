@@ -453,6 +453,80 @@ describe("WarcraftLogsClient", () => {
     expect(queryBody.query).toContain("heroicFights: fights(difficulty: 4)");
     expect(queryBody.variables).toMatchObject({ guildId: 820881, zoneId: 53, page: 1, startTime: 1_000 });
   });
+
+  it("reads paginated guild attendance and keeps player present/bench markers", async () => {
+    const request = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+      if (url === "https://www.warcraftlogs.com/oauth/token") {
+        return jsonResponse({ access_token: "attendance-token", expires_in: 3600 });
+      }
+      return jsonResponse({
+        data: {
+          guildData: {
+            guild: {
+              attendance: {
+                total: 57,
+                per_page: 25,
+                current_page: 2,
+                last_page: 3,
+                from: 26,
+                to: 50,
+                has_more_pages: true,
+                data: [
+                  {
+                    code: "ATTENDANCE1",
+                    startTime: 1_000,
+                    zone: { id: 53, name: "Zone" },
+                    players: [{ name: "Player", type: "Warrior", presence: 2 }],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      });
+    });
+    const client = new WarcraftLogsClient("client-id", "client-secret", request);
+
+    await expect(
+      client.getGuildAttendancePage({ guildId: 820881, guildTagId: 75718, zoneId: 53, page: 2 }),
+    ).resolves.toEqual({
+      total: 57,
+      perPage: 25,
+      currentPage: 2,
+      lastPage: 3,
+      from: 26,
+      to: 50,
+      hasMorePages: true,
+      reports: [
+        {
+          code: "ATTENDANCE1",
+          startTime: 1_000,
+          zone: { id: 53, name: "Zone" },
+          players: [{ name: "Player", type: "Warrior", presence: 2 }],
+        },
+      ],
+    });
+
+    const queryBody = JSON.parse(String(request.mock.calls.at(-1)?.[1]?.body)) as {
+      query: string;
+      variables: Record<string, unknown>;
+    };
+    expect(request.mock.calls.at(-1)?.[0]).toBe("https://cn.warcraftlogs.com/api/v2/client");
+    expect(queryBody.query).toContain(
+      "attendance(guildTagID: $guildTagId, zoneID: $zoneId, page: $page, limit: $limit)",
+    );
+    expect(queryBody.variables).toMatchObject({ guildId: 820881, guildTagId: 75718, zoneId: 53, page: 2, limit: 25 });
+  });
+
+  it("rejects WCL guild attendance page sizes above the API limit", async () => {
+    const request = vi.fn<typeof fetch>();
+    const client = new WarcraftLogsClient("client-id", "client-secret", request);
+
+    await expect(client.getGuildAttendancePage({ guildId: 820881, page: 1, limit: 26 })).rejects.toThrow(
+      "WCL guild attendance page size must be between 1 and 25",
+    );
+    expect(request).not.toHaveBeenCalled();
+  });
 });
 
 function jsonResponse(payload: unknown) {

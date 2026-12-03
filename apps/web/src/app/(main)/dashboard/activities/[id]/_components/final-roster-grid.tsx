@@ -138,7 +138,7 @@ function RosterCharacter({ signup }: { signup: SignupWithCharacter }) {
           >
             <span className="relative block size-16 shrink-0">
               {signup.status === "BENCH" ? (
-                <Badge className="pointer-events-none absolute left-1/2 top-1 z-10 -translate-x-1/2 -translate-y-1/2 border-amber-600/30 bg-amber-600/10 text-amber-800 dark:border-amber-300/30 dark:bg-amber-300/10 dark:text-amber-200">
+                <Badge className="pointer-events-none absolute left-1/2 top-1 z-10 -translate-x-1/2 -translate-y-1/2 border-amber-700 bg-amber-600 text-white dark:border-amber-300 dark:bg-amber-400 dark:text-amber-950">
                   替补
                 </Badge>
               ) : null}
