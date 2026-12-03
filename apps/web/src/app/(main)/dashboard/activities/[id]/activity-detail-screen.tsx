@@ -42,6 +42,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -314,7 +315,7 @@ function BossStrategyTabs({
         </div>
         <Badge variant="secondary">{items.length} 项</Badge>
       </div>
-      <div className="min-w-0 overflow-x-auto px-0.5 pt-0.5 pb-3">
+      <motion.div layoutScroll className="min-w-0 overflow-x-auto px-0.5 pt-0.5 pb-3">
         <div
           role="tablist"
           aria-label={`${bossName} 战术内容`}
@@ -356,7 +357,7 @@ function BossStrategyTabs({
                     if (nextItem) selectItem(nextItem, true);
                   }
                 }}
-                className="group relative inline-flex h-15 min-w-40 shrink-0 items-center gap-3 overflow-hidden rounded border bg-card px-3 text-left shadow-sm transition-all hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-selected:border-primary aria-selected:bg-primary/5 aria-selected:shadow-md"
+                className="group relative inline-flex h-15 min-w-40 shrink-0 items-center gap-3 rounded border bg-card px-3 text-left shadow-sm transition-colors hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-selected:border-primary aria-selected:bg-primary/5 aria-selected:shadow-md"
               >
                 <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground transition-colors group-aria-selected:bg-primary group-aria-selected:text-primary-foreground">
                   <Icon className="size-5" aria-hidden="true" />
@@ -367,12 +368,19 @@ function BossStrategyTabs({
                     {strategyItemKind(item)}
                   </span>
                 </span>
-                <span className="absolute inset-x-3 bottom-0 h-0.5 origin-left scale-x-0 rounded-full bg-primary transition-transform group-aria-selected:scale-x-100" />
+                {selected ? (
+                  <motion.span
+                    aria-hidden="true"
+                    layoutId={`${id}-indicator`}
+                    transition={{ duration: 0.18, ease: "easeOut" }}
+                    className="pointer-events-none absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-primary"
+                  />
+                ) : null}
               </button>
             );
           })}
         </div>
-      </div>
+      </motion.div>
       <div
         id={`${id}-panel`}
         role="tabpanel"
@@ -433,7 +441,7 @@ function RaidStrategyItem({
     return target.snapshot?.assignmentMode === "DIRECT" ? (
       <ActivityTactics activity={activity} target={target} focusTaskId={item.taskId} onChanged={onChanged} />
     ) : (
-      <ActivityTaskPlan activity={activity} target={target} taskId={item.taskId} />
+      <ActivityTaskPlan key={item.key} activity={activity} target={target} taskId={item.taskId} />
     );
   }
   const block = target.blocks.find((entry) => entry.id === item.blockId);
@@ -452,7 +460,7 @@ function RaidStrategyItem({
     return <ActivityTactics activity={activity} target={target} focusNoteId={block.id} onChanged={onChanged} />;
   }
   return (
-    <Card>
+    <Card key={item.key} className="motion-safe:animate-in motion-safe:fade-in-80 motion-safe:duration-200">
       <CardHeader>
         <CardTitle>{item.label}</CardTitle>
         <CardDescription>{target.bossName}</CardDescription>
@@ -499,7 +507,7 @@ function ActivityTaskPlan({
     );
   };
   return (
-    <div className="grid gap-3 xl:grid-cols-2">
+    <div className="grid gap-3 motion-safe:animate-in motion-safe:fade-in-80 motion-safe:duration-200 xl:grid-cols-2">
       {sequence.length ? (
         <Card className="border-dashed">
           <CardHeader>

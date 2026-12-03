@@ -9,6 +9,7 @@ import {
 } from "@ttz/contracts";
 import { CircleAlert, Save, Settings2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { toast } from "sonner";
 import type { z } from "zod";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -263,7 +264,10 @@ function SettingForm<T>({
   const mutation = useMutation({
     mutationFn: (body: T) =>
       apiRequest(`/site-settings/${settingKey}`, schema, { method: "PUT", body: JSON.stringify(body) }),
-    onSuccess: (data) => client.setQueryData(["site-settings", settingKey], data),
+    onSuccess: (data) => {
+      client.setQueryData(["site-settings", settingKey], data);
+      toast.success(`${title}已保存`, { id: `site-setting-${settingKey}` });
+    },
     onError: (reason) => setError(reason.message),
   });
   function submit(event: FormEvent<HTMLFormElement>) {

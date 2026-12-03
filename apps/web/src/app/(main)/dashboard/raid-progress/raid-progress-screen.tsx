@@ -362,7 +362,10 @@ function PlanPullSummary({ plan }: { plan: Plan }) {
 
   return (
     <section className="mb-5 p-3">
-      <ChartContainer config={chartConfig} className="h-64 w-full aspect-auto">
+      <ChartContainer
+        config={chartConfig}
+        className="h-64 w-full aspect-auto motion-safe:animate-in motion-safe:fade-in-80 motion-safe:duration-200"
+      >
         <LineChart data={chartData} margin={{ left: 8, right: 12, top: 8, bottom: 0 }}>
           <CartesianGrid vertical={false} />
           <XAxis
@@ -472,7 +475,7 @@ function BestPullMetricsChart({ graph }: { graph: BestPullGraph }) {
             hps: { label: "HPS", color: "var(--color-emerald-500)" },
             dtps: { label: "DTPS（承伤）", color: "var(--color-rose-500)" },
           }}
-          className="h-64 w-full aspect-auto"
+          className="h-64 w-full aspect-auto motion-safe:animate-in motion-safe:fade-in-80 motion-safe:duration-200"
         >
           <LineChart data={graph.points} margin={{ left: 8, right: 12, top: 8, bottom: 0 }}>
             <CartesianGrid vertical={false} />
@@ -498,8 +501,24 @@ function BestPullMetricsChart({ graph }: { graph: BestPullGraph }) {
                 />
               }
             />
-            <Line type="monotone" dataKey="dps" name="DPS" stroke="var(--color-dps)" strokeWidth={2} dot={false} />
-            <Line type="monotone" dataKey="hps" name="HPS" stroke="var(--color-hps)" strokeWidth={2} dot={false} />
+            <Line
+              type="monotone"
+              dataKey="dps"
+              name="DPS"
+              stroke="var(--color-dps)"
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="hps"
+              name="HPS"
+              stroke="var(--color-hps)"
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={false}
+            />
             <Line
               type="monotone"
               dataKey="dtps"
@@ -507,6 +526,7 @@ function BestPullMetricsChart({ graph }: { graph: BestPullGraph }) {
               stroke="var(--color-dtps)"
               strokeWidth={2}
               dot={false}
+              isAnimationActive={false}
             />
             <ChartLegend content={<ChartLegendContent />} />
           </LineChart>
@@ -646,7 +666,7 @@ function BossProgressRow({ planId, boss }: { planId: string; boss: Plan["bosses"
                         color: "var(--color-orange-500)",
                       },
                     }}
-                    className="h-56 w-full aspect-auto"
+                    className="h-56 w-full aspect-auto motion-safe:animate-in motion-safe:fade-in-80 motion-safe:duration-200"
                   >
                     <LineChart data={chartAttempts} margin={{ left: 8, right: 12, top: 8, bottom: 0 }}>
                       <CartesianGrid vertical={false} />
@@ -679,6 +699,7 @@ function BossProgressRow({ planId, boss }: { planId: string; boss: Plan["bosses"
                         strokeWidth={2}
                         dot={createAttemptDot("var(--muted-foreground)")}
                         activeDot={false}
+                        isAnimationActive={false}
                       />
                       <Line
                         type="monotone"
@@ -690,6 +711,7 @@ function BossProgressRow({ planId, boss }: { planId: string; boss: Plan["bosses"
                         strokeDasharray="6 3"
                         dot={createAttemptDot("var(--color-orange-500)")}
                         activeDot={false}
+                        isAnimationActive={false}
                       />
                       <ChartLegend content={<ChartLegendContent />} />
                     </LineChart>
