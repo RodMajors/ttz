@@ -1,0 +1,33 @@
+apps/web/package.json
+  s_f47557dd079fc0::t_66bed27145670e 17,30,34
+apps/web/src/app/(external)/public-home.tsx
+  s_f47557dd079fc0::t_d0e21f2981d520 6,46-53,77,84-91,95,109
+apps/web/src/app/(main)/dashboard/default/dashboard-overview.tsx
+  s_f47557dd079fc0::t_1c823eff51f05f 15,81-82,85-92,107-108,167,191-199
+apps/web/src/app/layout.tsx
+  s_f47557dd079fc0::t_8603580d1b2115 3,52-54
+apps/web/src/components/animation-provider.tsx
+  s_f47557dd079fc0::t_cde9a0b946cb8e 1-8
+apps/web/src/components/epic-progress-timeline.tsx
+  s_f47557dd079fc0::t_c44f05b0fbe787 3,6,8,10,16-17,66,94,96,116-138
+apps/web/src/components/motion-reveal.tsx
+  s_f47557dd079fc0::t_e337ba386433d9 1-24
+pnpm-lock.yaml
+  s_f47557dd079fc0::t_7eea07519e409d 279-281,318-320,330-332,968-973,3380-3393,3472-3474,3935-3954,5538-5542,7782-7790,7866-7867,8239-8252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cd8042b8b8714b864648f121b85460dad7344921",
+  "prompts": {},
+  "sessions": {
+    "s_f47557dd079fc0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a238ce-7f7b-7622-b877-822e1b1d30c4",
+        "model": "unknown"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}

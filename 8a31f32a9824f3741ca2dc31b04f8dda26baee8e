@@ -1,0 +1,44 @@
+apps/web/src/app/(external)/member-status/member-status.tsx
+  s_0e3938aaaf8226::t_ca1a204467c879 9,69,126
+apps/web/src/app/(external)/recruitment/recruitment.tsx
+  s_590ded93c705ab::t_82878f1018777d 7,36,117
+apps/web/src/components/motion-reveal.tsx
+  s_f47557dd079fc0::t_b677121fa8a462 25-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8a31f32a9824f3741ca2dc31b04f8dda26baee8e",
+  "prompts": {},
+  "humans": {
+    "h_745ff005454789": {
+      "author": "RodMajors <pro-vana@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_0e3938aaaf8226": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f8ef-d4d4-7f20-add3-20b5aa28c098",
+        "model": "unknown"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    },
+    "s_590ded93c705ab": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1d058-3eaf-7460-97a4-af939e0f3e3f",
+        "model": "unknown"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    },
+    "s_f47557dd079fc0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a238ce-7f7b-7622-b877-822e1b1d30c4",
+        "model": "unknown"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}
