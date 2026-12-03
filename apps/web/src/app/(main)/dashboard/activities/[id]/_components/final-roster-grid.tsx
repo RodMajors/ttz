@@ -68,7 +68,7 @@ export function FinalRosterGrid({ signups, myUserId }: { signups: ActivitySignup
               <span className="text-sm text-muted-foreground">{members.length}</span>
             </div>
             {members.length ? (
-              <div className="grid grid-cols-2 justify-items-center gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,7rem))] justify-center gap-x-4 gap-y-7">
                 {members.map((signup) => (
                   <RosterCharacter key={signup.id} signup={signup} isOwn={signup.userId === myUserId} />
                 ))}

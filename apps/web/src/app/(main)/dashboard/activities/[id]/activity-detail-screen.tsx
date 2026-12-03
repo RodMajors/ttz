@@ -1492,7 +1492,11 @@ function SignupRoster({
             paginationResetKey={`${statusFilter}:${classFilter}:${roleFilter}`}
             toolbarContent={
               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as SignupStatus | "ALL")}>
+                <Select
+                  value={statusFilter}
+                  onValueChange={(value) => setStatusFilter(value as SignupStatus | "ALL")}
+                  className="w-auto"
+                >
                   <SelectTrigger aria-label="按报名状态筛选" className="w-36 shrink-0 cursor-pointer">
                     <SelectValue placeholder="全部状态" />
                   </SelectTrigger>
@@ -1525,6 +1529,7 @@ function SignupRoster({
                 <Select
                   value={classFilter === "ALL" ? "ALL" : String(classFilter)}
                   onValueChange={(value) => setClassFilter(value === "ALL" ? "ALL" : Number(value))}
+                  className="w-auto"
                 >
                   <SelectTrigger aria-label="按职业筛选" className="w-36 shrink-0 cursor-pointer">
                     <SelectValue placeholder="全部职业" />
@@ -1541,7 +1546,11 @@ function SignupRoster({
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-                <Select value={roleFilter} onValueChange={(value) => setRoleFilter(value as Role | "ALL")}>
+                <Select
+                  value={roleFilter}
+                  onValueChange={(value) => setRoleFilter(value as Role | "ALL")}
+                  className="w-auto"
+                >
                   <SelectTrigger aria-label="按职责筛选" className="w-32 shrink-0 cursor-pointer">
                     <SelectValue placeholder="全部职责" />
                   </SelectTrigger>
