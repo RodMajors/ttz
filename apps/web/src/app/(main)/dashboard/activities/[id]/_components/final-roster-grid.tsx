@@ -130,13 +130,6 @@ function RosterCharacter({ signup }: { signup: SignupWithCharacter }) {
     <HoverCard openDelay={80} closeDelay={80}>
       <HoverCardTrigger asChild>
         <div className="flex w-28 flex-col items-center gap-1.5 text-center">
-          {signup.status === "BENCH" ? (
-            <Badge className="border-amber-600/30 bg-amber-600/10 text-amber-800 dark:border-amber-300/30 dark:bg-amber-300/10 dark:text-amber-200">
-              替补
-            </Badge>
-          ) : (
-            <span className="h-5" aria-hidden="true" />
-          )}
           <a
             href={wclUrl}
             target="_blank"
@@ -144,6 +137,11 @@ function RosterCharacter({ signup }: { signup: SignupWithCharacter }) {
             className="group flex w-full flex-col items-center gap-2 rounded-lg px-2 py-1 text-center outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="relative block size-16 shrink-0">
+              {signup.status === "BENCH" ? (
+                <Badge className="pointer-events-none absolute left-1/2 top-1 z-10 -translate-x-1/2 -translate-y-1/2 border-amber-600/30 bg-amber-600/10 text-amber-800 dark:border-amber-300/30 dark:bg-amber-300/10 dark:text-amber-200">
+                  替补
+                </Badge>
+              ) : null}
               <span
                 className="absolute inset-0 rounded-full border-2 bg-background p-1 shadow-sm transition-transform group-hover:scale-105"
                 style={{ borderColor: character.classColor ?? "var(--border)" }}
