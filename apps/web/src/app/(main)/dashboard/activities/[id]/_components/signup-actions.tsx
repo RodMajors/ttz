@@ -1,31 +1,24 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   type ActivitySignup,
+  type ActivitySignupEvent,
   activityIdResultSchema,
   activitySignupHistorySchema,
-  signupDecisionSchema,
 } from "@ttz/contracts";
 import { formatTtzDateTime } from "@ttz/time";
 import { Check, History, RotateCcw, UsersRound } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import type { z } from "zod";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/app-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/app-dialog";
+import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { UserIdentity } from "@/components/user-identity";
 import { apiRequest } from "@/lib/api-client";
 
 const signupStatusLabels: Record<ActivitySignup["status"], string> = {
@@ -64,16 +57,14 @@ export function SignupActions({
   canManage: boolean;
   onChanged: () => Promise<void>;
 }) {
-  const [reasonAction, setReasonAction] = useState<"SET_SUBSTITUTE" | "REOPEN" | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const mutation = useMutation({
-    mutationFn: (body: z.infer<typeof signupDecisionSchema>) =>
+    mutationFn: (body: { action: "CONFIRM" | "SET_SUBSTITUTE" | "REOPEN"; orderIndex: number }) =>
       apiRequest(`/activities/${activityId}/signups/${signup.id}/decision`, activityIdResultSchema, {
         method: "POST",
         body: JSON.stringify(body),
       }),
     onSuccess: async (_result, body) => {
-      setReasonAction(null);
       toast.success(
         body.action === "CONFIRM" ? "已确认出战" : body.action === "SET_SUBSTITUTE" ? "已调整为替补" : "已恢复报名意图",
       );
@@ -133,12 +124,12 @@ export function SignupActions({
               size="icon-sm"
               aria-label="调整为替补"
               disabled={mutation.isPending}
-              onClick={() => setReasonAction("SET_SUBSTITUTE")}
+              onClick={() => mutation.mutate({ action: "SET_SUBSTITUTE", orderIndex: signup.orderIndex })}
             >
               <UsersRound />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>调整为替补（需填写原因）</TooltipContent>
+          <TooltipContent>调整为替补</TooltipContent>
         </Tooltip>
       ) : null}
       {canReopen ? (
@@ -150,90 +141,16 @@ export function SignupActions({
               size="icon-sm"
               aria-label="撤销确认"
               disabled={mutation.isPending}
-              onClick={() => setReasonAction("REOPEN")}
+              onClick={() => mutation.mutate({ action: "REOPEN", orderIndex: signup.orderIndex })}
             >
               <RotateCcw />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>撤销确认并恢复原意图（需填写原因）</TooltipContent>
+          <TooltipContent>撤销确认并恢复原意图</TooltipContent>
         </Tooltip>
       ) : null}
       <SignupHistoryDialog activityId={activityId} signup={signup} open={historyOpen} onOpenChange={setHistoryOpen} />
-      {reasonAction ? (
-        <DecisionReasonDialog
-          signup={signup}
-          action={reasonAction}
-          pending={mutation.isPending}
-          open
-          onOpenChange={(open) => {
-            if (!open) setReasonAction(null);
-          }}
-          onSubmit={(reason) => mutation.mutate({ action: reasonAction, reason, orderIndex: signup.orderIndex })}
-        />
-      ) : null}
     </div>
-  );
-}
-
-function DecisionReasonDialog({
-  signup,
-  action,
-  open,
-  pending,
-  onOpenChange,
-  onSubmit,
-}: {
-  signup: ActivitySignup;
-  action: "SET_SUBSTITUTE" | "REOPEN";
-  open: boolean;
-  pending: boolean;
-  onOpenChange: (open: boolean) => void;
-  onSubmit: (reason: string) => void;
-}) {
-  const [error, setError] = useState<string>();
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const reason = String(form.get("reason") ?? "").trim();
-    const parsed = signupDecisionSchema.safeParse({ action, reason, orderIndex: signup.orderIndex });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "请填写有效的操作原因");
-      return;
-    }
-    setError(undefined);
-    onSubmit(reason);
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{action === "SET_SUBSTITUTE" ? "调整为替补" : "撤销确认"}</DialogTitle>
-          <DialogDescription>
-            {action === "SET_SUBSTITUTE"
-              ? `填写将 ${signup.memberName} 调整为替补的原因。`
-              : `撤销确认后，将恢复 ${signupIntentLabels[signup.signupIntent]} 对应的报名状态。请填写原因。`}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit}>
-          <Field>
-            <FieldLabel htmlFor={`decision-reason-${signup.id}`}>操作原因</FieldLabel>
-            <Textarea id={`decision-reason-${signup.id}`} name="reason" maxLength={255} required />
-            {error ? <FieldDescription className="text-destructive">{error}</FieldDescription> : null}
-          </Field>
-          <DialogFooter className="mt-4">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              返回
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? <Spinner data-icon="inline-start" /> : null}
-              确认操作
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -253,10 +170,65 @@ function SignupHistoryDialog({
     queryFn: () => apiRequest(`/activities/${activityId}/signups/${signup.id}/history`, activitySignupHistorySchema),
     enabled: open,
   });
+  const columns: ColumnDef<ActivitySignupEvent>[] = [
+    {
+      accessorKey: "createdAt",
+      header: "时间",
+      cell: ({ row }) => (
+        <time className="whitespace-nowrap font-mono text-xs tabular-nums">
+          {formatTtzDateTime(row.original.createdAt, "yyyy/MM/dd - HH:mm:ss")}
+        </time>
+      ),
+    },
+    {
+      id: "action",
+      accessorFn: (event) => eventActionLabels[event.action],
+      header: "操作",
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap font-medium">{eventActionLabels[row.original.action]}</span>
+      ),
+    },
+    {
+      id: "state",
+      accessorFn: (event) => `${event.fromStatus ?? ""} ${event.toStatus}`,
+      header: "状态变化",
+      enableSorting: false,
+      cell: ({ row }) => {
+        const event = row.original;
+        return (
+          <span className="whitespace-nowrap text-xs">
+            {event.fromStatus
+              ? `${signupIntentLabels[event.fromIntent ?? "SIGNUP"]} · ${signupStatusLabels[event.fromStatus]}`
+              : "初始状态"}
+            {" → "}
+            {signupIntentLabels[event.toIntent]} · {signupStatusLabels[event.toStatus]}
+          </span>
+        );
+      },
+    },
+    {
+      id: "actor",
+      accessorFn: (event) => event.actor.name,
+      header: "操作者",
+      cell: ({ row }) => <UserIdentity user={row.original.actor} />,
+    },
+    {
+      id: "reason",
+      accessorFn: (event) => event.reason ?? "",
+      header: "原因 / 备注",
+      enableSorting: false,
+      cell: ({ row }) =>
+        row.original.reason ? (
+          <span className="block max-w-64 whitespace-pre-wrap break-words text-sm">{row.original.reason}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>{signup.memberName} · 报名操作历史</DialogTitle>
           <DialogDescription>
@@ -272,30 +244,7 @@ function SignupHistoryDialog({
             {history.error.message}
           </p>
         ) : history.data?.length ? (
-          <ol className="flex flex-col gap-3">
-            {history.data.map((event) => (
-              <li key={event.id} className="relative flex gap-3 rounded-lg border bg-muted/20 p-3">
-                <div className="mt-1 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                    <p className="font-medium">{eventActionLabels[event.action]}</p>
-                    <time className="font-mono text-xs text-muted-foreground">
-                      {formatTtzDateTime(event.createdAt, "yyyy/MM/dd - HH:mm:ss")}
-                    </time>
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {event.fromStatus
-                      ? `${signupIntentLabels[event.fromIntent ?? "SIGNUP"]} · ${signupStatusLabels[event.fromStatus]}`
-                      : "无历史状态"}
-                    {" → "}
-                    {signupIntentLabels[event.toIntent]} · {signupStatusLabels[event.toStatus]}
-                    {` · ${event.actor.name}`}
-                  </p>
-                  {event.reason ? <p className="mt-2 whitespace-pre-wrap text-sm">{event.reason}</p> : null}
-                </div>
-              </li>
-            ))}
-          </ol>
+          <DataTable columns={columns} data={history.data} getRowId={(event) => event.id} bordered={false} />
         ) : (
           <Empty className="min-h-40 border">
             <EmptyHeader>

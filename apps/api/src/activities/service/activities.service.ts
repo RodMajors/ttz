@@ -1501,12 +1501,6 @@ export class ActivitiesService {
         const intent = signupCodeToIntent[signup.signupIntent] ?? "SIGNUP";
         return signup.status !== signupStatusToCode[initialSignupStatus(intent)];
       });
-      if (signupsToReopen.length && !input.reopenReason?.trim()) {
-        throw new ConflictException({
-          code: "SIGNUP_REOPEN_REASON_REQUIRED",
-          message: "从最终名单移除成员时必须填写恢复待处理原因",
-        });
-      }
       const now = new Date();
       for (const signup of signupsToReopen) {
         const intent = signupCodeToIntent[signup.signupIntent] ?? "SIGNUP";
@@ -1550,9 +1544,6 @@ export class ActivitiesService {
             code: "SIGNUP_NOT_ELIGIBLE",
             message: "请假、已撤回或已拒绝报名不能进入最终名单",
           });
-        }
-        if (entry.status === "BENCH" && currentStatus !== "BENCH" && !entry.reason?.trim()) {
-          throw new ConflictException({ code: "SIGNUP_SUBSTITUTE_REASON_REQUIRED", message: "安排替补时必须填写原因" });
         }
         const nextStatus = signupStatusToCode[entry.status];
         const characterId = BigInt(entry.characterId);

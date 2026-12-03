@@ -730,18 +730,12 @@ export const signupSchema = z
   });
 export type SignupInput = z.infer<typeof signupSchema>;
 
-export const signupDecisionSchema = z
-  .object({
-    action: z.enum(["CONFIRM", "SET_SUBSTITUTE", "REOPEN"]),
-    reason: z.string().trim().max(255).nullable().optional(),
-    groupNo: z.number().int().min(1).max(8).nullable().optional(),
-    orderIndex: z.number().int().min(0).max(100).default(0),
-  })
-  .superRefine((value, context) => {
-    if (value.action !== "CONFIRM" && !value.reason?.trim()) {
-      context.addIssue({ code: "custom", path: ["reason"], message: "请填写本次调整原因" });
-    }
-  });
+export const signupDecisionSchema = z.object({
+  action: z.enum(["CONFIRM", "SET_SUBSTITUTE", "REOPEN"]),
+  reason: z.string().trim().max(255).nullable().optional(),
+  groupNo: z.number().int().min(1).max(8).nullable().optional(),
+  orderIndex: z.number().int().min(0).max(100).default(0),
+});
 
 export const activitySignupEventSchema = z.object({
   id: idSchema,

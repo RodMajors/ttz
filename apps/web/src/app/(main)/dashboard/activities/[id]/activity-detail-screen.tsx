@@ -13,7 +13,6 @@ import {
   activityBulkConfirmResultSchema,
   activityDetailSchema,
   activityIdResultSchema,
-  activityRosterLockResultSchema,
   characterListSchema,
   type Role,
   type SignupIntent,
@@ -33,8 +32,6 @@ import {
   Copy,
   FileText,
   ListOrdered,
-  Lock,
-  LockOpen,
   MapPinned,
   NotebookPen,
   Pencil,
@@ -631,7 +628,6 @@ function ActivityOverview({ activity, onChanged }: { activity: ActivityDetail; o
       const messages: Record<string, string> = {
         publish: "活动已发布",
         "close-signup": "报名已关闭",
-        finish: "活动已结束",
         cancel: "活动已取消",
       };
       toast.success(messages[path] ?? "活动状态已更新");
@@ -686,14 +682,6 @@ function ActivityOverview({ activity, onChanged }: { activity: ActivityDetail; o
                   label="关闭报名"
                   confirmDescription="关闭后成员将不能再提交或修改报名。"
                   onClick={() => action.mutate("close-signup")}
-                  pending={action.isPending}
-                />
-              ) : null}
-              {activity.status === "PUBLISHED" ? (
-                <ActionConfirmButton
-                  label="结束活动"
-                  confirmDescription="结束活动会锁定本场名单和战术内容，此操作不可撤销。"
-                  onClick={() => action.mutate("finish")}
                   pending={action.isPending}
                 />
               ) : null}
@@ -1263,13 +1251,6 @@ function SignupRoster({
   const [statusFilter, setStatusFilter] = useState<SignupStatus | "ALL">("ALL");
   const [classFilter, setClassFilter] = useState<number | "ALL">("ALL");
   const [roleFilter, setRoleFilter] = useState<Role | "ALL">("ALL");
-  const mutation = useMutation({
-    mutationFn: (path: string) =>
-      apiRequest(`/activities/${activity.id}/roster/${path}`, activityRosterLockResultSchema, {
-        method: "POST",
-      }),
-    onSuccess: onChanged,
-  });
   const allRows = activity.signups
     .filter((signup) => signup.status !== "CANCELLED")
     .sort((left, right) => {
@@ -1314,6 +1295,7 @@ function SignupRoster({
   const visible = finalRosterOnly ? rosterRows : filteredRows;
   const canManageRoster =
     activity.canManage &&
+    !activity.rosterLockedAt &&
     activity.status !== "FINISHED" &&
     activity.status !== "CANCELLED" &&
     activity.lifecycleStatus !== "COMPLETED" &&
@@ -1435,17 +1417,9 @@ function SignupRoster({
             {finalRosterOnly ? "返回报名列表" : "查看最终名单"}
           </Button>
           {canManageRoster ? (
-            <>
-              {!finalRosterOnly ? <BulkConfirmDialog activity={activity} onChanged={onChanged} /> : null}
-              <Button
-                variant="outline"
-                onClick={() => mutation.mutate(activity.rosterLockedAt ? "unlock" : "lock")}
-                disabled={mutation.isPending}
-              >
-                {activity.rosterLockedAt ? <LockOpen data-icon="inline-start" /> : <Lock data-icon="inline-start" />}
-                {activity.rosterLockedAt ? "解锁名单" : "锁定名单"}
-              </Button>
-            </>
+            !finalRosterOnly ? (
+              <BulkConfirmDialog activity={activity} onChanged={onChanged} />
+            ) : null
           ) : null}
         </CardAction>
       </CardHeader>
@@ -1460,12 +1434,6 @@ function SignupRoster({
               </Badge>
             ))}
           </div>
-        ) : null}
-        {mutation.error ? (
-          <Alert variant="destructive">
-            <AlertTitle>名单操作失败</AlertTitle>
-            <AlertDescription>{mutation.error.message}</AlertDescription>
-          </Alert>
         ) : null}
         {finalRosterOnly ? (
           <FinalRosterGrid signups={rosterRows} myUserId={activity.mySignup?.userId ?? null} />
@@ -1485,7 +1453,9 @@ function SignupRoster({
             data={visible}
             getRowId={(signup) => signup.id}
             getRowClassName={(row) =>
-              row.original.userId === activity.mySignup?.userId ? "bg-primary/5 hover:bg-primary/10" : undefined
+              row.original.userId === activity.mySignup?.userId
+                ? "bg-amber-500/10 hover:bg-amber-500/15 dark:bg-amber-300/10 dark:hover:bg-amber-300/15"
+                : undefined
             }
             searchPlaceholder="搜索成员、角色…"
             bordered={false}
@@ -1504,24 +1474,34 @@ function SignupRoster({
                     <SelectGroup>
                       <SelectItem value="ALL">全部状态</SelectItem>
                       <SelectItem value="PENDING" textValue="待确认">
-                        <Clock3 />
-                        待确认
+                        <span className="flex items-center gap-2 whitespace-nowrap">
+                          <Clock3 className="size-4 shrink-0" />
+                          <span>待确认</span>
+                        </span>
                       </SelectItem>
                       <SelectItem value="CONFIRMED" textValue="已确认">
-                        <Check />
-                        已确认
+                        <span className="flex items-center gap-2 whitespace-nowrap">
+                          <Check className="size-4 shrink-0" />
+                          <span>已确认</span>
+                        </span>
                       </SelectItem>
                       <SelectItem value="BENCH" textValue="替补">
-                        <UsersRound />
-                        替补
+                        <span className="flex items-center gap-2 whitespace-nowrap">
+                          <UsersRound className="size-4 shrink-0" />
+                          <span>替补</span>
+                        </span>
                       </SelectItem>
                       <SelectItem value="LEAVE" textValue="请假">
-                        <CalendarOff />
-                        请假
+                        <span className="flex items-center gap-2 whitespace-nowrap">
+                          <CalendarOff className="size-4 shrink-0" />
+                          <span>请假</span>
+                        </span>
                       </SelectItem>
                       <SelectItem value="REJECTED" textValue="已拒绝">
-                        <X />
-                        已拒绝
+                        <span className="flex items-center gap-2 whitespace-nowrap">
+                          <X className="size-4 shrink-0" />
+                          <span>已拒绝</span>
+                        </span>
                       </SelectItem>
                     </SelectGroup>
                   </SelectContent>
@@ -1539,8 +1519,12 @@ function SignupRoster({
                       <SelectItem value="ALL">全部职业</SelectItem>
                       {classOptions.map((entry) => (
                         <SelectItem key={entry.id} value={String(entry.id)} textValue={entry.name}>
-                          {entry.iconUrl ? <GameIcon src={entry.iconUrl} className="size-4 rounded-sm" /> : null}
-                          <ClassAccent color={entry.color}>{entry.name}</ClassAccent>
+                          <span className="flex items-center gap-2 whitespace-nowrap">
+                            {entry.iconUrl ? (
+                              <GameIcon src={entry.iconUrl} className="size-4 shrink-0 rounded-sm" />
+                            ) : null}
+                            <ClassAccent color={entry.color}>{entry.name}</ClassAccent>
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectGroup>
@@ -1559,8 +1543,10 @@ function SignupRoster({
                       <SelectItem value="ALL">全部职责</SelectItem>
                       {(["TANK", "HEALER", "MELEE", "RANGED"] as const).map((role) => (
                         <SelectItem key={role} value={role} textValue={roleLabels[role]}>
-                          <RoleIcon role={role} />
-                          {roleLabels[role]}
+                          <span className="flex items-center gap-2 whitespace-nowrap">
+                            <RoleIcon role={role} />
+                            <span>{roleLabels[role]}</span>
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectGroup>
