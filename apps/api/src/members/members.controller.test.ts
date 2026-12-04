@@ -173,15 +173,26 @@ describe("MembersController current-state settings", () => {
   });
 
   it("records the administrator assigning a current identity-group label", async () => {
-    const upsert = vi.fn().mockResolvedValue({ id: 8n });
-    const controller = createController({ guildGroupMember: { upsert } });
+    const transaction = {
+      guildGroupMember: {
+        createMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ id: 8n }),
+      },
+      guildGroupMembershipHistory: { create: vi.fn().mockResolvedValue({ id: 9n }) },
+    };
+    const prisma = {
+      $transaction: vi.fn(async (callback: (tx: typeof transaction) => Promise<unknown>) => callback(transaction)),
+    };
+    const controller = createController(prisma);
 
     await controller.addToGroup(member(), "4", { userId: "7" });
 
-    expect(upsert).toHaveBeenCalledWith({
-      where: { groupId_userId: { groupId: 4n, userId: 7n } },
-      create: { groupId: 4n, userId: 7n, addedBy: 3n },
-      update: {},
+    expect(transaction.guildGroupMember.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ groupId: 4n, userId: 7n, addedBy: 3n })],
+      skipDuplicates: true,
+    });
+    expect(transaction.guildGroupMembershipHistory.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ groupId: 4n, userId: 7n, addedBy: 3n }),
     });
   });
 });

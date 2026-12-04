@@ -19,8 +19,9 @@ import {
   attendanceRecordListSchema,
   attendanceSummarySchema,
   idSchema,
+  progressPlanAttendanceSummarySchema,
 } from "@ttz/contracts";
-import { CurrentUser } from "../auth/auth.decorators";
+import { CurrentUser, MinPrivilege } from "../auth/auth.decorators";
 import type { AuthUser } from "../auth/auth.types";
 import { API_ERROR_ENVELOPE, apiSuccessResponse, toOpenApiSchema } from "../common/openapi";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
@@ -58,6 +59,19 @@ export class AttendanceController {
       from: query.from ? new Date(query.from) : undefined,
       to: query.to ? new Date(query.to) : undefined,
     });
+  }
+
+  @Get("raid-progress/plans/:id/attendance-summary")
+  @MinPrivilege(1)
+  @ApiOperation({
+    summary: "查询进度计划报名率与 WCL 出勤率",
+    description:
+      "报名率按每场活动截止成员快照计算；WCL 历史场次按当前关联身份组成员回算，并返回成员×活动与成员×去重场次明细矩阵。",
+  })
+  @ApiParam({ name: "id", description: "进度计划 ID" })
+  @apiSuccessResponse(200, toOpenApiSchema(progressPlanAttendanceSummarySchema), "总体报名和出勤统计及成员明细矩阵")
+  progressPlanSummary(@Param("id", new ZodValidationPipe(idSchema)) id: string) {
+    return this.attendance.progressPlanSummary(BigInt(id));
   }
 
   @Get("activities/:id/attendance")

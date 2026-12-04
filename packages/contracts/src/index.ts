@@ -654,6 +654,8 @@ export const guildGroupSchema = z.object({
   description: z.string().nullable(),
   isActive: z.boolean(),
   sort: z.number().int(),
+  wclGuildTagId: z.number().int().positive().nullable(),
+  progressPlanIds: z.array(idSchema),
 });
 export const guildGroupListSchema = z.array(guildGroupSchema);
 export const memberListSchema = z.object({
@@ -694,6 +696,8 @@ export const guildGroupInputSchema = z.object({
   description: z.string().trim().max(255).nullable().optional(),
   isActive: z.boolean().default(true),
   sort: z.number().int().min(-1000).max(1000).default(0),
+  wclGuildTagId: z.number().int().positive().nullable().optional(),
+  progressPlanIds: z.array(idSchema).default([]),
 });
 export type GuildGroupInput = z.infer<typeof guildGroupInputSchema>;
 export const guildGroupUpdateSchema = guildGroupInputSchema.partial();
@@ -790,8 +794,9 @@ export type AttendanceBatchInput = z.infer<typeof attendanceBatchSchema>;
 
 export const attendanceSummarySchema = z.object({
   activityCount: z.number().int().nonnegative(),
+  attendanceKnownCount: z.number().int().nonnegative(),
   effectiveCount: z.number().int().nonnegative(),
-  rate: z.number().min(0).max(1),
+  rate: z.number().min(0).max(1).nullable(),
   counts: z.record(attendanceStatusSchema, z.number().int().nonnegative()),
   activities: z.array(
     z.object({
@@ -803,6 +808,82 @@ export const attendanceSummarySchema = z.object({
   ),
 });
 export type AttendanceSummary = z.infer<typeof attendanceSummarySchema>;
+
+export const progressPlanAttendanceSummarySchema = z.object({
+  planId: idSchema,
+  planName: z.string(),
+  activityCount: z.number().int().nonnegative(),
+  eligibleCount: z.number().int().nonnegative(),
+  signupCount: z.number().int().nonnegative(),
+  leaveCount: z.number().int().nonnegative(),
+  notSignedUpCount: z.number().int().nonnegative(),
+  signupRate: z.number().min(0).max(1).nullable(),
+  attendanceKnownCount: z.number().int().nonnegative(),
+  effectiveAttendanceCount: z.number().int().nonnegative(),
+  attendanceRate: z.number().min(0).max(1).nullable(),
+  wclReportCount: z.number().int().nonnegative(),
+  wclSessionCount: z.number().int().nonnegative(),
+  wclExpectedMemberCount: z.number().int().nonnegative(),
+  wclObservedMemberCount: z.number().int().nonnegative(),
+  wclEffectiveAttendanceCount: z.number().int().nonnegative(),
+  wclBenchCount: z.number().int().nonnegative(),
+  wclAbsentCount: z.number().int().nonnegative(),
+  wclAttendanceRate: z.number().min(0).max(1).nullable(),
+  activities: z.array(
+    z.object({
+      activityId: idSchema,
+      activityName: z.string(),
+      beginAt: isoDateTimeSchema,
+      snapshotAt: isoDateTimeSchema,
+      eligibleCount: z.number().int().nonnegative(),
+      signupCount: z.number().int().nonnegative(),
+      leaveCount: z.number().int().nonnegative(),
+      notSignedUpCount: z.number().int().nonnegative(),
+      signupRate: z.number().min(0).max(1).nullable(),
+      attendanceKnownCount: z.number().int().nonnegative(),
+      effectiveAttendanceCount: z.number().int().nonnegative(),
+      attendanceRate: z.number().min(0).max(1).nullable(),
+    }),
+  ),
+  signupMatrix: z.object({
+    activities: z.array(
+      z.object({
+        activityId: idSchema,
+        activityName: z.string(),
+        beginAt: isoDateTimeSchema,
+      }),
+    ),
+    members: z.array(
+      z.object({
+        member: publicMemberSummarySchema,
+        eligibleCount: z.number().int().nonnegative(),
+        signupCount: z.number().int().nonnegative(),
+        signupRate: z.number().min(0).max(1).nullable(),
+        activities: z.array(z.enum(["SIGNUP", "SUBSTITUTE", "LEAVE", "NOT_SIGNED_UP"]).nullable()),
+      }),
+    ),
+  }),
+  wclMatrix: z.object({
+    sessions: z.array(
+      z.object({
+        startedAt: isoDateTimeSchema,
+        reportCodes: z.array(z.string()),
+      }),
+    ),
+    members: z.array(
+      z.object({
+        member: publicMemberSummarySchema,
+        expectedCount: z.number().int().nonnegative(),
+        attendedCount: z.number().int().nonnegative(),
+        benchCount: z.number().int().nonnegative(),
+        absentCount: z.number().int().nonnegative(),
+        attendanceRate: z.number().min(0).max(1).nullable(),
+        sessions: z.array(z.enum(["PRESENT", "BENCH", "ABSENT"])),
+      }),
+    ),
+  }),
+});
+export type ProgressPlanAttendanceSummary = z.infer<typeof progressPlanAttendanceSummarySchema>;
 
 export const attendanceQuerySchema = z.object({
   memberId: idSchema.optional(),
@@ -927,6 +1008,60 @@ export const wclReportDetailSchema = wclReportSummarySchema.extend({
   ),
 });
 export type WclReportDetail = z.infer<typeof wclReportDetailSchema>;
+
+export const wclActivityAttendancePreviewSchema = z.object({
+  activityId: idSchema,
+  activityName: z.string(),
+  zoneId: z.number().int(),
+  scannedPages: z.number().int().nonnegative(),
+  scanLimitReached: z.boolean(),
+  reports: z.array(
+    z.object({
+      reportCode: z.string(),
+      imported: z.boolean(),
+      attendanceFound: z.boolean(),
+      matchedPlayerCount: z.number().int().nonnegative(),
+    }),
+  ),
+  duplicateReportGroups: z.array(z.array(z.string()).min(2)),
+  suggestions: z.array(
+    z.object({
+      userId: idSchema,
+      memberName: z.string(),
+      characterId: idSchema,
+      characterName: z.string(),
+      realm: z.string(),
+      status: z.enum(["PRESENT", "BENCH"]),
+      reportCodes: z.array(z.string()),
+      sourceReportCode: z.string(),
+      manuallyConfirmed: z.boolean(),
+      existingStatus: attendanceStatusSchema.nullable(),
+    }),
+  ),
+  unmatchedPlayers: z.array(
+    z.object({
+      reportCode: z.string(),
+      name: z.string(),
+      className: z.string(),
+      presence: z.union([z.literal(1), z.literal(2)]),
+      reason: z.enum(["UNMAPPED", "AMBIGUOUS", "CLASS_MISMATCH"]),
+    }),
+  ),
+});
+export type WclActivityAttendancePreview = z.infer<typeof wclActivityAttendancePreviewSchema>;
+export const applyWclActivityAttendanceSchema = z.object({
+  statuses: z
+    .array(
+      z.object({
+        userId: idSchema,
+        status: z.enum(["PRESENT", "BENCH"]),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+export type ApplyWclActivityAttendanceInput = z.infer<typeof applyWclActivityAttendanceSchema>;
+export const applyWclActivityAttendanceResultSchema = z.object({ applied: z.number().int().nonnegative() });
 
 export const siteSettingKeySchema = z.enum(["guild_profile", "recruitment", "contact", "tool_links"]);
 export const siteSettingSchema = z.object({ key: siteSettingKeySchema, value: z.record(z.string(), z.unknown()) });

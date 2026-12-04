@@ -1,8 +1,28 @@
-import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { type ApplyWclSuggestionsInput, attendanceStatusSchema, type WclActorMappingInput } from "@ttz/contracts";
+import {
+  BadGatewayException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from "@nestjs/common";
+import {
+  type ApplyWclActivityAttendanceInput,
+  type ApplyWclSuggestionsInput,
+  type AttendanceStatus,
+  attendanceStatusSchema,
+  type WclActivityAttendancePreview,
+  type WclActorMappingInput,
+} from "@ttz/contracts";
+import {
+  groupReportsBySharedFightEvidence,
+  WarcraftLogsClient,
+  type WclGuildAttendancePlayer,
+} from "@ttz/warcraft-logs";
 import { attendanceCodeToStatus, attendanceStatusToCode } from "../activities/activity.constants";
 import type { AuthUser } from "../auth/auth.types";
 import { PrismaService } from "../database/prisma.service";
+import { WCL_CLIENT } from "./wcl-client.provider";
 import { WclQueueService } from "./wcl-queue.service";
 
 const REPORT_REGION = "CN";
@@ -12,10 +32,15 @@ const MANAGE_ACTIVITY_PRIVILEGE = 1;
 /** WCL 报告导入、角色匹配及出勤建议应用用例。 */
 @Injectable()
 export class WclReportsService {
+  private readonly wcl: Pick<WarcraftLogsClient, "getGuildAttendancePage">;
+
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(WclQueueService) private readonly queue: WclQueueService,
-  ) {}
+    @Optional() @Inject(WCL_CLIENT) wcl?: Pick<WarcraftLogsClient, "getGuildAttendancePage">,
+  ) {
+    this.wcl = wcl ?? new WarcraftLogsClient(process.env.WCL_CLIENT_ID ?? "", process.env.WCL_CLIENT_SECRET ?? "");
+  }
 
   /** 登记或重新排队导入活动报告。
    *
@@ -50,6 +75,399 @@ export class WclReportsService {
     await this.requireManageableActivity(activityId, user);
     const reports = await this.prisma.wclReport.findMany({ where: { activityId }, orderBy: { createdAt: "desc" } });
     return reports.map(serializeReportSummary);
+  }
+
+  /** 依据活动已关联的 WCL 报告生成去重后的出勤预览。
+   *
+   * @param activityId 活动主键。
+   * @param user 当前负责人或管理员。
+   * @returns 按 TTZ 成员去重的出勤建议、未匹配玩家以及与团本进度 Pull 证据重合的报告组。
+   * @throws NotFoundException 活动不存在或当前用户无管理权限。
+   * @throws ConflictException 活动未结束、未启用出勤统计或不是团本进度活动。
+   * @throws BadGatewayException WCL 公会出勤 API 不可用。
+   * @remarks 只扫描活动已登记且导入成功的 report code；不同报告中匹配到同一用户的记录合并，PRESENT 优先于 BENCH，人工确认出勤只标记不覆盖。
+   */
+  async activityAttendancePreview(activityId: bigint, user: AuthUser): Promise<WclActivityAttendancePreview> {
+    const activity = await this.prisma.activity.findFirst({
+      where: { id: activityId, isDeleted: 0 },
+      select: {
+        id: true,
+        name: true,
+        creator: true,
+        status: true,
+        attendanceEnabled: true,
+        signupSnapshotCompletedAt: true,
+        typeDefinition: { select: { code: true } },
+        activity_raid_ext: {
+          select: {
+            progress_plan_id: true,
+            raids: { select: { wclZoneId: true } },
+            progressPlan: { select: { raid: { select: { wclZoneId: true } } } },
+          },
+        },
+      },
+    });
+    if (!activity || (activity.creator !== user.id && user.privilege < MANAGE_ACTIVITY_PRIVILEGE)) {
+      throw new NotFoundException({ code: "ACTIVITY_NOT_FOUND", message: "活动不存在" });
+    }
+    if (activity.status !== 2 || activity.attendanceEnabled !== 1 || activity.typeDefinition.code !== "raid_progress") {
+      throw new ConflictException({
+        code: "ATTENDANCE_NOT_ALLOWED",
+        message: "只有已结束且启用出勤统计的团本进度活动可以生成 WCL 出勤预览",
+      });
+    }
+
+    const zoneId =
+      activity.activity_raid_ext?.progressPlan?.raid.wclZoneId ??
+      activity.activity_raid_ext?.raids.wclZoneId ??
+      Number(process.env.WCL_RAID_ZONE_ID ?? 53);
+    const reports = await this.prisma.wclReport.findMany({
+      where: { activityId },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, reportCode: true, status: true },
+    });
+    const reportCodes = reports.map((report) => report.reportCode);
+    const reportByCode = new Map(reports.map((report) => [report.reportCode, report]));
+    if (!reports.length) {
+      return {
+        activityId: activity.id.toString(),
+        activityName: activity.name,
+        zoneId,
+        scannedPages: 0,
+        scanLimitReached: false,
+        reports: [],
+        duplicateReportGroups: [],
+        suggestions: [],
+        unmatchedPlayers: [],
+      };
+    }
+
+    const foundAttendance = new Map<string, { reportCode: string; players: WclGuildAttendancePlayer[] }>();
+    let scannedPages = 0;
+    let page = 1;
+    let hasMorePages = true;
+    const targetCodes = new Set(reports.filter((report) => report.status === 2).map((report) => report.reportCode));
+    const maxPages = 100;
+    try {
+      while (targetCodes.size > 0 && hasMorePages && scannedPages < maxPages) {
+        const result = await this.wcl.getGuildAttendancePage({
+          guildId: Number(process.env.WCL_GUILD_ID ?? 820881),
+          zoneId,
+          page,
+          limit: 25,
+          region: process.env.WCL_REGION === "global" ? "global" : "cn",
+        });
+        scannedPages += 1;
+        for (const report of result.reports) {
+          if (targetCodes.has(report.code)) {
+            foundAttendance.set(report.code, { reportCode: report.code, players: report.players });
+          }
+        }
+        hasMorePages = result.hasMorePages;
+        page += 1;
+        if ([...targetCodes].every((code) => foundAttendance.has(code))) break;
+      }
+    } catch (error) {
+      throw new BadGatewayException({
+        code: "WCL_ATTENDANCE_UNAVAILABLE",
+        message: error instanceof Error ? error.message : "暂时无法读取 WCL 公会出勤数据",
+      });
+    }
+
+    const importedReports = reports.filter((report) => report.status === 2);
+    const importedReportIds = importedReports.map((report) => report.id);
+    const actors = importedReportIds.length
+      ? await this.prisma.wclReportActor.findMany({
+          where: { reportId: { in: importedReportIds } },
+          include: {
+            character: {
+              include: {
+                user: { select: { id: true, name: true, guildNickname: true } },
+                characterClass: { select: { en_name: true, wclSlug: true } },
+              },
+            },
+          },
+        })
+      : [];
+    const actorsByReport = new Map<bigint, typeof actors>();
+    for (const actor of actors) {
+      const current = actorsByReport.get(actor.reportId) ?? [];
+      current.push(actor);
+      actorsByReport.set(actor.reportId, current);
+    }
+
+    type AttendanceCandidate = {
+      userId: string;
+      memberName: string;
+      characterId: string;
+      characterName: string;
+      realm: string;
+      presence: 1 | 2;
+      reportCodes: Set<string>;
+      sourceReportCode: string;
+    };
+    const candidatesByUser = new Map<string, AttendanceCandidate>();
+    const unmatchedPlayers: WclActivityAttendancePreview["unmatchedPlayers"] = [];
+    const matchedCountByReport = new Map<string, number>();
+    for (const [reportCode, attendanceReport] of foundAttendance) {
+      const report = reportByCode.get(reportCode);
+      if (!report) continue;
+      const reportActors = actorsByReport.get(report.id) ?? [];
+      let matchedCount = 0;
+      for (const player of attendanceReport.players) {
+        const nameMatches = reportActors.filter(
+          (actor) => normalizeWclName(actor.actorName) === normalizeWclName(player.name),
+        );
+        const verifiedMatches = nameMatches.flatMap((actor) => {
+          const character = actor.character;
+          if (
+            actor.matchStatus !== 1 ||
+            !character ||
+            !matchesWclClass(player.type, character.characterClass.en_name, character.characterClass.wclSlug)
+          ) {
+            return [];
+          }
+          return [{ character }];
+        });
+        const userMatches = new Map<
+          bigint,
+          { character: (typeof verifiedMatches)[number]["character"]; characterIds: Set<bigint> }
+        >();
+        for (const match of verifiedMatches) {
+          const current = userMatches.get(match.character.user.id);
+          if (current) current.characterIds.add(match.character.id);
+          else
+            userMatches.set(match.character.user.id, {
+              character: match.character,
+              characterIds: new Set([match.character.id]),
+            });
+        }
+        const uniqueUserMatch = [...userMatches.values()][0];
+        const ambiguous =
+          userMatches.size > 1 || (uniqueUserMatch !== undefined && uniqueUserMatch.characterIds.size > 1);
+        if (userMatches.size !== 1 || uniqueUserMatch?.characterIds.size !== 1) {
+          const reason = ambiguous
+            ? "AMBIGUOUS"
+            : nameMatches.some((actor) => actor.matchStatus === 1 && actor.character)
+              ? "CLASS_MISMATCH"
+              : "UNMAPPED";
+          unmatchedPlayers.push({
+            reportCode,
+            name: player.name,
+            className: player.type,
+            presence: player.presence,
+            reason,
+          });
+          continue;
+        }
+        const character = uniqueUserMatch.character;
+        const userId = character.user.id.toString();
+        const memberName = character.user.guildNickname ?? character.user.name ?? "TTZ 成员";
+        const existing = candidatesByUser.get(userId);
+        if (existing) {
+          existing.reportCodes.add(reportCode);
+          if (player.presence === 1) {
+            existing.presence = 1;
+            existing.sourceReportCode = reportCode;
+          }
+          if (player.presence === 1 || existing.presence === 2) {
+            existing.characterId = character.id.toString();
+            existing.characterName = character.name;
+            existing.realm = character.serverName;
+            existing.memberName = memberName;
+          }
+        } else {
+          candidatesByUser.set(userId, {
+            userId,
+            memberName,
+            characterId: character.id.toString(),
+            characterName: character.name,
+            realm: character.serverName,
+            presence: player.presence,
+            reportCodes: new Set([reportCode]),
+            sourceReportCode: reportCode,
+          });
+        }
+        matchedCount += 1;
+      }
+      matchedCountByReport.set(reportCode, matchedCount);
+    }
+
+    const eligibleUserIds = activity.signupSnapshotCompletedAt
+      ? new Set(
+          (
+            await this.prisma.activitySignupSnapshot.findMany({
+              where: { activityId },
+              select: { userId: true },
+            })
+          ).map((snapshot) => snapshot.userId.toString()),
+        )
+      : null;
+    const candidates = [...candidatesByUser.values()].filter(
+      (candidate) => eligibleUserIds === null || eligibleUserIds.has(candidate.userId),
+    );
+    const userIds = candidates.map((candidate) => BigInt(candidate.userId));
+    const currentRecords = userIds.length
+      ? await this.prisma.attendanceRecord.findMany({
+          where: { activityId, userId: { in: userIds } },
+          select: { userId: true, status: true, manuallyConfirmed: true },
+        })
+      : [];
+    const currentByUser = new Map(currentRecords.map((record) => [record.userId.toString(), record]));
+    const progressPlanId = activity.activity_raid_ext?.progress_plan_id;
+    const fightEvidence = progressPlanId
+      ? await this.prisma.wclReportFightEvidence.findMany({
+          where: { reportCode: { in: reportCodes }, attempt: { progressPlanId } },
+          select: { reportCode: true, attemptId: true },
+        })
+      : [];
+    const duplicateReportGroups = groupReportsBySharedFightEvidence(
+      fightEvidence.map((evidence) => ({ reportCode: evidence.reportCode, fightKey: evidence.attemptId.toString() })),
+    );
+
+    return {
+      activityId: activity.id.toString(),
+      activityName: activity.name,
+      zoneId,
+      scannedPages,
+      scanLimitReached: hasMorePages && scannedPages >= maxPages,
+      reports: reports.map((report) => ({
+        reportCode: report.reportCode,
+        imported: report.status === 2,
+        attendanceFound: foundAttendance.has(report.reportCode),
+        matchedPlayerCount: matchedCountByReport.get(report.reportCode) ?? 0,
+      })),
+      duplicateReportGroups,
+      suggestions: candidates
+        .sort((left, right) => left.memberName.localeCompare(right.memberName, "zh-CN"))
+        .map((candidate) => {
+          const current = currentByUser.get(candidate.userId);
+          return {
+            userId: candidate.userId,
+            memberName: candidate.memberName,
+            characterId: candidate.characterId,
+            characterName: candidate.characterName,
+            realm: candidate.realm,
+            status: candidate.presence === 1 ? "PRESENT" : "BENCH",
+            reportCodes: [...candidate.reportCodes].sort(),
+            sourceReportCode: candidate.sourceReportCode,
+            manuallyConfirmed: current?.manuallyConfirmed ?? false,
+            existingStatus: current ? (attendanceCodeToStatus[current.status] ?? "UNKNOWN") : null,
+          };
+        }),
+      unmatchedPlayers,
+    };
+  }
+
+  /** 应用活动级去重后的 WCL 出勤建议。
+   *
+   * @param activityId 活动主键。
+   * @param statuses 成员出勤建议；仅允许正常出勤或替补，可在应用前调整。
+   * @param user 当前负责人或管理员。
+   * @returns 写入出勤记录的成员数量。
+   * @throws ConflictException 成员不在最终出勤记录中、重复提交或记录已人工确认。
+   * @remarks 会重新读取 WCL 预览以校验用户/角色映射；同一活动多个报告中的同一成员只应用一次，数据库变更与建议应用标记在同一事务中。
+   */
+  async applyActivityAttendanceSuggestions(activityId: bigint, input: ApplyWclActivityAttendanceInput, user: AuthUser) {
+    const requested = input.statuses;
+    const userIds = requested.map((item) => BigInt(item.userId));
+    if (new Set(userIds.map(String)).size !== userIds.length) {
+      throw new ConflictException({ code: "DUPLICATE_ATTENDANCE_USER", message: "同一成员不能重复登记" });
+    }
+    const preview = await this.activityAttendancePreview(activityId, user);
+    const suggestionsByUser = new Map(preview.suggestions.map((suggestion) => [suggestion.userId, suggestion]));
+    const selected = requested.map((item) => {
+      const suggestion = suggestionsByUser.get(item.userId);
+      if (!suggestion) {
+        throw new ConflictException({
+          code: "WCL_ATTENDANCE_SUGGESTION_INVALID",
+          message: "所选成员不在当前活动的去重 WCL 出勤建议中，请刷新后重试",
+        });
+      }
+      if (suggestion.manuallyConfirmed) {
+        throw new ConflictException({
+          code: "MANUAL_ATTENDANCE_PROTECTED",
+          message: `${suggestion.memberName} 的出勤已人工确认，不能应用 WCL 建议`,
+        });
+      }
+      return { userId: BigInt(item.userId), status: item.status as AttendanceStatus, suggestion };
+    });
+    const reports = await this.prisma.wclReport.findMany({
+      where: { activityId, reportCode: { in: [...new Set(selected.flatMap((item) => item.suggestion.reportCodes))] } },
+      select: { id: true, reportCode: true },
+    });
+    const reportIdByCode = new Map(reports.map((report) => [report.reportCode, report.id]));
+    const now = new Date();
+    await this.prisma.$transaction(async (transaction) => {
+      for (const item of selected) {
+        const current = await transaction.attendanceRecord.findUnique({
+          where: { activityId_userId: { activityId, userId: item.userId } },
+          select: { manuallyConfirmed: true },
+        });
+        if (!current) {
+          throw new ConflictException({
+            code: "ATTENDANCE_RECORD_MISSING",
+            message: `${item.suggestion.memberName} 不在活动结束时的出勤名单中`,
+          });
+        }
+        if (current.manuallyConfirmed) {
+          throw new ConflictException({
+            code: "MANUAL_ATTENDANCE_PROTECTED",
+            message: `${item.suggestion.memberName} 的出勤已人工确认，不能应用 WCL 建议`,
+          });
+        }
+        const sourceReportCode = item.suggestion.sourceReportCode;
+        const sourceReportId = sourceReportCode ? reportIdByCode.get(sourceReportCode) : undefined;
+        if (!sourceReportId) {
+          throw new ConflictException({
+            code: "WCL_ATTENDANCE_REPORT_MISSING",
+            message: "WCL 出勤来源报告已不在活动报告列表中，请重新生成预览",
+          });
+        }
+        const attendanceUpdate = await transaction.attendanceRecord.updateMany({
+          where: { activityId, userId: item.userId, manuallyConfirmed: false },
+          data: {
+            characterId: BigInt(item.suggestion.characterId),
+            characterNameSnapshot: item.suggestion.characterName,
+            realmSnapshot: item.suggestion.realm,
+            wclReportId: sourceReportId,
+            status: attendanceStatusToCode[item.status],
+            source: 1,
+            recordedBy: user.id,
+            recordedAt: now,
+            manuallyConfirmed: false,
+          },
+        });
+        if (!attendanceUpdate.count) {
+          throw new ConflictException({
+            code: "MANUAL_ATTENDANCE_PROTECTED",
+            message: `${item.suggestion.memberName} 的出勤已人工确认，不能应用 WCL 建议`,
+          });
+        }
+        for (const reportCode of item.suggestion.reportCodes) {
+          const reportId = reportIdByCode.get(reportCode);
+          if (!reportId) continue;
+          await transaction.wclAttendanceSuggestion.upsert({
+            where: { reportId_userId: { reportId, userId: item.userId } },
+            create: {
+              reportId,
+              userId: item.userId,
+              characterId: BigInt(item.suggestion.characterId),
+              status: attendanceStatusToCode[item.status],
+              appliedAt: now,
+              appliedBy: user.id,
+            },
+            update: {
+              characterId: BigInt(item.suggestion.characterId),
+              status: attendanceStatusToCode[item.status],
+              appliedAt: now,
+              appliedBy: user.id,
+            },
+          });
+        }
+      }
+    });
+    return { applied: selected.length };
   }
 
   async get(reportId: bigint, user: AuthUser) {
@@ -228,4 +646,13 @@ function serializeReportSummary(report: {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function normalizeWclName(value: string) {
+  return value.trim().toLocaleLowerCase("en-US");
+}
+
+function matchesWclClass(playerClass: string, className: string | null, classSlug: string | null) {
+  const normalized = normalizeWclName(playerClass);
+  return [className, classSlug].some((value) => value != null && normalizeWclName(value) === normalized);
 }

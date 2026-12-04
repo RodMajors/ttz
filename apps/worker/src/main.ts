@@ -3,7 +3,14 @@ import { PrismaClient } from "@ttz/database";
 import { WarcraftLogsClient } from "@ttz/warcraft-logs";
 import { Queue, Worker } from "bullmq";
 import IORedis from "ioredis";
+import {
+  linkFinishedActivitiesToWclReports,
+  runActivityAttendancePoll,
+  runActivityMaintenance,
+  syncGuildAttendanceForPlans,
+} from "./activity-maintenance";
 import { syncGuildRaidProgress } from "./raid-progress-sync";
+import { matchVerifiedWclActor } from "./wcl-character-matching";
 
 const redisUrl = process.env.REDIS_URL;
 if (process.env.REDIS_ENABLED !== "true") {
@@ -16,7 +23,14 @@ const connection = new IORedis(redisUrl, { maxRetriesPerRequest: null });
 const prisma = new PrismaClient();
 const wcl = new WarcraftLogsClient(process.env.WCL_CLIENT_ID ?? "", process.env.WCL_CLIENT_SECRET ?? "");
 const progressQueue = new Queue("ttz-raid-progress", { connection });
+const importQueue = new Queue("ttz-wcl-import", { connection });
+const activityMaintenanceQueue = new Queue("ttz-activity-maintenance", { connection });
 const env = parseEnv(process.env);
+const targetedWclActivityId = process.env.TTZ_WCL_ACTIVITY_ID ? BigInt(process.env.TTZ_WCL_ACTIVITY_ID) : undefined;
+const targetedWclPlanId = process.env.TTZ_WCL_PLAN_ID ? BigInt(process.env.TTZ_WCL_PLAN_ID) : undefined;
+if (targetedWclActivityId && targetedWclPlanId) {
+  throw new Error("Set only one of TTZ_WCL_ACTIVITY_ID or TTZ_WCL_PLAN_ID for a targeted worker run");
+}
 
 const worker = new Worker(
   "ttz-wcl-import",
@@ -29,7 +43,13 @@ const worker = new Worker(
       const imported = await wcl.getReport(report.reportCode);
       const candidateCharacters = await prisma.character.findMany({
         where: { isRetired: 0, user: { isApproved: 1, status: 1 } },
-        select: { id: true, userId: true, name: true, serverName: true, wclId: true },
+        select: {
+          id: true,
+          userId: true,
+          name: true,
+          serverName: true,
+          wclVerificationStatus: true,
+        },
       });
       const previousActors = await prisma.wclReportActor.findMany({
         where: { reportId, matchedBy: { not: null } },
@@ -37,16 +57,9 @@ const worker = new Worker(
       });
       const actors = imported.actors.map((actor) => {
         const previous = previousActors.find((entry) => entry.actorId === BigInt(actor.id));
-        const gameId = actor.gameID;
         const matched = previous
           ? candidateCharacters.find((character) => character.id === previous.characterId)
-          : gameId != null
-            ? candidateCharacters.find((character) => character.wclId === BigInt(gameId))
-            : candidateCharacters.find(
-                (character) =>
-                  normalize(character.name) === normalize(actor.name) &&
-                  normalize(character.serverName) === normalize(actor.server ?? ""),
-              );
+          : matchVerifiedWclActor(actor, candidateCharacters);
         return {
           reportId,
           actorId: BigInt(actor.id),
@@ -115,6 +128,21 @@ const worker = new Worker(
           },
         });
       });
+      try {
+        await activityMaintenanceQueue.add(
+          "refresh-activity-attendance-after-import",
+          { activityId: report.activityId.toString() },
+          {
+            delay: 1000,
+            attempts: 3,
+            backoff: { type: "exponential", delay: 5000 },
+            removeOnComplete: 20,
+            removeOnFail: 100,
+          },
+        );
+      } catch (error) {
+        process.stderr.write(`Unable to queue post-import attendance refresh: ${String(error)}\n`);
+      }
     } catch (error) {
       await prisma.wclReport.update({
         where: { id: reportId },
@@ -157,8 +185,44 @@ const progressWorker = new Worker(
   { connection, concurrency: 1, autorun: false },
 );
 
-void startProgressWorker().catch((error: unknown) => {
-  process.stderr.write(`Unable to start raid progress worker: ${String(error)}\n`);
+const activityMaintenanceWorker = new Worker(
+  "ttz-activity-maintenance",
+  async (job) => {
+    if (targetedWclPlanId) {
+      if (String(job.data.planId ?? "") !== targetedWclPlanId.toString()) {
+        return { skipped: true, reason: "targeted-wcl-plan-mode" };
+      }
+      const reportCount = await syncGuildAttendanceForPlans(prisma, wcl, env, new Date(), targetedWclPlanId);
+      const linkedReportCount = await linkFinishedActivitiesToWclReports(prisma, new Date(), targetedWclPlanId);
+      return { reportCount, linkedReportCount };
+    }
+    if (targetedWclActivityId) {
+      if (String(job.data.activityId ?? "") !== targetedWclActivityId.toString()) {
+        return { skipped: true, reason: "targeted-wcl-activity-mode" };
+      }
+      return runActivityAttendancePoll(prisma, wcl, env, targetedWclActivityId);
+    }
+    return runActivityMaintenance(
+      prisma,
+      wcl,
+      env,
+      new Date(),
+      job.data.activityId ? BigInt(job.data.activityId as string) : undefined,
+    );
+  },
+  { connection, concurrency: 1 },
+);
+
+if (!targetedWclActivityId && !targetedWclPlanId) {
+  void startProgressWorker().catch((error: unknown) => {
+    process.stderr.write(`Unable to start raid progress worker: ${String(error)}\n`);
+    process.exitCode = 1;
+    void shutdown();
+  });
+}
+
+void startActivityMaintenanceWorker().catch((error: unknown) => {
+  process.stderr.write(`Unable to start activity maintenance worker: ${String(error)}\n`);
   process.exitCode = 1;
   void shutdown();
 });
@@ -180,6 +244,51 @@ async function startProgressWorker() {
   await progressWorker.run();
 }
 
+async function startActivityMaintenanceWorker() {
+  if (targetedWclPlanId) {
+    await activityMaintenanceQueue.add(
+      "targeted-wcl-plan-attendance-poll",
+      { planId: targetedWclPlanId.toString() },
+      {
+        jobId: `targeted-wcl-plan-attendance-${targetedWclPlanId}-${Date.now()}`,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 5000 },
+        removeOnComplete: 20,
+        removeOnFail: 100,
+      },
+    );
+    process.stdout.write(`Worker running targeted WCL attendance history poll for plan ${targetedWclPlanId}.\n`);
+    return;
+  }
+  if (targetedWclActivityId) {
+    await activityMaintenanceQueue.add(
+      "targeted-wcl-activity-attendance-poll",
+      { activityId: targetedWclActivityId.toString() },
+      {
+        jobId: `targeted-wcl-activity-attendance-${targetedWclActivityId}-${Date.now()}`,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 5000 },
+        removeOnComplete: 20,
+        removeOnFail: 100,
+      },
+    );
+    process.stdout.write(`Worker running targeted WCL attendance integration for activity ${targetedWclActivityId}.\n`);
+    return;
+  }
+  await activityMaintenanceQueue.add(
+    "maintain-activity-lifecycle-and-attendance",
+    {},
+    {
+      jobId: "maintain-activity-lifecycle-and-attendance-repeat",
+      repeat: { every: 5 * 60_000, immediately: true },
+      attempts: 3,
+      backoff: { type: "exponential", delay: 5000 },
+      removeOnComplete: 20,
+      removeOnFail: 100,
+    },
+  );
+}
+
 async function queueProgress(jobName: string, data: { planId?: string }, delay = 0) {
   const jobId = `${jobName}-${data.planId ?? "all"}-${Date.now()}`;
   const job = await progressQueue.add(jobName, data, {
@@ -197,6 +306,10 @@ progressWorker.on("failed", (job, error) => {
   process.stderr.write(`raid-progress-sync-failed job=${String(job?.id)} error=${error.message}\n`);
 });
 
+activityMaintenanceWorker.on("failed", (job, error) => {
+  process.stderr.write(`activity-maintenance-failed job=${String(job?.id)} error=${error.message}\n`);
+});
+
 worker.on("failed", (job, error) => {
   process.stderr.write(`${JSON.stringify({ event: "wcl-import-failed", jobId: job?.id, message: error.message })}\n`);
 });
@@ -204,14 +317,13 @@ worker.on("failed", (job, error) => {
 async function shutdown() {
   await worker.close();
   await progressWorker.close();
+  await activityMaintenanceWorker.close();
   await progressQueue.close();
+  await importQueue.close();
+  await activityMaintenanceQueue.close();
   await connection.quit();
   await prisma.$disconnect();
 }
 
 process.on("SIGINT", () => void shutdown());
 process.on("SIGTERM", () => void shutdown());
-
-function normalize(value: string) {
-  return value.normalize("NFKC").replace(/[\s-]/g, "").toLowerCase();
-}

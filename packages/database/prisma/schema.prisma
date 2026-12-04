@@ -38,6 +38,11 @@ model User {
   characters                                                              Character[]
   guild_group_members_guild_group_members_added_byTousers                 GuildGroupMember[]             @relation("guild_group_members_added_byTousers")
   groupMemberships                                                        GuildGroupMember[]
+  guildGroupMembershipHistory                                             GuildGroupMembershipHistory[]  @relation("GuildGroupMembershipHistoryMember")
+  addedGuildGroupMembershipHistory                                        GuildGroupMembershipHistory[]  @relation("GuildGroupMembershipHistoryAddedBy")
+  removedGuildGroupMembershipHistory                                      GuildGroupMembershipHistory[]  @relation("GuildGroupMembershipHistoryRemovedBy")
+  activitySignupSnapshots                                                 ActivitySignupSnapshot[]
+  wclGuildAttendanceMembers                                               WclGuildAttendanceMember[]
   guild_groups                                                            GuildGroup[]
   loginSessions                                                           LoginSession[]
   notification_deliveries                                                 notification_deliveries[]
@@ -114,52 +119,53 @@ model LoginSession {
 }
 
 model Character {
-  id                       BigInt                    @id @default(autoincrement()) @db.UnsignedBigInt
-  userId                   BigInt                    @map("user_id") @db.UnsignedBigInt
-  name                     String                    @db.VarChar(64)
-  serverName               String                    @map("server_name") @db.VarChar(64)
-  serverSlug               String                    @map("server_slug") @db.VarChar(64)
-  serverRegion             String                    @default("cn") @map("server_region") @db.VarChar(16)
-  classId                  Int                       @map("class_id")
-  raceId                   Int?                      @map("race_id")
-  faction                  Int?                      @db.TinyInt
-  raceName                 String?                   @map("race_name") @db.VarChar(64)
-  gender                   String?                   @db.VarChar(16)
-  guildName                String?                   @map("guild_name") @db.VarChar(128)
-  guildServerName          String?                   @map("guild_server_name") @db.VarChar(64)
-  guildServerSlug          String?                   @map("guild_server_slug") @db.VarChar(64)
-  activeSpecName           String?                   @map("active_spec_name") @db.VarChar(64)
-  level                    Int?
-  activeTitle              String?                   @map("active_title") @db.VarChar(128)
-  serverTypeName           String?                   @map("server_type_name") @db.VarChar(64)
-  averageItemLevel         Int?                      @map("average_item_level")
-  lastLoginAt              DateTime?                 @map("last_login_at") @db.DateTime(0)
-  achievementPoints        Int?                      @map("achievement_points")
-  gameData                 Json?                     @map("game_data")
-  isMain                   Int                       @default(0) @map("is_main") @db.TinyInt
-  isRetired                Int                       @default(0) @map("is_retired") @db.TinyInt
-  remark                   String?                   @db.VarChar(255)
-  wclId                    BigInt                    @map("wcl_id") @db.UnsignedBigInt
-  wclCanonicalId           BigInt                    @map("wcl_canonical_id") @db.UnsignedBigInt
-  wclVerificationStatus    Int                       @default(0) @map("wcl_verification_status") @db.TinyInt
-  wclVerifiedAt            DateTime?                 @map("wcl_verified_at") @db.DateTime(0)
-  wclEvidence              String?                   @map("wcl_evidence") @db.VarChar(16)
-  wclVerifiedBy            BigInt?                   @map("wcl_verified_by") @db.UnsignedBigInt
-  wclVerificationNote      String?                   @map("wcl_verification_note") @db.VarChar(255)
-  itemLevel                Int?                      @map("item_level")
-  itemLevelUpdatedAt       DateTime?                 @map("item_level_updated_at") @db.DateTime(0)
-  created_at               DateTime                  @default(now()) @db.DateTime(0)
-  updated_at               DateTime                  @default(now()) @db.DateTime(0)
-  activities               Activity[]
-  signupChoices            ActivitySignupChoice[]
-  signups                  ActivitySignup[]
-  attendanceRecords        AttendanceRecord[]
-  user                     User                      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "characters_users_id_fk")
-  characterClass           classes                   @relation(fields: [classId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_character_class")
-  race                     Race?                     @relation(fields: [raceId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_character_race")
-  verifiedByUser           User?                     @relation("CharacterVerifiedBy", fields: [wclVerifiedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_character_verified_by")
-  wclAttendanceSuggestions WclAttendanceSuggestion[]
-  wclReportActors          WclReportActor[]
+  id                        BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  userId                    BigInt                     @map("user_id") @db.UnsignedBigInt
+  name                      String                     @db.VarChar(64)
+  serverName                String                     @map("server_name") @db.VarChar(64)
+  serverSlug                String                     @map("server_slug") @db.VarChar(64)
+  serverRegion              String                     @default("cn") @map("server_region") @db.VarChar(16)
+  classId                   Int                        @map("class_id")
+  raceId                    Int?                       @map("race_id")
+  faction                   Int?                       @db.TinyInt
+  raceName                  String?                    @map("race_name") @db.VarChar(64)
+  gender                    String?                    @db.VarChar(16)
+  guildName                 String?                    @map("guild_name") @db.VarChar(128)
+  guildServerName           String?                    @map("guild_server_name") @db.VarChar(64)
+  guildServerSlug           String?                    @map("guild_server_slug") @db.VarChar(64)
+  activeSpecName            String?                    @map("active_spec_name") @db.VarChar(64)
+  level                     Int?
+  activeTitle               String?                    @map("active_title") @db.VarChar(128)
+  serverTypeName            String?                    @map("server_type_name") @db.VarChar(64)
+  averageItemLevel          Int?                       @map("average_item_level")
+  lastLoginAt               DateTime?                  @map("last_login_at") @db.DateTime(0)
+  achievementPoints         Int?                       @map("achievement_points")
+  gameData                  Json?                      @map("game_data")
+  isMain                    Int                        @default(0) @map("is_main") @db.TinyInt
+  isRetired                 Int                        @default(0) @map("is_retired") @db.TinyInt
+  remark                    String?                    @db.VarChar(255)
+  wclId                     BigInt                     @map("wcl_id") @db.UnsignedBigInt
+  wclCanonicalId            BigInt                     @map("wcl_canonical_id") @db.UnsignedBigInt
+  wclVerificationStatus     Int                        @default(0) @map("wcl_verification_status") @db.TinyInt
+  wclVerifiedAt             DateTime?                  @map("wcl_verified_at") @db.DateTime(0)
+  wclEvidence               String?                    @map("wcl_evidence") @db.VarChar(16)
+  wclVerifiedBy             BigInt?                    @map("wcl_verified_by") @db.UnsignedBigInt
+  wclVerificationNote       String?                    @map("wcl_verification_note") @db.VarChar(255)
+  itemLevel                 Int?                       @map("item_level")
+  itemLevelUpdatedAt        DateTime?                  @map("item_level_updated_at") @db.DateTime(0)
+  created_at                DateTime                   @default(now()) @db.DateTime(0)
+  updated_at                DateTime                   @default(now()) @db.DateTime(0)
+  activities                Activity[]
+  signupChoices             ActivitySignupChoice[]
+  signups                   ActivitySignup[]
+  attendanceRecords         AttendanceRecord[]
+  user                      User                       @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "characters_users_id_fk")
+  characterClass            classes                    @relation(fields: [classId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_character_class")
+  race                      Race?                      @relation(fields: [raceId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_character_race")
+  verifiedByUser            User?                      @relation("CharacterVerifiedBy", fields: [wclVerifiedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_character_verified_by")
+  wclAttendanceSuggestions  WclAttendanceSuggestion[]
+  wclReportActors           WclReportActor[]
+  wclGuildAttendanceMembers WclGuildAttendanceMember[]
 
   @@unique([serverRegion, serverSlug, name], map: "uk_character_identity")
   @@unique([serverRegion, wclCanonicalId], map: "uk_character_wcl_canonical")
@@ -244,49 +250,54 @@ model ActivityType {
 }
 
 model Activity {
-  id                       BigInt                    @id @default(autoincrement()) @db.UnsignedBigInt
-  name                     String                    @db.VarChar(64)
-  type                     BigInt                    @db.UnsignedBigInt
-  status                   Int                       @default(0) @db.SmallInt
-  creator                  BigInt                    @db.UnsignedBigInt
-  template                 BigInt?                   @default(0) @db.UnsignedBigInt
-  description              String?                   @db.LongText
-  inviter                  BigInt?                   @db.UnsignedBigInt
-  passphrase               String?                   @db.VarChar(255)
-  signupDeadline           DateTime?                 @map("signup_deadline") @db.DateTime(0)
-  maxPlayers               Int?                      @map("max_players") @db.UnsignedSmallInt
-  tankSlots                Int?                      @map("tank_slots") @db.UnsignedSmallInt
-  healerSlots              Int?                      @map("healer_slots") @db.UnsignedSmallInt
-  meleeSlots               Int?                      @map("melee_slots") @db.UnsignedSmallInt
-  rangedSlots              Int?                      @map("ranged_slots") @db.UnsignedSmallInt
-  teamUpAt                 DateTime?                 @map("team_up_at") @db.DateTime(0)
-  beginAt                  DateTime                  @map("begin_at") @db.DateTime(0)
-  endAt                    DateTime                  @map("end_at") @db.DateTime(0)
-  durationMinutes          Int                       @default(120) @map("duration_minutes") @db.UnsignedSmallInt
-  attendanceEnabled        Int                       @default(0) @map("attendance_enabled") @db.TinyInt
-  publishedAt              DateTime?                 @map("published_at") @db.DateTime(0)
-  rosterLockedAt           DateTime?                 @map("roster_locked_at") @db.DateTime(0)
-  finishedAt               DateTime?                 @map("finished_at") @db.DateTime(0)
-  cancelledAt              DateTime?                 @map("cancelled_at") @db.DateTime(0)
-  version                  Int                       @default(1) @db.UnsignedInt
-  createdAt                DateTime                  @default(now()) @map("created_at") @db.DateTime(0)
-  updatedAt                DateTime                  @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
-  isDeleted                Int                       @default(0) @map("is_deleted") @db.TinyInt
-  characters               Character?                @relation(fields: [inviter], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activities_characters_id_fk")
-  typeDefinition           ActivityType              @relation(fields: [type], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activities_types_id_fk")
-  creatorUser              User                      @relation(fields: [creator], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activities_users_id_fk")
-  activity_casual_ext      activity_casual_ext?
-  activity_mythic_plus_ext activity_mythic_plus_ext?
-  activity_raid_ext        activity_raid_ext?
-  signups                  ActivitySignup[]
-  attendanceRecords        AttendanceRecord[]
-  wclReports               WclReport[]
-  raidTargets              ActivityRaidTarget[]
+  id                        BigInt                    @id @default(autoincrement()) @db.UnsignedBigInt
+  name                      String                    @db.VarChar(64)
+  type                      BigInt                    @db.UnsignedBigInt
+  status                    Int                       @default(0) @db.SmallInt
+  creator                   BigInt                    @db.UnsignedBigInt
+  template                  BigInt?                   @default(0) @db.UnsignedBigInt
+  description               String?                   @db.LongText
+  inviter                   BigInt?                   @db.UnsignedBigInt
+  passphrase                String?                   @db.VarChar(255)
+  signupDeadline            DateTime?                 @map("signup_deadline") @db.DateTime(0)
+  maxPlayers                Int?                      @map("max_players") @db.UnsignedSmallInt
+  tankSlots                 Int?                      @map("tank_slots") @db.UnsignedSmallInt
+  healerSlots               Int?                      @map("healer_slots") @db.UnsignedSmallInt
+  meleeSlots                Int?                      @map("melee_slots") @db.UnsignedSmallInt
+  rangedSlots               Int?                      @map("ranged_slots") @db.UnsignedSmallInt
+  teamUpAt                  DateTime?                 @map("team_up_at") @db.DateTime(0)
+  beginAt                   DateTime                  @map("begin_at") @db.DateTime(0)
+  endAt                     DateTime                  @map("end_at") @db.DateTime(0)
+  durationMinutes           Int                       @default(120) @map("duration_minutes") @db.UnsignedSmallInt
+  attendanceEnabled         Int                       @default(0) @map("attendance_enabled") @db.TinyInt
+  publishedAt               DateTime?                 @map("published_at") @db.DateTime(0)
+  rosterLockedAt            DateTime?                 @map("roster_locked_at") @db.DateTime(0)
+  finishedAt                DateTime?                 @map("finished_at") @db.DateTime(0)
+  cancelledAt               DateTime?                 @map("cancelled_at") @db.DateTime(0)
+  version                   Int                       @default(1) @db.UnsignedInt
+  createdAt                 DateTime                  @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt                 DateTime                  @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  isDeleted                 Int                       @default(0) @map("is_deleted") @db.TinyInt
+  wclAttendanceLastSyncedAt DateTime?                 @map("wcl_attendance_last_synced_at") @db.DateTime(0)
+  signupSnapshotCompletedAt DateTime?                 @map("signup_snapshot_completed_at") @db.DateTime(0)
+  characters                Character?                @relation(fields: [inviter], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activities_characters_id_fk")
+  typeDefinition            ActivityType              @relation(fields: [type], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activities_types_id_fk")
+  creatorUser               User                      @relation(fields: [creator], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activities_users_id_fk")
+  activity_casual_ext       activity_casual_ext?
+  activity_mythic_plus_ext  activity_mythic_plus_ext?
+  activity_raid_ext         activity_raid_ext?
+  signups                   ActivitySignup[]
+  attendanceRecords         AttendanceRecord[]
+  wclReports                WclReport[]
+  signupSnapshots           ActivitySignupSnapshot[]
+  raidTargets               ActivityRaidTarget[]
   /// 活动级唯一团队框架；所有 Boss 战术快照共享此框架。
-  teamLayout               ActivityTeamLayout?
+  teamLayout                ActivityTeamLayout?
 
   @@index([isDeleted, status, beginAt], map: "idx_activities_list")
   @@index([creator, beginAt], map: "idx_activities_creator_time")
+  @@index([status, signupDeadline, signupSnapshotCompletedAt], map: "idx_activity_signup_snapshot_due")
+  @@index([status, attendanceEnabled, wclAttendanceLastSyncedAt, endAt], map: "idx_activity_wcl_attendance_sync")
   @@index([inviter], map: "activities_characters_id_fk")
   @@index([type], map: "activities_types_id_fk")
   @@map("activities")
@@ -454,27 +465,31 @@ model ActivitySignupChoice {
 }
 
 model RaidProgressPlan {
-  id              BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
-  raidId          BigInt                @map("raid_id") @db.UnsignedBigInt
-  difficulty      Int                   @db.TinyInt
-  season          String                @db.VarChar(32)
-  name            String                @db.VarChar(128)
-  status          String                @default("ACTIVE") @db.VarChar(16)
-  startedAt       DateTime              @default(now()) @map("started_at") @db.DateTime(0)
-  completedAt     DateTime?             @map("completed_at") @db.DateTime(0)
-  lastSyncedAt    DateTime?             @map("last_synced_at") @db.DateTime(0)
-  syncCursorAt    DateTime?             @map("sync_cursor_at") @db.DateTime(0)
-  syncCursorEndAt DateTime?             @map("sync_cursor_end_at") @db.DateTime(0)
-  syncCursorPage  Int                   @default(1) @map("sync_cursor_page") @db.UnsignedInt
-  createdBy       BigInt?               @map("created_by") @db.UnsignedBigInt
-  createdAt       DateTime              @default(now()) @map("created_at") @db.DateTime(0)
-  updatedAt       DateTime              @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
-  raid            raids                 @relation(fields: [raidId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_progress_plan_raid")
-  creator         User?                 @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_progress_plan_creator")
-  bosses          RaidBossProgress[]
-  raidActivities  activity_raid_ext[]
-  syncRuns        RaidProgressSyncRun[]
-  attempts        RaidBossAttempt[]
+  id                        BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  raidId                    BigInt                     @map("raid_id") @db.UnsignedBigInt
+  difficulty                Int                        @db.TinyInt
+  season                    String                     @db.VarChar(32)
+  name                      String                     @db.VarChar(128)
+  status                    String                     @default("ACTIVE") @db.VarChar(16)
+  startedAt                 DateTime                   @default(now()) @map("started_at") @db.DateTime(0)
+  completedAt               DateTime?                  @map("completed_at") @db.DateTime(0)
+  lastSyncedAt              DateTime?                  @map("last_synced_at") @db.DateTime(0)
+  wclAttendanceLastSyncedAt DateTime?                  @map("wcl_attendance_last_synced_at") @db.DateTime(0)
+  syncCursorAt              DateTime?                  @map("sync_cursor_at") @db.DateTime(0)
+  syncCursorEndAt           DateTime?                  @map("sync_cursor_end_at") @db.DateTime(0)
+  syncCursorPage            Int                        @default(1) @map("sync_cursor_page") @db.UnsignedInt
+  createdBy                 BigInt?                    @map("created_by") @db.UnsignedBigInt
+  createdAt                 DateTime                   @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt                 DateTime                   @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  raid                      raids                      @relation(fields: [raidId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_progress_plan_raid")
+  creator                   User?                      @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_progress_plan_creator")
+  bosses                    RaidBossProgress[]
+  raidActivities            activity_raid_ext[]
+  syncRuns                  RaidProgressSyncRun[]
+  attempts                  RaidBossAttempt[]
+  guildGroups               GuildGroupProgressPlan[]
+  signupSnapshots           ActivitySignupSnapshot[]
+  wclAttendanceReports      WclGuildAttendanceReport[]
 
   @@unique([raidId, difficulty], map: "uk_raid_progress_plan_raid_difficulty")
   @@index([status, difficulty], map: "idx_raid_progress_plan_status")
@@ -895,6 +910,38 @@ model AttendanceRecord {
   @@map("attendance_records")
 }
 
+/// 活动报名截止时的身份组成员与报名意图快照；每位成员每场活动仅保留一条统计记录。
+model ActivitySignupSnapshot {
+  id             BigInt                        @id @default(autoincrement()) @db.UnsignedBigInt
+  activityId     BigInt                        @map("activity_id") @db.UnsignedBigInt
+  progressPlanId BigInt                        @map("progress_plan_id") @db.UnsignedBigInt
+  userId         BigInt                        @map("user_id") @db.UnsignedBigInt
+  /// 0=正常报名，1=主动替补，2=请假，3=未报名。
+  signupIntent   Int                           @map("signup_intent") @db.TinyInt
+  snapshotAt     DateTime                      @default(now()) @map("snapshot_at") @db.DateTime(0)
+  activity       Activity                      @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_signup_snapshot_activity")
+  progressPlan   RaidProgressPlan              @relation(fields: [progressPlanId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_signup_snapshot_plan")
+  user           User                          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_signup_snapshot_user")
+  groups         ActivitySignupSnapshotGroup[]
+
+  @@unique([activityId, userId], map: "uk_activity_signup_snapshot_user")
+  @@index([progressPlanId, snapshotAt], map: "idx_signup_snapshot_plan_time")
+  @@index([userId, snapshotAt], map: "idx_signup_snapshot_user_time")
+  @@map("activity_signup_snapshots")
+}
+
+/// 保存该用户在报名截止时属于的一个身份组，避免多组成员重复扩大分母。
+model ActivitySignupSnapshotGroup {
+  snapshotId BigInt                 @map("snapshot_id") @db.UnsignedBigInt
+  groupId    BigInt                 @map("group_id") @db.UnsignedBigInt
+  snapshot   ActivitySignupSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_signup_snapshot_group_snapshot")
+  group      GuildGroup             @relation(fields: [groupId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_signup_snapshot_group_group")
+
+  @@id([snapshotId, groupId])
+  @@index([groupId, snapshotId], map: "idx_signup_snapshot_group_group")
+  @@map("activity_signup_snapshot_groups")
+}
+
 model WclReport {
   id                BigInt                    @id @default(autoincrement()) @db.UnsignedBigInt
   activityId        BigInt                    @map("activity_id") @db.UnsignedBigInt
@@ -965,19 +1012,71 @@ model WclReportActor {
   @@map("wcl_report_actors")
 }
 
+/// 与活动生命周期无关的公会 WCL 出勤报告索引，按计划、副本和 Guild Tag 日常轮询。
+model WclGuildAttendanceReport {
+  id             BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  progressPlanId BigInt                     @map("progress_plan_id") @db.UnsignedBigInt
+  reportCode     String                     @map("report_code") @db.VarChar(32)
+  guildTagId     Int                        @map("guild_tag_id") @db.UnsignedInt
+  zoneId         Int                        @map("zone_id")
+  startedAt      DateTime                   @map("started_at") @db.DateTime(3)
+  /// 0=待处理，1=已同步，2=同步失败。
+  status         Int                        @default(0) @db.TinyInt
+  importedAt     DateTime?                  @map("imported_at") @db.DateTime(0)
+  errorMessage   String?                    @map("error_message") @db.VarChar(1000)
+  lastSeenAt     DateTime                   @default(now()) @map("last_seen_at") @db.DateTime(0)
+  createdAt      DateTime                   @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt      DateTime                   @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  progressPlan   RaidProgressPlan           @relation(fields: [progressPlanId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_wcl_guild_attendance_report_plan")
+  members        WclGuildAttendanceMember[]
+
+  @@unique([progressPlanId, reportCode], map: "uk_wcl_guild_attendance_plan_report")
+  @@index([progressPlanId, status, startedAt], map: "idx_wcl_guild_attendance_plan_time")
+  @@index([guildTagId, zoneId, startedAt], map: "idx_wcl_guild_attendance_tag_zone_time")
+  @@map("wcl_guild_attendance_reports")
+}
+
+/// WCL 公会报告中的已验证角色出席/替补观测；未出现成员按 WCL 会话范围推导为缺席。
+model WclGuildAttendanceMember {
+  reportId              BigInt                   @map("report_id") @db.UnsignedBigInt
+  actorId               Int                      @map("actor_id") @db.UnsignedInt
+  userId                BigInt                   @map("user_id") @db.UnsignedBigInt
+  characterId           BigInt?                  @map("character_id") @db.UnsignedBigInt
+  characterNameSnapshot String?                  @map("character_name_snapshot") @db.VarChar(64)
+  realmSnapshot         String?                  @map("realm_snapshot") @db.VarChar(64)
+  /// 出勤状态码：1=正常出席，5=替补。
+  status                Int                      @db.TinyInt
+  createdAt             DateTime                 @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt             DateTime                 @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  report                WclGuildAttendanceReport @relation(fields: [reportId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_wcl_guild_attendance_member_report")
+  user                  User                     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_wcl_guild_attendance_member_user")
+  character             Character?               @relation(fields: [characterId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_wcl_guild_attendance_member_character")
+
+  @@id([reportId, actorId])
+  @@index([userId, reportId], map: "idx_wcl_guild_attendance_member_user")
+  @@index([reportId, userId], map: "idx_wcl_guild_attendance_member_report_user")
+  @@index([characterId], map: "idx_wcl_guild_attendance_member_character")
+  @@map("wcl_guild_attendance_members")
+}
+
 model GuildGroup {
-  id                 BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
-  name               String              @unique(map: "uk_guild_group_name") @db.VarChar(64)
-  code               String              @unique(map: "uk_guild_group_code") @db.VarChar(32)
-  description        String?             @db.VarChar(255)
-  isActive           Int                 @default(1) @map("is_active") @db.TinyInt
-  sort               Int                 @default(0)
-  created_by         BigInt?             @db.UnsignedBigInt
-  created_at         DateTime            @default(now()) @db.DateTime(0)
-  updated_at         DateTime            @default(now()) @db.DateTime(0)
+  id                 BigInt                        @id @default(autoincrement()) @db.UnsignedBigInt
+  name               String                        @unique(map: "uk_guild_group_name") @db.VarChar(64)
+  code               String                        @unique(map: "uk_guild_group_code") @db.VarChar(32)
+  description        String?                       @db.VarChar(255)
+  isActive           Int                           @default(1) @map("is_active") @db.TinyInt
+  sort               Int                           @default(0)
+  /// 用于将该身份组的 WCL 小队标签与出勤报告匹配。
+  wclGuildTagId      Int?                          @map("wcl_guild_tag_id") @db.UnsignedInt
+  created_by         BigInt?                       @db.UnsignedBigInt
+  created_at         DateTime                      @default(now()) @db.DateTime(0)
+  updated_at         DateTime                      @default(now()) @db.DateTime(0)
   announcementGroups AnnouncementGroup[]
   members            GuildGroupMember[]
-  users              User?               @relation(fields: [created_by], references: [id], onUpdate: Restrict, map: "fk_guild_group_created_by")
+  membershipHistory  GuildGroupMembershipHistory[]
+  progressPlans      GuildGroupProgressPlan[]
+  signupSnapshots    ActivitySignupSnapshotGroup[]
+  users              User?                         @relation(fields: [created_by], references: [id], onUpdate: Restrict, map: "fk_guild_group_created_by")
 
   @@index([created_by], map: "idx_guild_group_created_by")
   @@map("guild_groups")
@@ -997,6 +1096,43 @@ model GuildGroupMember {
   @@index([addedBy], map: "idx_group_member_added_by")
   @@index([userId], map: "idx_group_member_user")
   @@map("guild_group_members")
+}
+
+/// 身份组成员有效期历史；移出当前组时结束时间区间，不删除该条记录。
+model GuildGroupMembershipHistory {
+  id            BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  groupId       BigInt     @map("group_id") @db.UnsignedBigInt
+  userId        BigInt     @map("user_id") @db.UnsignedBigInt
+  joinedAt      DateTime   @default(now()) @map("joined_at") @db.DateTime(3)
+  leftAt        DateTime?  @map("left_at") @db.DateTime(3)
+  addedBy       BigInt?    @map("added_by") @db.UnsignedBigInt
+  removedBy     BigInt?    @map("removed_by") @db.UnsignedBigInt
+  group         GuildGroup @relation(fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_group_membership_history_group")
+  user          User       @relation("GuildGroupMembershipHistoryMember", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_group_membership_history_user")
+  addedByUser   User?      @relation("GuildGroupMembershipHistoryAddedBy", fields: [addedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_group_membership_history_added_by")
+  removedByUser User?      @relation("GuildGroupMembershipHistoryRemovedBy", fields: [removedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_group_membership_history_removed_by")
+
+  @@index([groupId, userId, joinedAt, leftAt], map: "idx_group_membership_history_effective")
+  @@index([userId, joinedAt, leftAt], map: "idx_group_membership_history_user_effective")
+  @@index([addedBy], map: "idx_group_membership_history_added_by")
+  @@index([removedBy], map: "idx_group_membership_history_removed_by")
+  @@map("guild_group_membership_history")
+}
+
+/// 进度计划与身份组多对多关系。
+model GuildGroupProgressPlan {
+  id             BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  groupId        BigInt           @map("group_id") @db.UnsignedBigInt
+  progressPlanId BigInt           @map("progress_plan_id") @db.UnsignedBigInt
+  activeFrom     DateTime         @default(now()) @map("active_from") @db.DateTime(3)
+  inactiveAt     DateTime?        @map("inactive_at") @db.DateTime(3)
+  group          GuildGroup       @relation(fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_guild_group_plan_group")
+  progressPlan   RaidProgressPlan @relation(fields: [progressPlanId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_guild_group_plan_plan")
+
+  @@unique([groupId, progressPlanId, activeFrom], map: "uk_guild_group_plan_active_period")
+  @@index([progressPlanId, inactiveAt, groupId], map: "idx_guild_group_plan_plan")
+  @@index([groupId, inactiveAt], map: "idx_guild_group_plan_group")
+  @@map("guild_group_progress_plans")
 }
 
 model NotificationPreference {

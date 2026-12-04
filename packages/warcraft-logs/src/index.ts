@@ -131,6 +131,103 @@ export interface WclGuildAttendancePage {
   reports: WclGuildAttendanceReport[];
 }
 
+export interface WclFightMatchInput {
+  reportCode: string;
+  startedAt: number;
+  durationMs: number;
+  players: readonly string[];
+}
+
+export interface WclFightMatchCandidate {
+  startedAt: number;
+  durationMs: number;
+  players: readonly string[];
+  reportCodes: readonly string[];
+}
+
+/** 按已有报告证据、开战与结束时间及玩家阵容匹配同一场 Pull。
+ *
+ * @param fight 当前 WCL fight 及其记录者报告、绝对时间和友方玩家标识。
+ * @param candidates 已有的候选 Pull 及其来源报告与玩家集合。
+ * @param toleranceMs 同公会报告开始/结束时间默认容差，默认 5000 毫秒。
+ * @returns 唯一且符合去重规则的候选；没有或存在多个候选时返回 undefined。
+ * @remarks 超过默认时间容差时要求 30 秒内且玩家 Jaccard 重合度至少 70%；同一报告中的 fight 不作为跨报告重复。
+ */
+export function findMatchingGuildFight<T extends WclFightMatchCandidate>(
+  fight: WclFightMatchInput,
+  candidates: T[],
+  toleranceMs = 5000,
+): T | undefined {
+  const fightPlayers = new Set(fight.players);
+  const rosterSimilarity = (players: readonly string[]) => {
+    const candidatePlayers = new Set(players);
+    const overlap = [...fightPlayers].filter((player) => candidatePlayers.has(player)).length;
+    return overlap / Math.max(1, new Set([...fightPlayers, ...candidatePlayers]).size);
+  };
+  const matches = candidates.filter((candidate) => {
+    if (candidate.reportCodes.includes(fight.reportCode)) return false;
+    const startGap = Math.abs(candidate.startedAt - fight.startedAt);
+    const endGap = Math.abs(candidate.startedAt + candidate.durationMs - fight.startedAt - fight.durationMs);
+    if (startGap <= toleranceMs && endGap <= toleranceMs) {
+      return !candidate.players.length || !fightPlayers.size || rosterSimilarity(candidate.players) >= 0.5;
+    }
+    return (
+      startGap <= 30_000 &&
+      endGap <= 30_000 &&
+      candidate.players.length > 0 &&
+      fightPlayers.size > 0 &&
+      rosterSimilarity(candidate.players) >= 0.7
+    );
+  });
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** 根据进度同步已去重的 fight 证据，将相互重叠的报告代码归为同组。
+ *
+ * @param evidence 每条报告与其已去重 Pull 标识的关系。
+ * @returns 至少共享一个 Pull 的传递闭包报告组；不含只出现一次的报告。
+ * @remarks 此函数不会自行推断时间或阵容匹配；fightKey 必须来自已验证的进度同步证据。
+ */
+export function groupReportsBySharedFightEvidence(
+  evidence: Array<{ reportCode: string; fightKey: string }>,
+): string[][] {
+  const parents = new Map<string, string>();
+  const find = (reportCode: string): string => {
+    const parent = parents.get(reportCode);
+    if (!parent) {
+      parents.set(reportCode, reportCode);
+      return reportCode;
+    }
+    if (parent === reportCode) return reportCode;
+    const root = find(parent);
+    parents.set(reportCode, root);
+    return root;
+  };
+  const union = (left: string, right: string) => {
+    const leftRoot = find(left);
+    const rightRoot = find(right);
+    if (leftRoot !== rightRoot) parents.set(rightRoot, leftRoot);
+  };
+  const firstReportByFight = new Map<string, string>();
+  for (const entry of evidence) {
+    find(entry.reportCode);
+    const firstReport = firstReportByFight.get(entry.fightKey);
+    if (firstReport) union(firstReport, entry.reportCode);
+    else firstReportByFight.set(entry.fightKey, entry.reportCode);
+  }
+  const groups = new Map<string, string[]>();
+  for (const reportCode of parents.keys()) {
+    const root = find(reportCode);
+    const group = groups.get(root) ?? [];
+    group.push(reportCode);
+    groups.set(root, group);
+  }
+  return [...groups.values()]
+    .filter((group) => group.length > 1)
+    .map((group) => group.sort((left, right) => left.localeCompare(right)))
+    .sort((left, right) => (left.at(0) ?? "").localeCompare(right.at(0) ?? ""));
+}
+
 export interface WclCurrentUser {
   id: number;
   name: string;
@@ -326,7 +423,7 @@ export class WarcraftLogsClient {
         const players = new Map(
           (report.masterData?.actors ?? []).map((actor) => [
             actor.id,
-            String(actor.gameID ?? actor.name.toLocaleLowerCase() + "-" + (actor.server ?? "")),
+            String(actor.gameID ?? `${actor.name.toLocaleLowerCase()}-${actor.server ?? ""}`),
           ]),
         );
         return {

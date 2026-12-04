@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { WarcraftLogsClient } from "./index";
+import { findMatchingGuildFight, groupReportsBySharedFightEvidence, WarcraftLogsClient } from "./index";
 
 describe("WarcraftLogsClient", () => {
   it("uses client credentials, caches the token, and parses public report data", async () => {
@@ -455,7 +455,7 @@ describe("WarcraftLogsClient", () => {
   });
 
   it("reads paginated guild attendance and keeps player present/bench markers", async () => {
-    const request = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+    const request = vi.fn<typeof fetch>().mockImplementation(async (url, _init) => {
       if (url === "https://www.warcraftlogs.com/oauth/token") {
         return jsonResponse({ access_token: "attendance-token", expires_in: 3600 });
       }
@@ -526,6 +526,41 @@ describe("WarcraftLogsClient", () => {
       "WCL guild attendance page size must be between 1 and 25",
     );
     expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe("WCL report evidence de-duplication", () => {
+  it("matches duplicate pulls using the raid-progress time and roster thresholds", () => {
+    const candidate = {
+      reportCodes: ["report-a"],
+      startedAt: 1_000_000,
+      durationMs: 100_000,
+      players: ["a", "b", "c", "d"],
+    };
+    expect(
+      findMatchingGuildFight(
+        { reportCode: "report-b", startedAt: 1_004_900, durationMs: 100_000, players: ["a", "b", "c", "d"] },
+        [candidate],
+      ),
+    ).toBe(candidate);
+    expect(
+      findMatchingGuildFight(
+        { reportCode: "report-c", startedAt: 1_020_000, durationMs: 100_000, players: ["x", "y", "z"] },
+        [candidate],
+      ),
+    ).toBeUndefined();
+  });
+
+  it("groups report codes transitively when progress sync linked them to the same deduplicated fight", () => {
+    expect(
+      groupReportsBySharedFightEvidence([
+        { reportCode: "report-a", fightKey: "attempt-1" },
+        { reportCode: "report-b", fightKey: "attempt-1" },
+        { reportCode: "report-b", fightKey: "attempt-2" },
+        { reportCode: "report-c", fightKey: "attempt-2" },
+        { reportCode: "separate", fightKey: "attempt-3" },
+      ]),
+    ).toEqual([["report-a", "report-b", "report-c"]]);
   });
 });
 

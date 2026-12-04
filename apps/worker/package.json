@@ -6,7 +6,7 @@
     "build": "node scripts/bundle.mjs",
     "dev": "node --env-file=../../packages/database/.env --env-file=.env --import=tsx --watch src/main.ts",
     "start": "node --env-file=../../packages/database/.env --env-file=.env dist/worker.cjs",
-    "test": "tsx --test src/raid-progress-sync.test.ts",
+    "test": "tsx --test src/raid-progress-sync.test.ts src/activity-maintenance.test.ts src/wcl-character-matching.test.ts",
     "check": "tsc --noEmit",
     "typecheck": "tsc --noEmit"
   },

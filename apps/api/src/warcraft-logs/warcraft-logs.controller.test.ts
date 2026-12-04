@@ -1,4 +1,4 @@
-import { wclReportDetailSchema, wclReportListSchema } from "@ttz/contracts";
+import { wclActivityAttendancePreviewSchema, wclReportDetailSchema, wclReportListSchema } from "@ttz/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../database/prisma.service";
 import { WarcraftLogsController } from "./warcraft-logs.controller";
@@ -39,6 +39,273 @@ describe("WCL attendance confirmation", () => {
         createdAt: "2026-11-12T00:00:00.000Z",
       },
     ]);
+  });
+
+  it("deduplicates attendance across linked report logs using mapped TTZ members", async () => {
+    const actor = (reportId: bigint, characterId: bigint, characterName: string) => ({
+      id: reportId * 10n,
+      reportId,
+      actorName: "Player",
+      matchStatus: 1,
+      characterId,
+      character: {
+        id: characterId,
+        userId: 6n,
+        name: characterName,
+        serverName: "Realm",
+        characterClass: { en_name: "Warrior", wclSlug: "Warrior" },
+        user: { id: 6n, name: "Member", guildNickname: null },
+      },
+    });
+    const prisma = {
+      activity: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 2n,
+          name: "Progress",
+          creator: 3n,
+          status: 2,
+          attendanceEnabled: 1,
+          typeDefinition: { code: "raid_progress" },
+          activity_raid_ext: {
+            progress_plan_id: 7n,
+            raids: { wclZoneId: 53 },
+            progressPlan: { raid: { wclZoneId: 53 } },
+          },
+        }),
+      },
+      wclReport: {
+        findMany: vi.fn().mockResolvedValue([
+          { id: 10n, reportCode: "report-a", status: 2 },
+          { id: 11n, reportCode: "report-b", status: 2 },
+        ]),
+      },
+      wclReportActor: { findMany: vi.fn().mockResolvedValue([actor(10n, 100n, "Player"), actor(11n, 100n, "Player")]) },
+      wclReportFightEvidence: {
+        findMany: vi.fn().mockResolvedValue([
+          { reportCode: "report-a", attemptId: 20n },
+          { reportCode: "report-b", attemptId: 20n },
+        ]),
+      },
+      attendanceRecord: {
+        findMany: vi.fn().mockResolvedValue([{ userId: 6n, status: 4, manuallyConfirmed: true }]),
+      },
+    };
+    const wcl = {
+      getGuildAttendancePage: vi.fn().mockResolvedValue({
+        total: 2,
+        perPage: 25,
+        currentPage: 1,
+        lastPage: 1,
+        from: 1,
+        to: 2,
+        hasMorePages: false,
+        reports: [
+          {
+            code: "report-a",
+            startTime: 1_000,
+            zone: { id: 53, name: "Zone" },
+            players: [
+              { name: "Player", type: "Warrior", presence: 2 as const },
+              { name: "Unknown", type: "Mage", presence: 1 as const },
+            ],
+          },
+          {
+            code: "report-b",
+            startTime: 2_000,
+            zone: { id: 53, name: "Zone" },
+            players: [{ name: "Player", type: "Warrior", presence: 1 as const }],
+          },
+        ],
+      }),
+    };
+    const controller = new WarcraftLogsController(
+      new WclReportsService(prisma as unknown as PrismaService, {} as WclQueueService, wcl as never),
+      {} as never,
+    );
+
+    const result = await controller.activityAttendancePreview(member(), "2");
+
+    expect(wclActivityAttendancePreviewSchema.parse(result)).toEqual(result);
+    expect(result.scanLimitReached).toBe(false);
+    expect(result.duplicateReportGroups).toEqual([["report-a", "report-b"]]);
+    expect(result.suggestions).toEqual([
+      {
+        userId: "6",
+        memberName: "Member",
+        characterId: "100",
+        characterName: "Player",
+        realm: "Realm",
+        status: "PRESENT",
+        reportCodes: ["report-a", "report-b"],
+        sourceReportCode: "report-b",
+        manuallyConfirmed: true,
+        existingStatus: "UNEXCUSED_ABSENCE",
+      },
+    ]);
+    expect(result.unmatchedPlayers).toEqual([
+      { reportCode: "report-a", name: "Unknown", className: "Mage", presence: 1, reason: "UNMAPPED" },
+    ]);
+    expect(wcl.getGuildAttendancePage).toHaveBeenCalledWith({
+      guildId: 820881,
+      zoneId: 53,
+      page: 1,
+      limit: 25,
+      region: "cn",
+    });
+  });
+
+  it("applies an activity-level suggestion once and preserves WCL source evidence", async () => {
+    const attendanceUpdate = vi.fn().mockResolvedValue({ count: 1 });
+    const suggestionUpsert = vi.fn().mockResolvedValue({});
+    const transaction = {
+      attendanceRecord: {
+        findUnique: vi.fn().mockResolvedValue({ manuallyConfirmed: false }),
+        updateMany: attendanceUpdate,
+      },
+      wclAttendanceSuggestion: { upsert: suggestionUpsert },
+    };
+    const report = { id: 10n, reportCode: "report-a", status: 2 };
+    const prisma = {
+      activity: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 2n,
+          name: "Progress",
+          creator: 3n,
+          status: 2,
+          attendanceEnabled: 1,
+          typeDefinition: { code: "raid_progress" },
+          activity_raid_ext: {
+            progress_plan_id: 7n,
+            raids: { wclZoneId: 53 },
+            progressPlan: { raid: { wclZoneId: 53 } },
+          },
+        }),
+      },
+      wclReport: {
+        findMany: vi
+          .fn()
+          .mockResolvedValueOnce([report])
+          .mockResolvedValueOnce([{ id: 10n, reportCode: "report-a" }]),
+      },
+      wclReportActor: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 100n,
+            reportId: 10n,
+            actorName: "Player",
+            matchStatus: 1,
+            characterId: 20n,
+            character: {
+              id: 20n,
+              userId: 6n,
+              name: "Player",
+              serverName: "Realm",
+              characterClass: { en_name: "Warrior", wclSlug: "Warrior" },
+              user: { id: 6n, name: "Member", guildNickname: null },
+            },
+          },
+        ]),
+      },
+      wclReportFightEvidence: { findMany: vi.fn().mockResolvedValue([]) },
+      attendanceRecord: {
+        findMany: vi.fn().mockResolvedValue([{ userId: 6n, status: 0, manuallyConfirmed: false }]),
+      },
+      $transaction: vi.fn(async (callback: (tx: typeof transaction) => unknown) => callback(transaction)),
+    };
+    const wcl = {
+      getGuildAttendancePage: vi.fn().mockResolvedValue({
+        total: 1,
+        perPage: 25,
+        currentPage: 1,
+        lastPage: 1,
+        from: 1,
+        to: 1,
+        hasMorePages: false,
+        reports: [
+          {
+            code: "report-a",
+            startTime: 1_000,
+            zone: { id: 53, name: "Zone" },
+            players: [{ name: "Player", type: "Warrior", presence: 1 as const }],
+          },
+        ],
+      }),
+    };
+    const controller = new WarcraftLogsController(
+      new WclReportsService(prisma as unknown as PrismaService, {} as WclQueueService, wcl as never),
+      {} as never,
+    );
+
+    await expect(
+      controller.applyActivityAttendanceSuggestions(member(), "2", {
+        statuses: [{ userId: "6", status: "PRESENT" }],
+      }),
+    ).resolves.toEqual({ applied: 1 });
+    expect(attendanceUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { activityId: 2n, userId: 6n, manuallyConfirmed: false },
+        data: expect.objectContaining({
+          characterId: 20n,
+          wclReportId: 10n,
+          status: 1,
+          source: 1,
+          manuallyConfirmed: false,
+        }),
+      }),
+    );
+    expect(suggestionUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { reportId_userId: { reportId: 10n, userId: 6n } },
+        create: expect.objectContaining({ status: 1, appliedBy: 3n }),
+      }),
+    );
+  });
+
+  it("does not overwrite a manual attendance confirmation made during WCL suggestion application", async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 0 });
+    const suggestionUpsert = vi.fn();
+    const transaction = {
+      attendanceRecord: {
+        findUnique: vi.fn().mockResolvedValue({ manuallyConfirmed: false }),
+        updateMany,
+      },
+      wclAttendanceSuggestion: { upsert: suggestionUpsert },
+    };
+    const prisma = {
+      wclReport: { findMany: vi.fn().mockResolvedValue([{ id: 10n, reportCode: "report-a" }]) },
+      $transaction: vi.fn(async (callback: (tx: typeof transaction) => unknown) => callback(transaction)),
+    };
+    const service = new WclReportsService(prisma as unknown as PrismaService, {} as WclQueueService, {} as never);
+    vi.spyOn(service, "activityAttendancePreview").mockResolvedValue({
+      activityId: "2",
+      activityName: "Progress",
+      zoneId: 53,
+      scannedPages: 1,
+      scanLimitReached: false,
+      reports: [{ reportCode: "report-a", imported: true, attendanceFound: true, matchedPlayerCount: 1 }],
+      duplicateReportGroups: [],
+      suggestions: [
+        {
+          userId: "6",
+          memberName: "Member",
+          characterId: "20",
+          characterName: "Player",
+          realm: "Realm",
+          status: "PRESENT",
+          reportCodes: ["report-a"],
+          sourceReportCode: "report-a",
+          manuallyConfirmed: false,
+          existingStatus: "UNKNOWN",
+        },
+      ],
+      unmatchedPlayers: [],
+    });
+
+    await expect(
+      service.applyActivityAttendanceSuggestions(2n, { statuses: [{ userId: "6", status: "PRESENT" }] }, member()),
+    ).rejects.toMatchObject({ response: { code: "MANUAL_ATTENDANCE_PROTECTED" } });
+    expect(updateMany).toHaveBeenCalledOnce();
+    expect(suggestionUpsert).not.toHaveBeenCalled();
   });
 
   it("serializes actor mappings and attendance suggestions", async () => {

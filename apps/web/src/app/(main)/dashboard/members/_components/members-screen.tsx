@@ -11,6 +11,7 @@ import {
   memberListSchema,
   pendingCharacterVerificationSchema,
   pendingMemberListSchema,
+  raidProgressPlanListSchema,
 } from "@ttz/contracts";
 import { Check, CircleAlert, Plus, ShieldCheck, UserCheck, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -367,7 +368,9 @@ function MemberManagement({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>管理 {member.name ?? member.guildNickname ?? "成员"}</DialogTitle>
-          <DialogDescription>身份组是当前标签，不保留历史，也不授予接口权限。</DialogDescription>
+          <DialogDescription>
+            身份组用于成员展示和进度计划统计范围，不授予接口权限；成员移入移出会保留有效期历史。
+          </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
           <FieldGroup>
@@ -449,15 +452,21 @@ function MemberManagement({
 function GroupManagement({ groups }: { groups: z.infer<typeof guildGroupListSchema> }) {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<z.infer<typeof guildGroupListSchema>[number]>();
   const [error, setError] = useState<string>();
-  const create = useMutation({
-    mutationFn: (body: z.infer<typeof guildGroupInputSchema>) =>
-      apiRequest("/guild-groups", guildGroupSchema, {
-        method: "POST",
+  const plans = useQuery({
+    queryKey: ["raid-progress", "plans"],
+    queryFn: () => apiRequest("/raid-progress/plans", raidProgressPlanListSchema),
+  });
+  const save = useMutation({
+    mutationFn: ({ id, body }: { id?: string; body: z.infer<typeof guildGroupInputSchema> }) =>
+      apiRequest(id ? `/guild-groups/${id}` : "/guild-groups", guildGroupSchema, {
+        method: id ? "PATCH" : "POST",
         body: JSON.stringify(body),
       }),
     onSuccess: async () => {
       setOpen(false);
+      setEditingGroup(undefined);
       await client.invalidateQueries({ queryKey: ["guild-groups"] });
     },
     onError: (reason) => setError(reason.message),
@@ -465,52 +474,106 @@ function GroupManagement({ groups }: { groups: z.infer<typeof guildGroupListSche
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const tagValue = String(data.get("wclGuildTagId") ?? "").trim();
     const parsed = guildGroupInputSchema.safeParse({
       name: data.get("name"),
       code: data.get("code"),
       description: data.get("description") || null,
       isActive: true,
-      sort: Number(data.get("sort")),
+      sort: Number(data.get("sort") ?? 0),
+      wclGuildTagId: tagValue ? Number(tagValue) : null,
+      progressPlanIds: data.getAll("progressPlanIds").map(String),
     });
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "请检查身份组");
     setError(undefined);
-    create.mutate(parsed.data);
+    save.mutate({ id: editingGroup?.id, body: parsed.data });
   }
+
+  function openEditor(group?: z.infer<typeof guildGroupListSchema>[number]) {
+    setEditingGroup(group);
+    setError(undefined);
+    setOpen(true);
+  }
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>身份组</CardTitle>
-        <CardDescription>当前标签用于活动筛选和出勤统计，不保存活动时快照。</CardDescription>
+        <CardDescription>身份组可关联多个进度计划；成员和报名意图会在报名截止时固化为统计快照。</CardDescription>
         <CardAction>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <Button>
+              <Button onClick={() => openEditor()}>
                 <Plus data-icon="inline-start" />
                 新增身份组
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>新增身份组</DialogTitle>
-                <DialogDescription>code 创建后建议保持稳定，例如 progression。</DialogDescription>
+                <DialogTitle>{editingGroup ? `配置 ${editingGroup.name}` : "新增身份组"}</DialogTitle>
+                <DialogDescription>配置身份组对应的 WCL Guild Tag，并选择纳入该组统计的进度计划。</DialogDescription>
               </DialogHeader>
-              <form onSubmit={submit}>
+              <form key={editingGroup?.id ?? "new"} onSubmit={submit}>
                 <FieldGroup>
                   <Field>
                     <FieldLabel htmlFor="group-name">名称</FieldLabel>
-                    <Input id="group-name" name="name" required />
+                    <Input id="group-name" name="name" required defaultValue={editingGroup?.name} />
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="group-code">Code</FieldLabel>
-                    <Input id="group-code" name="code" required pattern="[a-z0-9_-]{2,32}" />
+                    <Input
+                      id="group-code"
+                      name="code"
+                      required
+                      pattern="[a-z0-9_-]{2,32}"
+                      defaultValue={editingGroup?.code}
+                    />
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="group-description">说明</FieldLabel>
-                    <Input id="group-description" name="description" />
+                    <Input id="group-description" name="description" defaultValue={editingGroup?.description ?? ""} />
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="group-sort">排序</FieldLabel>
-                    <Input id="group-sort" name="sort" type="number" defaultValue={groups.length} />
+                    <Input
+                      id="group-sort"
+                      name="sort"
+                      type="number"
+                      defaultValue={editingGroup?.sort ?? groups.length}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="group-wcl-tag">WCL Guild Tag ID</FieldLabel>
+                    <Input
+                      id="group-wcl-tag"
+                      name="wclGuildTagId"
+                      type="number"
+                      min={1}
+                      placeholder="留空则不自动同步"
+                      defaultValue={editingGroup?.wclGuildTagId ?? ""}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel>关联进度计划</FieldLabel>
+                    <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border p-3">
+                      {plans.data?.map((plan) => (
+                        <label key={plan.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                          <input
+                            className="size-4 cursor-pointer accent-primary"
+                            type="checkbox"
+                            name="progressPlanIds"
+                            value={plan.id}
+                            defaultChecked={editingGroup?.progressPlanIds.includes(plan.id)}
+                          />
+                          <span>{plan.name}</span>
+                        </label>
+                      ))}
+                      {plans.isPending ? <p className="text-sm text-muted-foreground">正在加载进度计划…</p> : null}
+                      {plans.isError ? <p className="text-sm text-destructive">{plans.error.message}</p> : null}
+                      {!plans.isPending && plans.data?.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">尚无可关联的进度计划。</p>
+                      ) : null}
+                    </div>
                   </Field>
                   {error ? (
                     <Alert variant="destructive">
@@ -520,9 +583,9 @@ function GroupManagement({ groups }: { groups: z.infer<typeof guildGroupListSche
                   ) : null}
                 </FieldGroup>
                 <DialogFooter className="mt-4">
-                  <Button type="submit" disabled={create.isPending}>
-                    {create.isPending ? <Spinner data-icon="inline-start" /> : <UserCheck data-icon="inline-start" />}
-                    创建
+                  <Button type="submit" disabled={save.isPending || plans.isPending}>
+                    {save.isPending ? <Spinner data-icon="inline-start" /> : <UserCheck data-icon="inline-start" />}
+                    {editingGroup ? "保存配置" : "创建"}
                   </Button>
                 </DialogFooter>
               </form>
@@ -530,11 +593,27 @@ function GroupManagement({ groups }: { groups: z.infer<typeof guildGroupListSche
           </Dialog>
         </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-wrap gap-2">
+      <CardContent className="flex flex-col gap-2">
         {groups.map((group) => (
-          <Badge key={group.id} variant="secondary">
-            {group.name} · {group.code}
-          </Badge>
+          <div key={group.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="secondary">
+                {group.name} · {group.code}
+              </Badge>
+              {group.wclGuildTagId ? <Badge variant="outline">WCL Tag {group.wclGuildTagId}</Badge> : null}
+              {group.progressPlanIds.map((planId) => {
+                const plan = plans.data?.find((item) => item.id === planId);
+                return plan ? (
+                  <Badge key={planId} variant="outline">
+                    {plan.name}
+                  </Badge>
+                ) : null;
+              })}
+            </div>
+            <Button size="sm" variant="outline" onClick={() => openEditor(group)}>
+              配置
+            </Button>
+          </div>
         ))}
       </CardContent>
     </Card>

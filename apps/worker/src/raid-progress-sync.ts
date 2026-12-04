@@ -2,13 +2,17 @@ import { createHash } from "node:crypto";
 import type { AppEnv } from "@ttz/config";
 import { Prisma, type PrismaClient } from "@ttz/database";
 import { addMillisecondsToDate } from "@ttz/time";
-import type { WarcraftLogsClient, WclGuildReportsPage, WclRaidZoneInfo } from "@ttz/warcraft-logs";
+import {
+  findMatchingGuildFight,
+  type WarcraftLogsClient,
+  type WclGuildReportsPage,
+  type WclRaidZoneInfo,
+} from "@ttz/warcraft-logs";
 
 const modes = [
   { difficulty: 2, wcl: 4, label: "英雄" },
   { difficulty: 3, wcl: 5, label: "史诗" },
 ] as const;
-const tolerance = 5000;
 type Fight = WclGuildReportsPage["reports"][number]["fights"][number] & {
   code: string;
   startedAt: number;
@@ -40,30 +44,24 @@ export type RaidProgressSyncProgress = {
 };
 
 export function findMatchingAttempt<T extends Candidate>(fight: Fight, candidates: T[]): T | undefined {
-  const fightPlayers = new Set(fight.friendlyPlayers);
-  const rosterSimilarity = (players: string[]) => {
-    const candidatePlayers = new Set(players);
-    const overlap = [...fightPlayers].filter((player) => candidatePlayers.has(player)).length;
-    return overlap / Math.max(1, new Set([...fightPlayers, ...candidatePlayers]).size);
-  };
-  const matches = candidates.filter((candidate) => {
-    if (candidate.evidence.some((source) => source.reportCode === fight.code)) return false;
-    const startGap = Math.abs(candidate.startedAt.valueOf() - fight.startedAt);
-    const endGap = Math.abs(candidate.startedAt.valueOf() + candidate.durationMs - fight.startedAt - fight.durationMs);
-    const roster = Array.isArray(candidate.players)
+  const normalizedCandidates = candidates.map((candidate) => ({
+    candidate,
+    startedAt: candidate.startedAt.valueOf(),
+    durationMs: candidate.durationMs,
+    players: Array.isArray(candidate.players)
       ? candidate.players.filter((value): value is string => typeof value === "string")
-      : [];
-    if (startGap <= tolerance && endGap <= tolerance)
-      return !roster.length || !fightPlayers.size || rosterSimilarity(roster) >= 0.5;
-    return (
-      startGap <= 30_000 &&
-      endGap <= 30_000 &&
-      roster.length > 0 &&
-      fightPlayers.size > 0 &&
-      rosterSimilarity(roster) >= 0.7
-    );
-  });
-  return matches.length === 1 ? matches[0] : undefined;
+      : [],
+    reportCodes: candidate.evidence.map((source) => source.reportCode),
+  }));
+  return findMatchingGuildFight(
+    {
+      reportCode: fight.code,
+      startedAt: fight.startedAt,
+      durationMs: fight.durationMs,
+      players: fight.friendlyPlayers,
+    },
+    normalizedCandidates,
+  )?.candidate;
 }
 
 export async function syncGuildRaidProgress(

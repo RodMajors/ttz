@@ -217,49 +217,166 @@ export class MembersService {
       await this.prisma.guildGroup.findMany({
         where: { isActive: 1 },
         orderBy: [{ sort: "asc" }, { name: "asc" }],
+        include: { progressPlans: { where: { inactiveAt: null }, select: { progressPlanId: true } } },
       })
     ).map(serializeGroup);
   }
 
   async createGroup(input: GuildGroupInput) {
-    return serializeGroup(
-      await this.prisma.guildGroup.create({
-        data: { ...input, isActive: input.isActive ? 1 : 0 },
-      }),
-    );
-  }
-
-  async updateGroup(id: string, input: GuildGroupUpdateInput) {
-    const group = await this.prisma.guildGroup.update({
-      where: { id: BigInt(id) },
-      data: {
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.code !== undefined ? { code: input.code } : {}),
-        ...(input.description !== undefined ? { description: input.description } : {}),
-        ...(input.sort !== undefined ? { sort: input.sort } : {}),
-        ...(input.isActive !== undefined ? { isActive: input.isActive ? 1 : 0 } : {}),
-      },
+    const progressPlanIds = [...new Set(input.progressPlanIds.map((id) => BigInt(id)))];
+    const group = await this.prisma.$transaction(async (transaction) => {
+      await assertProgressPlansExist(transaction, progressPlanIds);
+      const created = await transaction.guildGroup.create({
+        data: {
+          name: input.name,
+          code: input.code,
+          description: input.description,
+          isActive: input.isActive ? 1 : 0,
+          sort: input.sort,
+          wclGuildTagId: input.wclGuildTagId ?? null,
+        },
+      });
+      if (progressPlanIds.length) {
+        await transaction.guildGroupProgressPlan.createMany({
+          data: progressPlanIds.map((progressPlanId) => ({ groupId: created.id, progressPlanId })),
+        });
+      }
+      return transaction.guildGroup.findUniqueOrThrow({
+        where: { id: created.id },
+        include: { progressPlans: { where: { inactiveAt: null }, select: { progressPlanId: true } } },
+      });
     });
     return serializeGroup(group);
   }
 
-  addToGroup(groupId: string, userId: string, addedBy: bigint) {
-    return this.prisma.guildGroupMember.upsert({
-      where: { groupId_userId: { groupId: BigInt(groupId), userId: BigInt(userId) } },
-      create: { groupId: BigInt(groupId), userId: BigInt(userId), addedBy },
-      update: {},
+  async updateGroup(id: string, input: GuildGroupUpdateInput) {
+    const groupId = BigInt(id);
+    const group = await this.prisma.$transaction(async (transaction) => {
+      const affectedPlanIds = new Set<bigint>();
+      const existingGroup =
+        input.wclGuildTagId !== undefined
+          ? await transaction.guildGroup.findUniqueOrThrow({
+              where: { id: groupId },
+              select: { wclGuildTagId: true },
+            })
+          : null;
+      const tagChanged = existingGroup !== null && existingGroup.wclGuildTagId !== input.wclGuildTagId;
+      if (input.progressPlanIds !== undefined) {
+        const progressPlanIds = [...new Set(input.progressPlanIds.map((planId) => BigInt(planId)))];
+        await assertProgressPlansExist(transaction, progressPlanIds);
+        const currentRelations = await transaction.guildGroupProgressPlan.findMany({
+          where: { groupId, inactiveAt: null },
+          select: { progressPlanId: true },
+        });
+        const currentIds = new Set(currentRelations.map((relation) => relation.progressPlanId));
+        const desiredIds = new Set(progressPlanIds);
+        const removedIds = [...currentIds].filter((planId) => !desiredIds.has(planId));
+        const addedIds = progressPlanIds.filter((planId) => !currentIds.has(planId));
+        for (const planId of [...removedIds, ...addedIds]) affectedPlanIds.add(planId);
+        if (removedIds.length) {
+          await transaction.guildGroupProgressPlan.updateMany({
+            where: { groupId, progressPlanId: { in: removedIds }, inactiveAt: null },
+            data: { inactiveAt: new Date() },
+          });
+        }
+        if (addedIds.length) {
+          const reactivationDates = await Promise.all(
+            addedIds.map(async (progressPlanId) => {
+              const previous = await transaction.guildGroupProgressPlan.findFirst({
+                where: { groupId, progressPlanId },
+                orderBy: { activeFrom: "desc" },
+                select: { activeFrom: true },
+              });
+              const now = new Date();
+              return {
+                groupId,
+                progressPlanId,
+                activeFrom: previous && previous.activeFrom >= now ? new Date(previous.activeFrom.valueOf() + 1) : now,
+              };
+            }),
+          );
+          await transaction.guildGroupProgressPlan.createMany({
+            data: reactivationDates,
+          });
+        }
+      }
+      if (tagChanged) {
+        const relations = await transaction.guildGroupProgressPlan.findMany({
+          where: { groupId },
+          select: { progressPlanId: true },
+        });
+        for (const relation of relations) affectedPlanIds.add(relation.progressPlanId);
+      }
+      await transaction.guildGroup.update({
+        where: { id: groupId },
+        data: {
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.code !== undefined ? { code: input.code } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.sort !== undefined ? { sort: input.sort } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive ? 1 : 0 } : {}),
+          ...(input.wclGuildTagId !== undefined ? { wclGuildTagId: input.wclGuildTagId } : {}),
+        },
+      });
+      if (affectedPlanIds.size) {
+        await transaction.activity.updateMany({
+          where: {
+            status: 2,
+            attendanceEnabled: 1,
+            activity_raid_ext: { is: { progress_plan_id: { in: [...affectedPlanIds] } } },
+          },
+          data: { wclAttendanceLastSyncedAt: null },
+        });
+      }
+      return transaction.guildGroup.findUniqueOrThrow({
+        where: { id: groupId },
+        include: { progressPlans: { where: { inactiveAt: null }, select: { progressPlanId: true } } },
+      });
+    });
+    return serializeGroup(group);
+  }
+
+  async addToGroup(groupId: string, userId: string, addedBy: bigint) {
+    const groupKey = BigInt(groupId);
+    const userKey = BigInt(userId);
+    return this.prisma.$transaction(async (transaction) => {
+      const now = new Date();
+      const inserted = await transaction.guildGroupMember.createMany({
+        data: [{ groupId: groupKey, userId: userKey, addedBy, createdAt: now }],
+        skipDuplicates: true,
+      });
+      if (inserted.count) {
+        await transaction.guildGroupMembershipHistory.create({
+          data: { groupId: groupKey, userId: userKey, addedBy, joinedAt: now },
+        });
+      }
+      return transaction.guildGroupMember.findUniqueOrThrow({
+        where: { groupId_userId: { groupId: groupKey, userId: userKey } },
+      });
     });
   }
 
-  async removeFromGroup(groupId: string, userId: string) {
-    const result = await this.prisma.guildGroupMember.deleteMany({
-      where: { groupId: BigInt(groupId), userId: BigInt(userId) },
+  async removeFromGroup(groupId: string, userId: string, removedBy: bigint) {
+    return this.prisma.$transaction(async (transaction) => {
+      const groupKey = BigInt(groupId);
+      const userKey = BigInt(userId);
+      const result = await transaction.guildGroupMember.deleteMany({
+        where: { groupId: groupKey, userId: userKey },
+      });
+      if (result.count) {
+        await transaction.guildGroupMembershipHistory.updateMany({
+          where: { groupId: groupKey, userId: userKey, leftAt: null },
+          data: { leftAt: new Date(), removedBy },
+        });
+      }
+      return { removed: result.count > 0 };
     });
-    return { removed: result.count > 0 };
   }
 }
 
-type GuildGroupRecord = Prisma.GuildGroupGetPayload<Prisma.GuildGroupDefaultArgs>;
+type GuildGroupRecord = Prisma.GuildGroupGetPayload<Prisma.GuildGroupDefaultArgs> & {
+  progressPlans?: { progressPlanId: bigint }[];
+};
 
 function serializeGroup(group: GuildGroupRecord) {
   return {
@@ -269,5 +386,18 @@ function serializeGroup(group: GuildGroupRecord) {
     description: group.description,
     isActive: group.isActive === 1,
     sort: group.sort,
+    wclGuildTagId: group.wclGuildTagId,
+    progressPlanIds: group.progressPlans?.map((relation) => relation.progressPlanId.toString()) ?? [],
   };
+}
+
+async function assertProgressPlansExist(
+  transaction: Prisma.TransactionClient,
+  progressPlanIds: bigint[],
+): Promise<void> {
+  if (!progressPlanIds.length) return;
+  const existingCount = await transaction.raidProgressPlan.count({ where: { id: { in: progressPlanIds } } });
+  if (existingCount !== progressPlanIds.length) {
+    throw new NotFoundException({ code: "RAID_PROGRESS_PLAN_NOT_FOUND", message: "部分进度计划不存在" });
+  }
 }

@@ -14,12 +14,16 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import {
+  type ApplyWclActivityAttendanceInput,
   type ApplyWclSuggestionsInput,
+  applyWclActivityAttendanceResultSchema,
+  applyWclActivityAttendanceSchema,
   applyWclSuggestionsResultSchema,
   applyWclSuggestionsSchema,
   idSchema,
   registerWclReportSchema,
   type WclActorMappingInput,
+  wclActivityAttendancePreviewSchema,
   wclActorMappingResultSchema,
   wclActorMappingSchema,
   wclCharacterCandidateSchema,
@@ -109,6 +113,34 @@ export class WarcraftLogsController {
   @apiSuccessResponse(200, toOpenApiSchema(wclReportListSchema), "活动报告列表")
   list(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return this.reports.list(BigInt(id), user);
+  }
+
+  @Get("activities/:id/attendance/wcl-suggestions")
+  @ApiOperation({
+    summary: "预览活动 WCL 出勤建议",
+    description: "读取活动关联的报告，按映射到的 TTZ 成员去重；不会写入出勤记录，也不会覆盖人工确认。",
+  })
+  @ApiParam({ name: "id", description: "活动 ID" })
+  @apiSuccessResponse(200, toOpenApiSchema(wclActivityAttendancePreviewSchema), "去重后的 WCL 出勤建议和未匹配玩家")
+  activityAttendancePreview(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {
+    return this.reports.activityAttendancePreview(BigInt(id), user);
+  }
+
+  @Post("activities/:id/attendance/apply-wcl-suggestions")
+  @ApiOperation({
+    summary: "应用活动级 WCL 出勤建议",
+    description: "同一活动多个报告中的成员建议先去重；不会覆盖已人工确认的记录。",
+  })
+  @ApiParam({ name: "id", description: "活动 ID" })
+  @ApiBody({ schema: toOpenApiSchema(applyWclActivityAttendanceSchema, "input") })
+  @ApiConflictResponse({ schema: API_ERROR_ENVELOPE, description: "成员不在最终出勤记录中或记录已人工确认" })
+  @apiSuccessResponse(200, toOpenApiSchema(applyWclActivityAttendanceResultSchema), "应用的去重出勤建议数量")
+  applyActivityAttendanceSuggestions(
+    @CurrentUser() user: AuthUser,
+    @Param("id", new ZodValidationPipe(idSchema)) id: string,
+    @Body(new ZodValidationPipe(applyWclActivityAttendanceSchema)) body: ApplyWclActivityAttendanceInput,
+  ) {
+    return this.reports.applyActivityAttendanceSuggestions(BigInt(id), body, user);
   }
 
   @Get("wcl-reports/:id")

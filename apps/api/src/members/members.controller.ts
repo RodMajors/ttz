@@ -302,9 +302,10 @@ export class MembersController {
   @ApiParam({ name: "userId", description: "成员 ID" })
   @apiSuccessResponse(200, toOpenApiSchema(guildGroupRemoveResultSchema), "移除结果")
   removeFromGroup(
+    @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
     @Param("userId", new ZodValidationPipe(idSchema)) userId: string,
   ) {
-    return this.members.removeFromGroup(id, userId);
+    return this.members.removeFromGroup(id, userId, user.id);
   }
 }

@@ -5,10 +5,13 @@ import type { ColumnDef } from "@tanstack/react-table";
 import {
   type AttendanceRecordList,
   type AttendanceStatus,
-  applyWclSuggestionsSchema,
+  applyWclActivityAttendanceResultSchema,
+  applyWclActivityAttendanceSchema,
   attendanceBatchSchema,
   attendanceRecordListSchema,
   registerWclReportSchema,
+  type WclActivityAttendancePreview,
+  wclActivityAttendancePreviewSchema,
   wclActorMappingSchema,
   wclReportDetailSchema,
   wclReportListSchema,
@@ -34,7 +37,7 @@ import { AttendanceStatusBadge } from "../../_components/attendance-status";
 const savedSchema = z.array(z.object({ id: z.string() }).passthrough());
 const registeredSchema = z.object({ reportId: z.string(), jobId: z.string() });
 const updateResultSchema = z.object({ updated: z.number() });
-const applyResultSchema = z.object({ applied: z.number() });
+const activityApplyResultSchema = applyWclActivityAttendanceResultSchema;
 const statuses: AttendanceStatus[] = [
   "UNKNOWN",
   "PRESENT",
@@ -239,10 +242,51 @@ export function AttendanceDetailScreen({ activityId }: { activityId: string }) {
 
 function WclPanel({ activityId }: { activityId: string }) {
   const client = useQueryClient();
+  const [attendanceDrafts, setAttendanceDrafts] = useState<Record<string, "PRESENT" | "BENCH">>({});
   const reports = useQuery({
     queryKey: ["wcl-reports", activityId],
     queryFn: () => apiRequest(`/activities/${activityId}/wcl-reports`, wclReportListSchema),
     refetchInterval: (query) => (query.state.data?.some((report) => report.status < 2) ? 3_000 : false),
+  });
+  const attendancePreview = useQuery({
+    queryKey: ["wcl-activity-attendance-preview", activityId],
+    queryFn: () =>
+      apiRequest(`/activities/${activityId}/attendance/wcl-suggestions`, wclActivityAttendancePreviewSchema),
+    enabled: false,
+  });
+  useEffect(() => {
+    if (!attendancePreview.data) return;
+    setAttendanceDrafts(
+      Object.fromEntries(
+        attendancePreview.data.suggestions.map((suggestion) => [suggestion.userId, suggestion.status]),
+      ),
+    );
+  }, [attendancePreview.data]);
+  const applyActivitySuggestions = useMutation({
+    mutationFn: () => {
+      const body = applyWclActivityAttendanceSchema.parse({
+        statuses:
+          attendancePreview.data?.suggestions
+            .filter((suggestion) => !suggestion.manuallyConfirmed)
+            .map((suggestion) => ({
+              userId: suggestion.userId,
+              status: attendanceDrafts[suggestion.userId] ?? suggestion.status,
+            })) ?? [],
+      });
+      return apiRequest(`/activities/${activityId}/attendance/apply-wcl-suggestions`, activityApplyResultSchema, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["attendance", activityId] }),
+        client.invalidateQueries({ queryKey: ["attendance-summary"] }),
+        client.invalidateQueries({ queryKey: ["wcl-activity-attendance-preview", activityId] }),
+        client.invalidateQueries({ queryKey: ["wcl-reports", activityId] }),
+      ]);
+      await attendancePreview.refetch();
+    },
   });
   const [selectedReportId, setSelectedReportId] = useState<string>();
   useEffect(() => {
@@ -256,7 +300,10 @@ function WclPanel({ activityId }: { activityId: string }) {
       }),
     onSuccess: async (result) => {
       setSelectedReportId(result.reportId);
-      await client.invalidateQueries({ queryKey: ["wcl-reports", activityId] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["wcl-reports", activityId] }),
+        client.invalidateQueries({ queryKey: ["wcl-activity-attendance-preview", activityId] }),
+      ]);
     },
   });
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -271,6 +318,42 @@ function WclPanel({ activityId }: { activityId: string }) {
         <CardDescription>仅支持 CN 区公开报告；WCL 结果是建议，人工确认的出勤不会被覆盖。</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/20 p-3">
+          <div className="min-w-0">
+            <p className="font-medium">活动级去重出勤建议</p>
+            <p className="text-xs text-muted-foreground">
+              合并活动关联报告中的同一 TTZ 成员；重复 Pull 关系参考团本进度同步证据。人工确认记录受保护。
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => void attendancePreview.refetch()}
+            disabled={attendancePreview.isFetching || !reports.data?.some((report) => report.status === 2)}
+          >
+            {attendancePreview.isFetching ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <FileSearch data-icon="inline-start" />
+            )}
+            {attendancePreview.data ? "刷新去重预览" : "生成去重预览"}
+          </Button>
+        </div>
+        {attendancePreview.isError ? (
+          <Alert variant="destructive">
+            <AlertTitle>无法生成活动级 WCL 出勤预览</AlertTitle>
+            <AlertDescription>{attendancePreview.error.message}</AlertDescription>
+          </Alert>
+        ) : null}
+        {attendancePreview.data ? (
+          <WclActivityAttendancePreviewPanel
+            preview={attendancePreview.data}
+            statuses={attendanceDrafts}
+            onStatusChange={(userId, status) => setAttendanceDrafts((current) => ({ ...current, [userId]: status }))}
+            onApply={() => applyActivitySuggestions.mutate()}
+            isApplying={applyActivitySuggestions.isPending}
+            applyError={applyActivitySuggestions.error}
+          />
+        ) : null}
         <form onSubmit={submit}>
           <FieldGroup>
             <Field orientation="horizontal">
@@ -323,6 +406,137 @@ function WclPanel({ activityId }: { activityId: string }) {
   );
 }
 
+function WclActivityAttendancePreviewPanel({
+  preview,
+  statuses,
+  onStatusChange,
+  onApply,
+  isApplying,
+  applyError,
+}: {
+  preview: WclActivityAttendancePreview;
+  statuses: Record<string, "PRESENT" | "BENCH">;
+  onStatusChange: (userId: string, status: "PRESENT" | "BENCH") => void;
+  onApply: () => void;
+  isApplying: boolean;
+  applyError: Error | null;
+}) {
+  const applicable = preview.suggestions.filter((suggestion) => !suggestion.manuallyConfirmed);
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="font-medium">去重结果：{preview.suggestions.length} 名成员</p>
+          <p className="text-xs text-muted-foreground">
+            扫描 {preview.scannedPages} 页 · {preview.reports.filter((report) => report.attendanceFound).length}/
+            {preview.reports.length} 份报告找到 WCL 出勤记录 · 未匹配 {preview.unmatchedPlayers.length} 名角色
+          </p>
+        </div>
+        <Button onClick={onApply} disabled={isApplying || applicable.length === 0}>
+          {isApplying ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" />}
+          应用 {applicable.length} 条去重建议
+        </Button>
+      </div>
+      {preview.duplicateReportGroups.length ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-muted-foreground">进度 Pull 证据判定为重复来源：</span>
+          {preview.duplicateReportGroups.map((group) => (
+            <Badge key={group.join(":")} variant="secondary">
+              {group.join(" · ")}
+            </Badge>
+          ))}
+        </div>
+      ) : null}
+      {preview.reports.some((report) => !report.attendanceFound) ? (
+        <p className="text-xs text-muted-foreground">
+          未找到出勤数据的报告：
+          {preview.reports
+            .filter((report) => !report.attendanceFound)
+            .map((report) => report.reportCode)
+            .join("、")}
+        </p>
+      ) : null}
+      {preview.scanLimitReached ? (
+        <Alert>
+          <AlertTitle>WCL 报告扫描达到安全上限</AlertTitle>
+          <AlertDescription>
+            已扫描前 100 页但仍有报告未匹配；可以刷新重试，未找到的数据不会被推断为缺席。
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {preview.suggestions.length ? (
+        <div className="max-h-96 overflow-y-auto rounded-md border">
+          {preview.suggestions.map((suggestion) => (
+            <div
+              key={suggestion.userId}
+              className="grid min-w-0 gap-2 border-b p-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center"
+            >
+              <div className="min-w-0">
+                <p className="truncate font-medium">{suggestion.memberName}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {suggestion.characterName} · {suggestion.realm}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">报告：{suggestion.reportCodes.join("、")}</p>
+              </div>
+              {suggestion.manuallyConfirmed ? (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Badge variant="outline">人工确认</Badge>
+                  {suggestion.existingStatus ? <AttendanceStatusBadge status={suggestion.existingStatus} /> : null}
+                </div>
+              ) : (
+                <Select
+                  value={statuses[suggestion.userId] ?? suggestion.status}
+                  onValueChange={(value) => onStatusChange(suggestion.userId, value as "PRESENT" | "BENCH")}
+                >
+                  <SelectTrigger aria-label={`${suggestion.memberName} 去重后的 WCL 状态`} className="w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="PRESENT">正常出勤</SelectItem>
+                      <SelectItem value="BENCH">替补</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+              <Badge variant="outline">{suggestion.status === "PRESENT" ? "WCL 出席" : "WCL 替补"}</Badge>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="py-5 text-center text-sm text-muted-foreground">没有找到可匹配到本站成员的 WCL 玩家。</p>
+      )}
+      {preview.unmatchedPlayers.length ? (
+        <details className="rounded-md bg-muted/30 p-3 text-sm">
+          <summary className="cursor-pointer font-medium">查看未匹配角色（{preview.unmatchedPlayers.length}）</summary>
+          <div className="mt-2 flex flex-col gap-1">
+            {preview.unmatchedPlayers.map((player) => (
+              <p
+                key={`${player.reportCode}:${player.name}:${player.className}:${player.presence}:${player.reason}`}
+                className="text-xs text-muted-foreground"
+              >
+                {player.name} · {player.className} · {player.reportCode} · {unmatchedReasonLabels[player.reason]}
+              </p>
+            ))}
+          </div>
+        </details>
+      ) : null}
+      {applyError ? (
+        <Alert variant="destructive">
+          <AlertTitle>应用去重建议失败</AlertTitle>
+          <AlertDescription>{applyError.message}</AlertDescription>
+        </Alert>
+      ) : null}
+    </div>
+  );
+}
+
+const unmatchedReasonLabels = {
+  UNMAPPED: "未关联本站角色",
+  AMBIGUOUS: "角色名称对应多个成员",
+  CLASS_MISMATCH: "职业与已关联角色不一致",
+} as const;
+
 function WclReport({ reportId, activityId }: { reportId: string; activityId: string }) {
   const client = useQueryClient();
   const report = useQuery({
@@ -359,30 +573,7 @@ function WclReport({ reportId, activityId }: { reportId: string; activityId: str
       }),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ["wcl-report", reportId] });
-    },
-  });
-  const apply = useMutation({
-    mutationFn: () =>
-      apiRequest(`/wcl-reports/${reportId}/apply-attendance-suggestions`, applyResultSchema, {
-        method: "POST",
-        body: JSON.stringify(
-          applyWclSuggestionsSchema.parse({
-            statuses:
-              report.data?.suggestions
-                .filter((item) => !item.appliedAt)
-                .map((item) => ({
-                  userId: item.userId,
-                  status: item.status === "UNKNOWN" ? "PRESENT" : item.status,
-                })) ?? [],
-          }),
-        ),
-      }),
-    onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["wcl-report", reportId] }),
-        client.invalidateQueries({ queryKey: ["attendance", activityId] }),
-        client.invalidateQueries({ queryKey: ["attendance-summary"] }),
-      ]);
+      await client.invalidateQueries({ queryKey: ["wcl-activity-attendance-preview", activityId] });
     },
   });
   if (report.isPending) return <Skeleton className="h-40 w-full" />;
@@ -448,20 +639,15 @@ function WclReport({ reportId, activityId }: { reportId: string; activityId: str
         </Alert>
       )}
       {pendingSuggestions.length ? (
-        <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
-          <div>
-            <p className="font-medium">{pendingSuggestions.length} 条出勤建议待确认</p>
-            <p className="text-xs text-muted-foreground">默认把 WCL 中匹配到的成员建议为正常出勤。</p>
-          </div>
-          <Button onClick={() => apply.mutate()} disabled={apply.isPending}>
-            {apply.isPending ? <Spinner data-icon="inline-start" /> : <FileSearch data-icon="inline-start" />}应用建议
-          </Button>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          此报告有 {pendingSuggestions.length}{" "}
+          条成员匹配建议。请使用上方的活动级去重预览统一核对并应用，避免跨报告重复处理。
+        </p>
       ) : null}
-      {mapActor.isError || apply.isError ? (
+      {mapActor.isError ? (
         <Alert variant="destructive">
           <AlertTitle>WCL 操作失败</AlertTitle>
-          <AlertDescription>{mapActor.error?.message ?? apply.error?.message}</AlertDescription>
+          <AlertDescription>{mapActor.error?.message}</AlertDescription>
         </Alert>
       ) : null}
     </div>

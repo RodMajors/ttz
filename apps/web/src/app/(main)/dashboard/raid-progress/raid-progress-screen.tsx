@@ -200,7 +200,7 @@ export function RaidProgressScreen() {
         </div>
         <div className="flex flex-col gap-5">
           {plans.data?.length ? (
-            plans.data.map((plan) => <PlanTable key={plan.id} plan={plan} />)
+            plans.data.map((plan) => <PlanTable key={plan.id} plan={plan} canAdmin={canAdmin} />)
           ) : (
             <Empty className="border">
               <EmptyHeader>
@@ -219,7 +219,7 @@ function formatDateTime(value: string) {
   return formatTtzDateTime(value, "yyyy/MM/dd - HH:mm:ss");
 }
 
-function PlanTable({ plan }: { plan: Plan }) {
+function PlanTable({ plan, canAdmin }: { plan: Plan; canAdmin: boolean }) {
   const difficulty = plan.difficulty === "MYTHIC" ? "史诗" : "英雄";
   return (
     <Card>
@@ -248,6 +248,13 @@ function PlanTable({ plan }: { plan: Plan }) {
       </CardHeader>
       <CardContent>
         <PlanPullSummary plan={plan} />
+        {canAdmin ? (
+          <div className="my-4 flex justify-end border-y py-3">
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/dashboard/attendance#attendance-plan-${plan.id}`}>查看报名率与 WCL 出勤明细</Link>
+            </Button>
+          </div>
+        ) : null}
         <Table>
           <TableHeader>
             <TableRow>

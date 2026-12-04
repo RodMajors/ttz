@@ -100,8 +100,8 @@ export function DashboardOverview() {
         <Metric
           icon={CheckCircle2}
           label="我的有效出勤"
-          value={`${(attendance.data.rate * 100).toFixed(1)}%`}
-          note="正常出勤 + 迟到"
+          value={attendance.data.rate === null ? "—" : `${(attendance.data.rate * 100).toFixed(1)}%`}
+          note="有效出勤 / 已确认结果"
         />
         <Metric icon={Users} label="当前成员" value={String(members.data.pagination.total)} note="已审核且启用" />
       </MotionReveal>
