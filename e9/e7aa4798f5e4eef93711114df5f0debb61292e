@@ -1,0 +1,182 @@
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_e81b5208b41df2 848-884,1055,1058
+  s_d0b0c16abfe273::t_d549664c894851 824-831
+  s_d0b0c16abfe273::t_b862a578bf7765 821-823
+  s_d0b0c16abfe273::t_62550e030d6090 832-834,845-847
+  s_d0b0c16abfe273::t_6d7cde06347e19 885-887
+  s_d0b0c16abfe273::t_cf5b1ab97f4762 1052-1054
+  s_d0b0c16abfe273::t_496d96343e7040 1056-1057
+  s_d0b0c16abfe273::t_d17882c58ce3bc 1059-1061
+  s_d0b0c16abfe273::t_1132a209d8da34 657-658,699-700,797,799,812-820,835-844,1012-1051,1062-1065
+packages/database/prisma/migrations/20261204190000_wcl_guild_attendance/migration.sql
+  s_d0b0c16abfe273::t_13a70696942995 1-26,28-34,36,38-43
+  s_d0b0c16abfe273::t_77099cadbd56f8 27,35,37
+packages/database/prisma/schema.prisma
+  s_d0b0c16abfe273::t_bcf4b06a40e455 931,943,1015-1016,1023,1031-1040,1047,1051,1054,1056,1058-1061,1120,1136
+  s_d0b0c16abfe273::t_59114282e15d99 45,168
+  s_d0b0c16abfe273::t_5afa563b8722d6 1042,1055,1057
+  s_d0b0c16abfe273::t_52103e778eb8ee 122-167,289-290,292,468-492,1017-1022,1024-1030,1041,1043-1046,1048-1050,1052-1053
+  s_d0b0c16abfe273::t_870a5e3cbf3434 41-44,253-288,291,293,295,299-300,913-930,932-942,944,1063-1073,1076-1079,1101-1119,1121-1135,1137
+apps/worker/src/wcl-character-matching.test.ts
+  s_d0b0c16abfe273::t_35f74cb1fd38d2 1-14,16-21,23-28,33-37
+  s_d0b0c16abfe273::t_ee62d66d68da3f 15,22,29-32
+apps/worker/src/main.ts
+  s_d0b0c16abfe273::t_24dc89748b87eb 13,26-27,29,46-52,62,131-145,188-190,199-202,204-212,217-222,263-277,290
+  s_d0b0c16abfe273::t_9dfaf15301e2f7 6,8-11,30-33,191-194,198,248-262
+  s_d0b0c16abfe273::t_197696910744c7 7,195-197,203,216
+  s_d0b0c16abfe273::t_c7a258be4619ae 213-215
+  s_d0b0c16abfe273::t_211a47d2fb7557 223-225
+  s_d0b0c16abfe273::t_a12db6a6ad8359 247
+  s_d0b0c16abfe273::t_eb7df85f991305 278-280,287-289
+  s_d0b0c16abfe273::t_b6e02195a48a4d 291
+  s_d0b0c16abfe273::t_acf5e02aec4062 281-286,309-312,320,322-323
+apps/api/src/attendance/attendance.controller.ts
+  s_d0b0c16abfe273::t_17abda2b1d283f 68-71
+  s_d0b0c16abfe273::t_c959a2f1d0f167 65-67
+  s_d0b0c16abfe273::t_3f7804db430293 72-74
+  s_d0b0c16abfe273::t_9cf2950f10afae 22,24,64,75-76
+apps/worker/src/activity-maintenance.test.ts
+  s_d0b0c16abfe273::t_1e09d06455d15f 8-132,137,141-143,146-147,151-153,157-158,161,164,166,170-171,173,176-179,190,195-196,199,207,209,212-213,218-220,222,224,229-231,233,244-246
+  s_d0b0c16abfe273::t_4f629fe4dba59e 5-7
+  s_d0b0c16abfe273::t_7307d5d0377e64 133-136
+  s_d0b0c16abfe273::t_1458cfb7915cc0 138-140
+  s_d0b0c16abfe273::t_ed613b8f292229 144-145
+  s_d0b0c16abfe273::t_e71515ae3d8d29 148-150
+  s_d0b0c16abfe273::t_8a4fdc8bd63920 154-156
+  s_d0b0c16abfe273::t_c9ea65b387df56 159-160
+  s_d0b0c16abfe273::t_687cef5979e67d 162-163
+  s_d0b0c16abfe273::t_43f37cd9fec318 165
+  s_d0b0c16abfe273::t_8c60abb668a966 167-169
+  s_d0b0c16abfe273::t_b76f7141163253 172
+  s_d0b0c16abfe273::t_29cbfaa47bdd9f 174-175
+  s_d0b0c16abfe273::t_10ed578de45c2a 180-182,187-189
+  s_d0b0c16abfe273::t_f5d8e4157c9ad7 191-194
+  s_d0b0c16abfe273::t_61518976a0cdf3 197-198
+  s_d0b0c16abfe273::t_a41acae21aa089 200-202,204-206
+  s_d0b0c16abfe273::t_98c22b53c2cc43 208
+  s_d0b0c16abfe273::t_84166be6fd1c4e 210-211
+  s_d0b0c16abfe273::t_237e59c6d4f343 214-217
+  s_d0b0c16abfe273::t_7a79d9d7c32b2b 221
+  s_d0b0c16abfe273::t_c45080dd8c1800 223
+  s_d0b0c16abfe273::t_430963f020d1f5 225-228
+  s_d0b0c16abfe273::t_079210ef4da6b3 232
+  s_d0b0c16abfe273::t_3f83cfd7a0bae3 234-236,241-243
+  s_d0b0c16abfe273::t_02f9cff2018f78 1-4,183-186,203,237-240
+apps/web/src/app/(main)/dashboard/attendance/_components/attendance-screen.tsx
+  s_d0b0c16abfe273::t_ab39738bc736c4 7-8,22,248-250
+  s_d0b0c16abfe273::t_fb1bf221a011ea 57
+  s_d0b0c16abfe273::t_017f90f8850470 15,61,65-71,311
+  s_d0b0c16abfe273::t_305b63e4806c99 2-6,9-11,18,32,35,41-56,58-60,62-64,72-73,90,92-229,231-234,236-247,251-309,312-364,367-389,408-411
+apps/web/src/app/(main)/dashboard/raid-progress/raid-progress-screen.tsx
+  s_d0b0c16abfe273::t_a508965b0a44bc 251-253,255-257
+  s_d0b0c16abfe273::t_ab39738bc736c4 254
+  s_d0b0c16abfe273::t_05a787852754c0 203,222
+apps/worker/src/activity-maintenance.ts
+  s_d0b0c16abfe273::t_5dfb4ddea7a438 117-118,142,144-145
+  s_d0b0c16abfe273::t_bd075e1c66b4a0 90,106-111,122-126,129-141,143,146-168,173,178-181,184-194,196-199,395,411,428,439,457,479
+  s_d0b0c16abfe273::t_9f9e7b0a22633e 249-250,258,265,280,286
+  s_d0b0c16abfe273::t_e136ed5951beac 302
+  s_d0b0c16abfe273::t_c18576533e4c1d 3-7
+  s_d0b0c16abfe273::t_1ed191eae87942 44-48,79-89,91-105,112-116,119-121,127-128,169-172,182-183,195,200-202,380,499,502-503
+  s_d0b0c16abfe273::t_22ebcf59c3ec32 13,36-38,40-43,364-365
+  s_d0b0c16abfe273::t_0dc56ae89b419f 32-33,51,53-55,61-67,69-78,368,384,467,485-487,491
+  s_d0b0c16abfe273::t_7420610871e879 49-50,52
+  s_d0b0c16abfe273::t_5c9b72c736060d 27-31,56-60,68,500
+  s_d0b0c16abfe273::t_4260909fa9242a 174-177,220,531
+  s_d0b0c16abfe273::t_23cbc329fb88b6 8,19-26,39,203-219,221-248,251-257,259-264,266-279,281-285,287-293,297-298,304-305,307-308,320-324,326,328,331-363,369,375-378,381-382,393,401,403,409,417,422,424,440,444,449,452,456,459,468,475,481,484,490,492,505,522,544
+  s_d0b0c16abfe273::t_9564ff7c2400f8 294-296,299-301,303,306,309-319,325,327,329-330
+  s_d0b0c16abfe273::t_0917b638e56bcf 34,461,495,546,551,555-569,573
+  s_d0b0c16abfe273::t_67f0a973cc289e 1-2,9-12,14-18,35,366-367,370-374,379,383,385-392,394,396-400,402,404-408,410,412-416,418-421,423,425-427,429-438,441-443,445-448,450-451,453-455,458,460,462-466,469-474,476-478,480,482-483,488-489,493-494,496-498,501,504,506-521,523-530,532-543,545,547-550,552-554,570-572
+apps/worker/src/wcl-character-matching.ts
+  s_d0b0c16abfe273::t_a2172c2f78af2e 1-5,11-12,14-31
+  s_d0b0c16abfe273::t_41bdaaae2c68ba 6-10,13
+apps/worker/package.json
+  s_d0b0c16abfe273::t_3905cb7d3301eb 9
+apps/api/src/attendance/attendance.service.test.ts
+  s_d0b0c16abfe273::t_33dd0554ce9552 207
+  s_d0b0c16abfe273::t_71de2765fdf485 41,141-153,178-193
+  s_d0b0c16abfe273::t_d28d347a15eef0 92,133,140
+  s_d0b0c16abfe273::t_6a03e6c5700bcb 125,194
+  s_d0b0c16abfe273::t_6db5397e9abb36 154,176,195-206,208
+  s_d0b0c16abfe273::t_7ea74be5e2eaec 36,43,89-91,93-124,126-132,138-139,168-175
+  s_d0b0c16abfe273::t_5f2f0541b230f7 88
+  s_d0b0c16abfe273::t_ddab6c52c96369 34-35
+  s_d0b0c16abfe273::t_520308c1988118 37-40
+  s_d0b0c16abfe273::t_8fecc280cecd97 42
+  s_d0b0c16abfe273::t_e632e899887bc7 44-46
+  s_d0b0c16abfe273::t_a90ddb82e04ac7 87
+  s_d0b0c16abfe273::t_203d57c694da7e 134-137
+  s_d0b0c16abfe273::t_8b68d2c38c3f18 155-157,165-167
+  s_d0b0c16abfe273::t_aa236a40200de8 177
+  s_d0b0c16abfe273::t_76d7d9626817b4 209-211
+  s_d0b0c16abfe273::t_b525a13f007dd3 1-5,47-53,158-164,212-219
+apps/api/src/attendance/attendance.service.ts
+  s_d0b0c16abfe273::t_37b1b20f3fac87 7-8,92,216,226,230-244,267,269-282,287-289,292-306,328-336
+  s_d0b0c16abfe273::t_7e9385604907c9 83
+  s_d0b0c16abfe273::t_4f719c50c6fe70 93
+  s_d0b0c16abfe273::t_240d6f89a50973 3,88-91,94-207,245-252,256-257,259-262,319-326,446-458
+  s_d0b0c16abfe273::t_ab4bddd5deb854 217-225,227-229,291
+  s_d0b0c16abfe273::t_beef31e4a42588 263-266,268,283-286,290
+  s_d0b0c16abfe273::t_f7a4ac3e8326c6 459-466
+  s_d0b0c16abfe273::t_66992498bb14f4 258
+  s_d0b0c16abfe273::t_5a628c09701e37 208-215,253-255
+  s_d0b0c16abfe273::t_3cd3aad7396b04 80-82
+  s_d0b0c16abfe273::t_973fc14bc2a290 84-87
+  s_d0b0c16abfe273::t_1d809d7a7bd93b 307-309,316-318
+  s_d0b0c16abfe273::t_c4e4b92c44799a 327
+  s_d0b0c16abfe273::t_47c1052c2b5abc 337-339
+  s_d0b0c16abfe273::t_b357bbde26722f 17-18,33-34,37-42,57,61,66,68,79,310-315
+apps/api/src/members/members.controller.test.ts
+  s_d0b0c16abfe273::t_2983376f1bc59d 176-186,190-195
+apps/api/src/members/members.controller.ts
+  s_d0b0c16abfe273::t_97338a9e0c51bd 305,309
+apps/api/src/members/members.service.test.ts
+  s_d0b0c16abfe273::t_2effbc7b82258d 1-44
+apps/api/src/members/members.service.ts
+  s_d0b0c16abfe273::t_9ad908463789c0 220,226-249,253-334,339-355,359-372,377-379,389-390,393-403
+apps/api/src/warcraft-logs/warcraft-logs.controller.test.ts
+  s_d0b0c16abfe273::t_3454d2d7c2adbf 1,44-310
+apps/api/src/warcraft-logs/warcraft-logs.controller.ts
+  s_d0b0c16abfe273::t_4d84afca6e6bc9 17,19-20,26,118-145
+apps/api/src/warcraft-logs/warcraft-logs.module.ts
+  s_d0b0c16abfe273::t_d46fd830f43d6f 6,13
+apps/api/src/warcraft-logs/wcl-client.provider.ts
+  s_d0b0c16abfe273::t_ac8fd9d8c99ccb 1-9
+apps/api/src/warcraft-logs/wcl-reports.service.ts
+  s_d0b0c16abfe273::t_05154cb144fb0c 1-21,25,35-36,40-43,80-472,650-658
+apps/web/src/app/(main)/dashboard/attendance/[id]/attendance-detail-screen.tsx
+  s_d0b0c16abfe273::t_01ea6d740a28bd 8-9,13-14,40,245,251-290,303-306,321-356,409-539,576,642-645,647,650
+apps/web/src/app/(main)/dashboard/default/dashboard-overview.tsx
+  s_d0b0c16abfe273::t_5896a11cd881a2 103-104
+apps/web/src/app/(main)/dashboard/members/_components/members-screen.tsx
+  s_d0b0c16abfe273::t_a54ab37693b6be 14,371-373,455,457-464,469,477,483-485,489,491-497,502,506,513-514,516,520,524-530,534,538-576,586-588,596,598-616
+apps/worker/src/raid-progress-sync.ts
+  s_d0b0c16abfe273::t_bcb6dce146a79d 5-10,47-51,53-64
+packages/database/prisma/migrations/20261204120000_attendance_scope_snapshots/migration.sql
+  s_d0b0c16abfe273::t_cf4dd57fe832b2 1-70
+packages/warcraft-logs/src/index.test.ts
+  s_d0b0c16abfe273::t_2e592b9f64b4e0 2,458,532-566
+packages/warcraft-logs/src/index.ts
+  s_d0b0c16abfe273::t_a2451160cceb34 134-230,426
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e9e7aa4798f5e4eef93711114df5f0debb61292e",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
