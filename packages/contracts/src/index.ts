@@ -249,6 +249,33 @@ export const publicMemberProfileSchema = publicMemberSummarySchema.extend({
   characters: z.array(publicCharacterSchema),
 });
 export type PublicMemberProfile = z.infer<typeof publicMemberProfileSchema>;
+export const memberManagementProfileSchema = publicMemberProfileSchema.extend({
+  approvalStatus: z.enum(["PENDING", "APPROVED", "REJECTED"]),
+  accountStatus: z.enum(["ACTIVE", "DISABLED"]),
+  privilege: privilegeSchema,
+  reviewedAt: isoDateTimeSchema.nullable(),
+  rejectReason: z.string().nullable(),
+  groups: z.array(z.object({ id: idSchema, name: z.string(), code: z.string() })),
+});
+export type MemberManagementProfile = z.infer<typeof memberManagementProfileSchema>;
+export const memberManagementEventSchema = z.object({
+  id: idSchema,
+  actor: publicMemberSummarySchema,
+  action: z.enum([
+    "MEMBER_APPROVED",
+    "MEMBER_REJECTED",
+    "MEMBER_STATUS_CHANGED",
+    "MEMBER_PRIVILEGE_CHANGED",
+    "GROUP_JOINED",
+    "GROUP_LEFT",
+    "CHARACTER_VERIFICATION_APPROVED",
+    "CHARACTER_VERIFICATION_REJECTED",
+  ]),
+  details: z.string().nullable(),
+  createdAt: isoDateTimeSchema,
+});
+export const memberManagementHistorySchema = z.array(memberManagementEventSchema);
+export type MemberManagementEvent = z.infer<typeof memberManagementEventSchema>;
 export const characterSearchQuerySchema = z.object({ search: z.string().trim().min(1).max(100) });
 export const characterSearchResultsSchema = z.array(
   z.object({ memberName: z.string(), character: characterSummarySchema }),

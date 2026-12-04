@@ -13,7 +13,8 @@ import {
   pendingMemberListSchema,
   raidProgressPlanListSchema,
 } from "@ttz/contracts";
-import { Check, CircleAlert, Plus, ShieldCheck, UserCheck, X } from "lucide-react";
+import { Check, CircleAlert, Plus, Settings2, ShieldCheck, UserCheck, X } from "lucide-react";
+import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { z } from "zod";
 import {
@@ -39,6 +40,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiRequest } from "@/lib/api-client";
 import { MemberDirectory } from "../../_components/member-table";
 
@@ -107,15 +109,30 @@ export function MembersScreen() {
         title="成员列表"
         description="身份组只用于展示和统计，权限由审核状态与管理员决定。"
         emptyDescription="成员完成微信登录和管理员审核后会出现在这里。"
+        currentUserId={me.data.id}
+        showPrivilegeFilter={me.data.privilege >= 1}
         renderActions={
           me.data.privilege >= 1
             ? (member) => (
-                <MemberManagement
-                  member={member}
-                  groups={groups.data}
-                  currentPrivilege={me.data.privilege}
-                  mutate={mutate}
-                />
+                <div className="flex items-center gap-1">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button asChild size="icon" variant="ghost" aria-label={`打开${member.name ?? "成员"}主页管理`}>
+                        <Link href={`/dashboard/members/${member.id}`}>
+                          <UserCheck />
+                        </Link>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>成员资料与角色验证</TooltipContent>
+                  </Tooltip>
+                  <MemberManagement
+                    member={member}
+                    groups={groups.data}
+                    currentPrivilege={me.data.privilege}
+                    currentUserId={me.data.id}
+                    mutate={mutate}
+                  />
+                </div>
               )
             : undefined
         }
@@ -341,11 +358,13 @@ function MemberManagement({
   member,
   groups,
   currentPrivilege,
+  currentUserId,
   mutate,
 }: {
   member: z.infer<typeof memberListSchema>["items"][number];
   groups: z.infer<typeof guildGroupListSchema>;
   currentPrivilege: number;
+  currentUserId: string;
   mutate: ReturnType<
     typeof useMutation<
       unknown,
@@ -360,11 +379,21 @@ function MemberManagement({
 }) {
   return (
     <Dialog>
-      <DialogTrigger asChild>
-        <Button size="xs" variant="ghost">
-          管理
-        </Button>
-      </DialogTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DialogTrigger asChild>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`管理${member.name ?? member.guildNickname ?? "成员"}`}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <Settings2 />
+            </Button>
+          </DialogTrigger>
+        </TooltipTrigger>
+        <TooltipContent>身份组与账号管理</TooltipContent>
+      </Tooltip>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>管理 {member.name ?? member.guildNickname ?? "成员"}</DialogTitle>
@@ -432,6 +461,8 @@ function MemberManagement({
           </FieldGroup>
           <Button
             variant="destructive"
+            disabled={member.id === currentUserId}
+            title={member.id === currentUserId ? "不能停用当前账号" : undefined}
             onClick={() =>
               mutate.mutate({
                 path: `/members/${member.id}/status`,

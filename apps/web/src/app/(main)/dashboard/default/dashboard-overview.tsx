@@ -5,6 +5,7 @@ import {
   activityListSchema,
   announcementListSchema,
   attendanceSummarySchema,
+  authUserSchema,
   guildGroupListSchema,
   memberListSchema,
 } from "@ttz/contracts";
@@ -31,6 +32,10 @@ import { AttendanceStatusBadge } from "../_components/attendance-status";
 import { MemberDirectory } from "../_components/member-table";
 
 export function DashboardOverview() {
+  const me = useQuery({
+    queryKey: ["auth", "me"],
+    queryFn: () => apiRequest("/auth/me", authUserSchema),
+  });
   const activities = useQuery({
     queryKey: ["activities", "dashboard"],
     queryFn: () => apiRequest("/activities?page=1&pageSize=10", activityListSchema),
@@ -51,7 +56,7 @@ export function DashboardOverview() {
     queryKey: ["announcements"],
     queryFn: () => apiRequest("/announcements", announcementListSchema),
   });
-  const queries = [activities, attendance, members, announcements, groups];
+  const queries = [activities, attendance, members, announcements, groups, me];
   if (queries.some((query) => query.isPending))
     return (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -62,7 +67,7 @@ export function DashboardOverview() {
       </div>
     );
   const error = queries.find((query) => query.isError)?.error;
-  if (error || !activities.data || !attendance.data || !members.data || !announcements.data || !groups.data)
+  if (error || !activities.data || !attendance.data || !members.data || !announcements.data || !groups.data || !me.data)
     return (
       <Alert variant="destructive">
         <CircleAlert />
@@ -195,6 +200,8 @@ export function DashboardOverview() {
           title="公会成员"
           description={`已审核认证的成员 · 共 ${members.data.pagination.total} 人`}
           emptyDescription="暂无已审核成员。"
+          currentUserId={me.data.id}
+          showPrivilegeFilter={me.data.privilege >= 1}
         />
       </MotionReveal>
     </div>

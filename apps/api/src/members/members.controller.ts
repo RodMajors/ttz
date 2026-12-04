@@ -38,6 +38,8 @@ import {
   memberApprovalSchema,
   memberListQuerySchema,
   memberListSchema,
+  memberManagementHistorySchema,
+  memberManagementProfileSchema,
   memberPrivilegeResultSchema,
   memberPrivilegeSchema,
   memberStatusSchema,
@@ -86,6 +88,28 @@ export class MembersController {
   @apiSuccessResponse(200, toOpenApiSchema(publicMemberProfileSchema), "公开成员资料与角色列表")
   publicProfile(@Param("id", new ZodValidationPipe(idSchema)) id: string) {
     return this.members.publicProfile(id);
+  }
+
+  @Get("members/:id/management-profile")
+  @MinPrivilege(1)
+  @ApiOperation({
+    summary: "获取成员管理资料",
+    description: "管理员专用，返回成员账号审核状态、启用状态及权限；普通公开资料不包含这些管理字段。",
+  })
+  @ApiParam({ name: "id", description: "成员 ID" })
+  @ApiNotFoundResponse({ schema: API_ERROR_ENVELOPE, description: "成员不存在" })
+  @apiSuccessResponse(200, toOpenApiSchema(memberManagementProfileSchema), "成员管理资料及角色列表")
+  managementProfile(@Param("id", new ZodValidationPipe(idSchema)) id: string) {
+    return this.members.managementProfile(id);
+  }
+
+  @Get("members/:id/management-history")
+  @MinPrivilege(1)
+  @ApiOperation({ summary: "查询成员管理历史", description: "返回最近 100 条账号、权限、身份组及角色验证管理操作。" })
+  @ApiParam({ name: "id", description: "成员 ID" })
+  @apiSuccessResponse(200, toOpenApiSchema(memberManagementHistorySchema), "成员管理操作历史")
+  managementHistory(@Param("id", new ZodValidationPipe(idSchema)) id: string) {
+    return this.members.managementHistory(id);
   }
 
   @Get("members/pending")
@@ -232,10 +256,11 @@ export class MembersController {
   @ApiBody({ schema: toOpenApiSchema(memberStatusSchema, "input") })
   @apiSuccessResponse(200, toOpenApiSchema(memberStatusUpdateResultSchema), "成员启用状态更新结果")
   setMemberStatus(
+    @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
     @Body(new ZodValidationPipe(memberStatusSchema)) body: { status: "ACTIVE" | "DISABLED" },
   ) {
-    return this.members.setStatus(id, body.status);
+    return this.members.setStatus(id, body.status, user.id);
   }
 
   @Patch("members/:id/privilege")

@@ -161,16 +161,27 @@ export class CharactersService {
     if (character.wclVerificationStatus !== 1) {
       throw new ConflictException({ code: "CHARACTER_NOT_PENDING", message: "角色当前不在待审核状态" });
     }
-    return this.prisma.character.update({
-      where: { id: characterId },
-      data: {
-        wclVerificationStatus: approved ? 2 : 3,
-        wclVerifiedAt: new Date(),
-        wclVerifiedBy: adminId,
-        wclEvidence: approved ? "admin-review" : null,
-        wclVerificationNote: note ?? null,
-      },
-      include: characterInclude,
+    return this.prisma.$transaction(async (transaction) => {
+      const updated = await transaction.character.update({
+        where: { id: characterId },
+        data: {
+          wclVerificationStatus: approved ? 2 : 3,
+          wclVerifiedAt: new Date(),
+          wclVerifiedBy: adminId,
+          wclEvidence: approved ? "admin-review" : null,
+          wclVerificationNote: note ?? null,
+        },
+        include: characterInclude,
+      });
+      await transaction.memberManagementEvent.create({
+        data: {
+          userId: character.userId,
+          actorId: adminId,
+          action: approved ? "CHARACTER_VERIFICATION_APPROVED" : "CHARACTER_VERIFICATION_REJECTED",
+          details: `${approved ? "通过" : "拒绝"}角色 ${character.name}-${character.serverName}`.slice(0, 255),
+        },
+      });
+      return updated;
     });
   }
 

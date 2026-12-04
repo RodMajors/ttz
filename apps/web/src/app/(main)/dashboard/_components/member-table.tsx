@@ -2,7 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import type { guildGroupListSchema, memberListSchema } from "@ttz/contracts";
-import { Users } from "lucide-react";
+import { ChevronDown, ChevronRight, Users } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import type { z } from "zod";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
@@ -11,6 +11,7 @@ import { ClassAccent } from "@/components/class-accent";
 import { DataTable } from "@/components/data-table";
 import { GameIcon } from "@/components/game-icon";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,8 @@ export function MemberDirectory({
   title,
   description,
   emptyDescription,
+  currentUserId,
+  showPrivilegeFilter = false,
   renderActions,
 }: {
   members: MemberListItem[];
@@ -33,11 +36,14 @@ export function MemberDirectory({
   title: string;
   description?: string;
   emptyDescription: string;
+  currentUserId?: string;
+  showPrivilegeFilter?: boolean;
   renderActions?: (member: MemberListItem) => ReactNode;
 }) {
   const [search, setSearch] = useState("");
   const [groupId, setGroupId] = useState("all");
   const [classId, setClassId] = useState("all");
+  const [privilege, setPrivilege] = useState("all");
   const classes = useMemo(() => {
     const options = new Map<number, { id: number; name: string; icon: string | null }>();
     for (const member of members) {
@@ -58,7 +64,8 @@ export function MemberDirectory({
     const matchesGroup = groupId === "all" || member.groups.some((group) => group.id === groupId);
     const main = member.characters.find((character) => character.isMain);
     const matchesClass = classId === "all" || String(main?.classId ?? "") === classId;
-    return matchesSearch && matchesGroup && matchesClass;
+    const matchesPrivilege = privilege === "all" || String(member.privilege) === privilege;
+    return matchesSearch && matchesGroup && matchesClass && matchesPrivilege;
   });
 
   const columns: ColumnDef<MemberListItem>[] = [
@@ -69,14 +76,17 @@ export function MemberDirectory({
       cell: ({ row }) => {
         const member = row.original;
         return (
-          <UserIdentity
-            user={{
-              id: member.id,
-              name: member.name ?? member.guildNickname ?? "未设置昵称",
-              avatar: member.avatar,
-              mainCharacter: member.characters.find((character) => character.isMain) ?? null,
-            }}
-          />
+          <div className="flex items-center gap-2">
+            <UserIdentity
+              user={{
+                id: member.id,
+                name: member.name ?? member.guildNickname ?? "未设置昵称",
+                avatar: member.avatar,
+                mainCharacter: member.characters.find((character) => character.isMain) ?? null,
+              }}
+            />
+            {member.id === currentUserId ? <Badge variant="secondary">本人</Badge> : null}
+          </div>
         );
       },
     },
@@ -97,6 +107,32 @@ export function MemberDirectory({
           </span>
         ) : (
           <span className="text-muted-foreground">未设置</span>
+        );
+      },
+    },
+    {
+      id: "characters",
+      accessorFn: (member) => member.characters.length,
+      header: "角色",
+      enableSorting: false,
+      cell: ({ row }) => {
+        const { characters } = row.original;
+        const expanded = row.getIsExpanded();
+        const ExpandIcon = expanded ? ChevronDown : ChevronRight;
+        return (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!characters.length}
+            aria-label={`${expanded ? "收起" : "展开"}${characters.length} 个角色`}
+            onClick={(event) => {
+              event.stopPropagation();
+              row.toggleExpanded();
+            }}
+          >
+            <ExpandIcon data-icon="inline-start" />
+            {characters.length} 个
+          </Button>
         );
       },
     },
@@ -189,11 +225,54 @@ export function MemberDirectory({
               </SelectGroup>
             </SelectContent>
           </Select>
+          {showPrivilegeFilter ? (
+            <Select aria-label="按权限筛选" className="w-36" value={privilege} onValueChange={setPrivilege}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">全部权限</SelectItem>
+                  <SelectItem value="0">普通成员</SelectItem>
+                  <SelectItem value="1">管理员</SelectItem>
+                  <SelectItem value="2">超级管理员</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          ) : null}
         </CardAction>
       </CardHeader>
       <CardContent>
         {visibleMembers.length ? (
-          <DataTable columns={columns} data={visibleMembers} getRowId={(member) => member.id} bordered={false} />
+          <DataTable
+            columns={columns}
+            data={visibleMembers}
+            getRowId={(member) => member.id}
+            getRowClassName={(row) =>
+              [row.original.id === currentUserId ? "bg-primary/5" : "", row.getCanExpand() ? "cursor-pointer" : ""]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
+            canExpandRow={(member) => member.characters.length > 0}
+            renderSubComponent={(member) => (
+              <div className="ml-3 flex flex-col gap-2 border-l-2 pl-4">
+                {member.characters.map((character) => (
+                  <div key={character.id} className="flex flex-wrap items-center gap-2 rounded-md bg-muted/30 p-2">
+                    <CharacterIdentity character={character} />
+                    {character.isMain ? <Badge variant="secondary">主角色</Badge> : null}
+                    <CharacterVerificationBadge character={character} />
+                    {character.activeSpecName ? (
+                      <span className="text-xs text-muted-foreground">{character.activeSpecName}</span>
+                    ) : null}
+                    <span className="text-xs text-muted-foreground">
+                      装等 {character.itemLevel ?? character.averageItemLevel ?? "—"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            bordered={false}
+          />
         ) : (
           <Empty className="min-h-52 border">
             <EmptyHeader>

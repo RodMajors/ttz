@@ -40,6 +40,8 @@ interface DataTableProps<TData, TValue> {
   onPaginationChange?: (pagination: PaginationState) => void;
   /** Optional expandable row content, used for detailed raid pull charts. */
   renderSubComponent?: (row: TData) => ReactNode;
+  /** Optional predicate to disable row expansion for selected rows. */
+  canExpandRow?: (row: TData) => boolean;
   getRowId?: (row: TData, index: number) => string;
   getRowClassName?: (row: Row<TData>) => string | undefined;
   onRowClick?: (row: TData) => void;
@@ -66,6 +68,7 @@ export function DataTable<TData, TValue>({
   pagination: controlledPagination,
   onPaginationChange,
   renderSubComponent,
+  canExpandRow,
   getRowId,
   getRowClassName,
   onRowClick,
@@ -94,7 +97,7 @@ export function DataTable<TData, TValue>({
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: manualPagination ? undefined : getPaginationRowModel(),
     getExpandedRowModel: getExpandedRowModel(),
-    getRowCanExpand: () => Boolean(renderSubComponent),
+    getRowCanExpand: (row) => Boolean(renderSubComponent && (canExpandRow ? canExpandRow(row.original) : true)),
     autoResetPageIndex: false,
   });
   useEffect(() => {
@@ -159,11 +162,11 @@ export function DataTable<TData, TValue>({
                   row={row}
                   columnCount={table.getVisibleLeafColumns().length}
                   renderSubComponent={renderSubComponent}
-                  className={getRowClassName?.(row) ?? (renderSubComponent ? "cursor-pointer" : undefined)}
+                  className={getRowClassName?.(row) ?? (row.getCanExpand() ? "cursor-pointer" : undefined)}
                   onClick={
                     onRowClick
                       ? () => onRowClick(row.original)
-                      : renderSubComponent
+                      : row.getCanExpand() && renderSubComponent
                         ? () => row.toggleExpanded()
                         : undefined
                   }

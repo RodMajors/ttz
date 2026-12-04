@@ -101,6 +101,53 @@ export class MembersService {
     };
   }
 
+  /** 查询供成员管理者使用的账号状态、审核信息与完整角色资料。
+   *
+   * @param id 成员主键字符串。
+   * @returns 含审核状态、启用状态和权限等级的成员管理资料。
+   * @throws NotFoundException 成员不存在。
+   * @remarks 此资料仅由带有管理员权限的独立路由调用，普通公开主页不会返回审核原因或账号状态。
+   */
+  async managementProfile(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: BigInt(id) },
+      select: {
+        id: true,
+        name: true,
+        guildNickname: true,
+        wxNickname: true,
+        avatar: true,
+        privilege: true,
+        isApproved: true,
+        status: true,
+        reviewedAt: true,
+        rejectReason: true,
+        characters: {
+          orderBy: [{ isMain: "desc" }, { name: "asc" }],
+          include: characterInclude,
+        },
+        groupMemberships: { include: { group: { select: { id: true, name: true, code: true } } } },
+      },
+    });
+    if (!user) throw new NotFoundException({ code: "MEMBER_NOT_FOUND", message: "成员不存在" });
+    return {
+      ...serializePublicMember(user),
+      guildNickname: user.guildNickname,
+      wxNickname: user.wxNickname,
+      characters: user.characters.map(serializePublicCharacter),
+      approvalStatus: user.isApproved === 1 ? "APPROVED" : user.isApproved === 2 ? "REJECTED" : "PENDING",
+      accountStatus: user.status === 1 ? "ACTIVE" : "DISABLED",
+      privilege: user.privilege as 0 | 1 | 2,
+      reviewedAt: user.reviewedAt?.toISOString() ?? null,
+      rejectReason: user.rejectReason,
+      groups: user.groupMemberships.map(({ group }) => ({
+        id: group.id.toString(),
+        name: group.name,
+        code: group.code,
+      })),
+    };
+  }
+
   /** 列出等待管理员审核的账号。 */
   async pending(query: { page: number; pageSize: number }) {
     const where = { isApproved: 0, status: 1 };
@@ -168,16 +215,28 @@ export class MembersService {
     return body;
   }
 
-  approve(id: string, reviewerId: bigint, input: { approved: boolean; reason?: string }) {
-    return this.prisma.user.update({
-      where: { id: BigInt(id) },
-      data: {
-        isApproved: input.approved ? 1 : 2,
-        reviewedBy: reviewerId,
-        reviewedAt: new Date(),
-        rejectReason: input.approved ? null : input.reason,
-      },
-      select: { id: true, isApproved: true, reviewedBy: true, reviewedAt: true, rejectReason: true },
+  async approve(id: string, reviewerId: bigint, input: { approved: boolean; reason?: string }) {
+    const userId = BigInt(id);
+    return this.prisma.$transaction(async (transaction) => {
+      const result = await transaction.user.update({
+        where: { id: userId },
+        data: {
+          isApproved: input.approved ? 1 : 2,
+          reviewedBy: reviewerId,
+          reviewedAt: new Date(),
+          rejectReason: input.approved ? null : input.reason,
+        },
+        select: { id: true, isApproved: true, reviewedBy: true, reviewedAt: true, rejectReason: true },
+      });
+      await transaction.memberManagementEvent.create({
+        data: {
+          userId,
+          actorId: reviewerId,
+          action: input.approved ? "MEMBER_APPROVED" : "MEMBER_REJECTED",
+          details: input.approved ? "通过成员审核" : `拒绝成员申请：${input.reason ?? "未提供原因"}`.slice(0, 255),
+        },
+      });
+      return result;
     });
   }
 
@@ -188,28 +247,89 @@ export class MembersService {
    * @returns 是否找到并更新成员，以及新的状态。
    * @remarks 会话撤销在成员停用写入后执行，保持与既有 API 行为一致。
    */
-  async setStatus(id: string, status: "ACTIVE" | "DISABLED") {
+  async setStatus(id: string, status: "ACTIVE" | "DISABLED", actorId: bigint) {
     const value = status === "ACTIVE" ? 1 : 0;
-    const result = await this.prisma.user.updateMany({ where: { id: BigInt(id) }, data: { status: value } });
-    if (!result.count) return { updated: false };
-    if (value === 0) {
-      await this.prisma.authSession.updateMany({
-        where: { userId: BigInt(id), revokedAt: null },
-        data: { revokedAt: new Date() },
+    const userId = BigInt(id);
+    return this.prisma.$transaction(async (transaction) => {
+      const existing = await transaction.user.findUnique({ where: { id: userId }, select: { status: true } });
+      if (!existing) return { updated: false as const };
+      if (existing.status === value) return { updated: true as const, status };
+      const result = await transaction.user.updateMany({ where: { id: userId }, data: { status: value } });
+      if (!result.count) return { updated: false as const };
+      if (value === 0) {
+        await transaction.authSession.updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+      await transaction.memberManagementEvent.create({
+        data: {
+          userId,
+          actorId,
+          action: "MEMBER_STATUS_CHANGED",
+          details: value ? "启用成员账号" : "停用成员账号并撤销有效会话",
+        },
       });
-    }
-    return { updated: true, status };
+      return { updated: true as const, status };
+    });
   }
 
   async setPrivilege(currentUser: Pick<AuthUser, "id">, id: string, privilege: 0 | 1 | 2) {
-    if (currentUser.id === BigInt(id)) {
-      return this.prisma.user.findUnique({ where: { id: BigInt(id) }, select: { id: true, privilege: true } });
+    const userId = BigInt(id);
+    if (currentUser.id === userId) {
+      return this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, privilege: true } });
     }
-    return this.prisma.user.update({
-      where: { id: BigInt(id) },
-      data: { privilege },
-      select: { id: true, privilege: true },
+    return this.prisma.$transaction(async (transaction) => {
+      const previous = await transaction.user.findUnique({ where: { id: userId }, select: { privilege: true } });
+      const result = await transaction.user.update({
+        where: { id: userId },
+        data: { privilege },
+        select: { id: true, privilege: true },
+      });
+      if (previous && previous.privilege !== privilege) {
+        const labels = ["普通成员", "管理员", "超级管理员"];
+        await transaction.memberManagementEvent.create({
+          data: {
+            userId,
+            actorId: currentUser.id,
+            action: "MEMBER_PRIVILEGE_CHANGED",
+            details: `权限：${labels[previous.privilege] ?? "未知"} → ${labels[privilege]}`,
+          },
+        });
+      }
+      return result;
     });
+  }
+
+  /** 查询成员管理历史，供管理员排查账号、权限及身份组变更。
+   *
+   * @param id 被管理成员主键字符串。
+   * @returns 最近 100 条管理操作，按时间倒序排列。
+   */
+  async managementHistory(id: string) {
+    const events = await this.prisma.memberManagementEvent.findMany({
+      where: { userId: BigInt(id) },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 100,
+      include: {
+        actor: {
+          select: {
+            id: true,
+            name: true,
+            guildNickname: true,
+            avatar: true,
+            characters: { where: { isMain: 1 }, take: 1, include: characterInclude },
+          },
+        },
+      },
+    });
+    return events.map((event) => ({
+      id: event.id.toString(),
+      actor: serializePublicMember(event.actor),
+      action: event.action,
+      details: event.details,
+      createdAt: event.createdAt.toISOString(),
+    }));
   }
 
   async groups() {
@@ -340,6 +460,7 @@ export class MembersService {
     const groupKey = BigInt(groupId);
     const userKey = BigInt(userId);
     return this.prisma.$transaction(async (transaction) => {
+      const group = await transaction.guildGroup.findUnique({ where: { id: groupKey }, select: { name: true } });
       const now = new Date();
       const inserted = await transaction.guildGroupMember.createMany({
         data: [{ groupId: groupKey, userId: userKey, addedBy, createdAt: now }],
@@ -348,6 +469,14 @@ export class MembersService {
       if (inserted.count) {
         await transaction.guildGroupMembershipHistory.create({
           data: { groupId: groupKey, userId: userKey, addedBy, joinedAt: now },
+        });
+        await transaction.memberManagementEvent.create({
+          data: {
+            userId: userKey,
+            actorId: addedBy,
+            action: "GROUP_JOINED",
+            details: `加入身份组 ${group?.name ?? groupKey}`,
+          },
         });
       }
       return transaction.guildGroupMember.findUniqueOrThrow({
@@ -360,6 +489,7 @@ export class MembersService {
     return this.prisma.$transaction(async (transaction) => {
       const groupKey = BigInt(groupId);
       const userKey = BigInt(userId);
+      const group = await transaction.guildGroup.findUnique({ where: { id: groupKey }, select: { name: true } });
       const result = await transaction.guildGroupMember.deleteMany({
         where: { groupId: groupKey, userId: userKey },
       });
@@ -367,6 +497,14 @@ export class MembersService {
         await transaction.guildGroupMembershipHistory.updateMany({
           where: { groupId: groupKey, userId: userKey, leftAt: null },
           data: { leftAt: new Date(), removedBy },
+        });
+        await transaction.memberManagementEvent.create({
+          data: {
+            userId: userKey,
+            actorId: removedBy,
+            action: "GROUP_LEFT",
+            details: `移出身份组 ${group?.name ?? groupKey}`,
+          },
         });
       }
       return { removed: result.count > 0 };

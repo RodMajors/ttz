@@ -10,7 +10,9 @@ describe("MembersService guild group membership history", () => {
         createMany: vi.fn().mockResolvedValue({ count: 1 }),
         findUniqueOrThrow: vi.fn().mockResolvedValue(membership),
       },
+      guildGroup: { findUnique: vi.fn().mockResolvedValue({ name: "开荒组" }) },
       guildGroupMembershipHistory: { create: vi.fn().mockResolvedValue({}) },
+      memberManagementEvent: { create: vi.fn().mockResolvedValue({}) },
     };
     const prisma = { $transaction: vi.fn((callback) => callback(transaction)) };
     const service = new MembersService(prisma as unknown as PrismaService);
@@ -24,12 +26,17 @@ describe("MembersService guild group membership history", () => {
     expect(transaction.guildGroupMembershipHistory.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ groupId: 4n, userId: 9n, addedBy: 2n, joinedAt: expect.any(Date) }),
     });
+    expect(transaction.memberManagementEvent.create).toHaveBeenCalledWith({
+      data: { userId: 9n, actorId: 2n, action: "GROUP_JOINED", details: "加入身份组 开荒组" },
+    });
   });
 
   it("closes rather than deletes the effective membership history row when a member leaves", async () => {
     const transaction = {
       guildGroupMember: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      guildGroup: { findUnique: vi.fn().mockResolvedValue({ name: "开荒组" }) },
       guildGroupMembershipHistory: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      memberManagementEvent: { create: vi.fn().mockResolvedValue({}) },
     };
     const prisma = { $transaction: vi.fn((callback) => callback(transaction)) };
     const service = new MembersService(prisma as unknown as PrismaService);
@@ -39,6 +46,91 @@ describe("MembersService guild group membership history", () => {
     expect(transaction.guildGroupMembershipHistory.updateMany).toHaveBeenCalledWith({
       where: { groupId: 4n, userId: 9n, leftAt: null },
       data: { leftAt: expect.any(Date), removedBy: 2n },
+    });
+    expect(transaction.memberManagementEvent.create).toHaveBeenCalledWith({
+      data: { userId: 9n, actorId: 2n, action: "GROUP_LEFT", details: "移出身份组 开荒组" },
+    });
+  });
+
+  it("returns member management history with actor identity and stable ordering", async () => {
+    const createdAt = new Date("2026-12-04T09:00:00.000Z");
+    const findMany = vi.fn().mockResolvedValue([
+      {
+        id: 15n,
+        action: "GROUP_JOINED",
+        details: "加入身份组 开荒组",
+        createdAt,
+        actor: { id: 2n, name: "Admin", guildNickname: null, avatar: null, characters: [] },
+      },
+    ]);
+    const service = new MembersService({ memberManagementEvent: { findMany } } as unknown as PrismaService);
+
+    await expect(service.managementHistory("9")).resolves.toEqual([
+      {
+        id: "15",
+        action: "GROUP_JOINED",
+        details: "加入身份组 开荒组",
+        createdAt: createdAt.toISOString(),
+        actor: { id: "2", name: "Admin", avatar: null, mainCharacter: null },
+      },
+    ]);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 9n },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 100,
+      }),
+    );
+  });
+
+  it("returns restricted member management state together with current role and group data", async () => {
+    const findUnique = vi.fn().mockResolvedValue({
+      id: 9n,
+      name: "Member",
+      guildNickname: "群昵称",
+      wxNickname: "微信名",
+      avatar: null,
+      privilege: 0,
+      isApproved: 0,
+      status: 1,
+      reviewedAt: null,
+      rejectReason: null,
+      characters: [],
+      groupMemberships: [{ group: { id: 4n, name: "开荒组", code: "progress" } }],
+    });
+    const service = new MembersService({ user: { findUnique } } as unknown as PrismaService);
+
+    await expect(service.managementProfile("9")).resolves.toMatchObject({
+      id: "9",
+      approvalStatus: "PENDING",
+      accountStatus: "ACTIVE",
+      privilege: 0,
+      groups: [{ id: "4", name: "开荒组", code: "progress" }],
+    });
+    expect(findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 9n },
+        select: expect.objectContaining({ isApproved: true, status: true }),
+      }),
+    );
+  });
+
+  it("records member approval and audit event atomically", async () => {
+    const transaction = {
+      user: {
+        update: vi
+          .fn()
+          .mockResolvedValue({ id: 9n, isApproved: 1, reviewedBy: 2n, reviewedAt: new Date(), rejectReason: null }),
+      },
+      memberManagementEvent: { create: vi.fn().mockResolvedValue({}) },
+    };
+    const prisma = { $transaction: vi.fn((callback) => callback(transaction)) };
+    const service = new MembersService(prisma as unknown as PrismaService);
+
+    await service.approve("9", 2n, { approved: true });
+
+    expect(transaction.memberManagementEvent.create).toHaveBeenCalledWith({
+      data: { userId: 9n, actorId: 2n, action: "MEMBER_APPROVED", details: "通过成员审核" },
     });
   });
 });

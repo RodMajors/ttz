@@ -178,7 +178,9 @@ describe("MembersController current-state settings", () => {
         createMany: vi.fn().mockResolvedValue({ count: 1 }),
         findUniqueOrThrow: vi.fn().mockResolvedValue({ id: 8n }),
       },
+      guildGroup: { findUnique: vi.fn().mockResolvedValue({ name: "开荒组" }) },
       guildGroupMembershipHistory: { create: vi.fn().mockResolvedValue({ id: 9n }) },
+      memberManagementEvent: { create: vi.fn().mockResolvedValue({ id: 10n }) },
     };
     const prisma = {
       $transaction: vi.fn(async (callback: (tx: typeof transaction) => Promise<unknown>) => callback(transaction)),
@@ -193,6 +195,9 @@ describe("MembersController current-state settings", () => {
     });
     expect(transaction.guildGroupMembershipHistory.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ groupId: 4n, userId: 7n, addedBy: 3n }),
+    });
+    expect(transaction.memberManagementEvent.create).toHaveBeenCalledWith({
+      data: { userId: 7n, actorId: 3n, action: "GROUP_JOINED", details: "加入身份组 开荒组" },
     });
   });
 });

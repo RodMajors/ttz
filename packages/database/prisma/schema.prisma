@@ -56,6 +56,8 @@ model User {
   wcl_reports                                                             WclReport[]
   wclUserLink                                                             WclUserLink?
   wclOAuthSessions                                                        WclOAuthSession[]
+  memberManagementEvents                                                   MemberManagementEvent[]       @relation("MemberManagementEventSubject")
+  memberManagementActions                                                  MemberManagementEvent[]       @relation("MemberManagementEventActor")
   verifiedCharacters                                                      Character[]                    @relation("CharacterVerifiedBy")
   createdRaidProgressPlans                                                RaidProgressPlan[]
   manuallyUpdatedRaidBossProgress                                         RaidBossProgress[]             @relation("RaidBossProgressManualUpdater")
@@ -1133,6 +1135,22 @@ model GuildGroupProgressPlan {
   @@index([progressPlanId, inactiveAt, groupId], map: "idx_guild_group_plan_plan")
   @@index([groupId, inactiveAt], map: "idx_guild_group_plan_group")
   @@map("guild_group_progress_plans")
+}
+
+/// 管理员对成员账号、身份组、权限及角色验证执行的审计事件。
+model MemberManagementEvent {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  userId    BigInt   @map("user_id") @db.UnsignedBigInt
+  actorId   BigInt   @map("actor_id") @db.UnsignedBigInt
+  action    String   @db.VarChar(48)
+  details   String?  @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  subject   User     @relation("MemberManagementEventSubject", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_member_management_event_subject")
+  actor     User     @relation("MemberManagementEventActor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_member_management_event_actor")
+
+  @@index([userId, createdAt], map: "idx_member_management_event_subject_time")
+  @@index([actorId, createdAt], map: "idx_member_management_event_actor_time")
+  @@map("member_management_events")
 }
 
 model NotificationPreference {
