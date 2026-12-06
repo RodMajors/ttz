@@ -151,7 +151,7 @@ export function MemberDirectory({
     {
       id: "class",
       accessorFn: (member) => member.characters.find((character) => character.isMain)?.className ?? "",
-      header: "职业",
+      header: "主角色职业",
       cell: ({ row }) => {
         const main = row.original.characters.find((character) => character.isMain);
         return main ? <ClassAccent color={main.classColor}>{main.className}</ClassAccent> : "未设置";
@@ -286,7 +286,7 @@ export function MemberDirectory({
                 : ["25%", "27%", "9%", "12%", "17%", "10%"]
             }
             renderSubComponent={(member) => (
-              <div data-member-role-detail className="-mx-4 bg-muted/20 py-3">
+              <div data-member-role-detail className="-mx-4 bg-muted/20 px-10">
                 <div className="overflow-x-auto">
                   <Table className="min-w-[820px] table-fixed">
                     <colgroup>
