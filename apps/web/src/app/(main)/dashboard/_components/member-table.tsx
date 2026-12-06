@@ -287,45 +287,75 @@ export function MemberDirectory({
             }
             renderSubComponent={(member) => (
               <div data-member-role-detail className="-mx-4 bg-muted/20 py-3">
-                <Table className="table-fixed">
-                  <colgroup>
-                    <col style={{ width: renderCharacterActions ? "42%" : "46%" }} />
-                    <col style={{ width: renderCharacterActions ? "20%" : "22%" }} />
-                    <col style={{ width: renderCharacterActions ? "26%" : "32%" }} />
-                    {renderCharacterActions ? <col style={{ width: "12%" }} /> : null}
-                  </colgroup>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>角色</TableHead>
-                      <TableHead>状态</TableHead>
-                      <TableHead>专精与装等</TableHead>
-                      {renderCharacterActions ? <TableHead>验证角色</TableHead> : null}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {member.characters.map((character) => (
-                      <TableRow key={character.id}>
-                        <TableCell className="px-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <CharacterIdentity character={character} />
-                            {character.isMain ? <Badge variant="secondary">主角色</Badge> : null}
-                            {character.isRetired ? <Badge variant="destructive">已退役</Badge> : null}
-                          </div>
-                        </TableCell>
-                        <TableCell className="px-3">
-                          <CharacterVerificationBadge character={character} />
-                        </TableCell>
-                        <TableCell className="px-3 text-muted-foreground">
-                          {character.activeSpecName ?? "未设置专精"} · 装等{" "}
-                          {character.itemLevel ?? character.averageItemLevel ?? "—"}
-                        </TableCell>
-                        {renderCharacterActions ? (
-                          <TableCell className="px-3">{renderCharacterActions(character)}</TableCell>
-                        ) : null}
+                <div className="overflow-x-auto">
+                  <Table className="min-w-[820px] table-fixed">
+                    <colgroup>
+                      <col style={{ width: renderCharacterActions ? "31%" : "35%" }} />
+                      <col style={{ width: renderCharacterActions ? "13%" : "16%" }} />
+                      <col style={{ width: renderCharacterActions ? "9%" : "10%" }} />
+                      <col style={{ width: renderCharacterActions ? "15%" : "16%" }} />
+                      <col style={{ width: "15%" }} />
+                      <col style={{ width: "8%" }} />
+                      {renderCharacterActions ? <col style={{ width: "9%" }} /> : null}
+                    </colgroup>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>角色</TableHead>
+                        <TableHead>状态</TableHead>
+                        <TableHead>阵营</TableHead>
+                        <TableHead>WCL ID</TableHead>
+                        <TableHead>专精</TableHead>
+                        <TableHead>装等</TableHead>
+                        {renderCharacterActions ? <TableHead>验证角色</TableHead> : null}
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {member.characters.map((character) => (
+                        <TableRow key={character.id}>
+                          <TableCell className="px-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <CharacterIdentity character={character} />
+                              {character.isMain ? <Badge variant="secondary">主角色</Badge> : null}
+                              {character.isRetired ? <Badge variant="destructive">已退役</Badge> : null}
+                            </div>
+                          </TableCell>
+                          <TableCell className="px-3">
+                            <CharacterVerificationBadge character={character} />
+                          </TableCell>
+                          <TableCell className="px-3">
+                            {character.faction === 0 ? "部落" : character.faction === 1 ? "联盟" : "—"}
+                          </TableCell>
+                          <TableCell className="px-3 font-mono text-xs text-muted-foreground">
+                            {character.wclId}
+                          </TableCell>
+                          <TableCell className="px-3">
+                            {character.activeSpecName ? (
+                              <span className="flex items-center gap-2">
+                                <GameIcon
+                                  src={
+                                    character.availableSpecs.find((spec) => spec.name === character.activeSpecName)
+                                      ?.iconUrl
+                                  }
+                                  alt=""
+                                  className="size-5 rounded-sm"
+                                />
+                                {character.activeSpecName}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">未设置</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="px-3">
+                            {character.itemLevel ?? character.averageItemLevel ?? "—"}
+                          </TableCell>
+                          {renderCharacterActions ? (
+                            <TableCell className="px-3">{renderCharacterActions(character)}</TableCell>
+                          ) : null}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               </div>
             )}
             bordered={false}

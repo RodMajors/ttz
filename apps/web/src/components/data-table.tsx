@@ -15,6 +15,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { type ReactNode, type SyntheticEvent, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -285,6 +286,7 @@ function FragmentRow<TData>({
   onClick?: (event: SyntheticEvent<HTMLTableRowElement>) => void;
   isExpanded: boolean;
 }) {
+  const shouldReduceMotion = useReducedMotion();
   return (
     <>
       <tr
@@ -310,10 +312,19 @@ function FragmentRow<TData>({
           </td>
         ))}
       </tr>
-      {isExpanded && renderSubComponent ? (
-        <tr className="border-b bg-muted/20">
-          <td colSpan={columnCount} className="p-4">
-            {renderSubComponent(row.original)}
+      {row.getCanExpand() && renderSubComponent ? (
+        <tr aria-hidden={!isExpanded} className="border-0">
+          <td colSpan={columnCount} className="border-0 p-0">
+            <motion.div
+              aria-hidden={!isExpanded}
+              inert={!isExpanded}
+              initial={false}
+              animate={{ height: isExpanded ? "auto" : 0, opacity: isExpanded ? 1 : 0 }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden bg-muted/20"
+            >
+              <div className="p-4">{renderSubComponent(row.original)}</div>
+            </motion.div>
           </td>
         </tr>
       ) : null}
