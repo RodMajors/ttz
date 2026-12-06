@@ -142,6 +142,15 @@ function ProfileContent({
         ) : null}
       </div>
       <Card>
+        <CardHeader className="flex flex-row items-center justify-end">
+          <Badge variant={isManagementProfile && profile.approvalStatus !== "APPROVED" ? "secondary" : "default"}>
+            {!isManagementProfile || profile.approvalStatus === "APPROVED"
+              ? "TTZ 公会成员"
+              : profile.approvalStatus === "PENDING"
+                ? "待审核"
+                : "未获成员资格"}
+          </Badge>
+        </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-4">
           <Avatar size="lg" className="size-16!">
             <AvatarImage src={profile.avatar ?? undefined} alt="" />
@@ -151,17 +160,6 @@ function ProfileContent({
             <h1 className="truncate text-2xl font-semibold tracking-tight">{profile.name}</h1>
             <p className="text-sm text-muted-foreground">TTZ 群昵称：{profile.guildNickname ?? "未设置"}</p>
             <p className="text-sm text-muted-foreground">微信名：{profile.wxNickname ?? "未设置"}</p>
-            {isManagementProfile ? (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Badge variant={profile.approvalStatus === "APPROVED" ? "default" : "secondary"}>
-                  {profile.approvalStatus === "APPROVED"
-                    ? "TTZ 公会成员"
-                    : profile.approvalStatus === "PENDING"
-                      ? "待审核"
-                      : "未获成员资格"}
-                </Badge>
-              </div>
-            ) : null}
           </div>
         </CardContent>
       </Card>
@@ -175,14 +173,21 @@ function ProfileContent({
         </CardHeader>
         <CardContent>
           {profile.characters.length ? (
-            <Table>
+            <Table className="table-fixed">
+              <colgroup>
+                <col style={{ width: canManageMembers ? "34%" : "40%" }} />
+                <col style={{ width: canManageMembers ? "20%" : "24%" }} />
+                <col style={{ width: canManageMembers ? "22%" : "25%" }} />
+                <col style={{ width: canManageMembers ? "10%" : "11%" }} />
+                {canManageMembers ? <col style={{ width: "14%" }} /> : null}
+              </colgroup>
               <TableHeader>
                 <TableRow>
                   <TableHead>角色</TableHead>
                   <TableHead>状态</TableHead>
                   <TableHead>职业与专精</TableHead>
                   <TableHead>装等</TableHead>
-                  {canManageMembers ? <TableHead className="text-right">验证角色</TableHead> : null}
+                  {canManageMembers ? <TableHead>验证角色</TableHead> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -216,7 +221,7 @@ function ProfileContent({
                     </TableCell>
                     <TableCell>{character.itemLevel ?? character.averageItemLevel ?? "—"}</TableCell>
                     {canManageMembers ? (
-                      <TableCell className="text-right">
+                      <TableCell>
                         <CharacterVerificationActions
                           characterId={character.id}
                           verificationStatus={character.verificationStatus}

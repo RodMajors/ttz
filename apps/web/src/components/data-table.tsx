@@ -43,6 +43,8 @@ interface DataTableProps<TData, TValue> {
   renderSubComponent?: (row: TData) => ReactNode;
   /** Optional predicate to disable row expansion for selected rows. */
   canExpandRow?: (row: TData) => boolean;
+  /** Optional visible-column widths; enables a fixed table layout. */
+  fixedColumnWidths?: string[];
   getRowId?: (row: TData, index: number) => string;
   getRowClassName?: (row: Row<TData>) => string | undefined;
   onRowClick?: (row: TData) => void;
@@ -70,6 +72,7 @@ export function DataTable<TData, TValue>({
   onPaginationChange,
   renderSubComponent,
   canExpandRow,
+  fixedColumnWidths,
   getRowId,
   getRowClassName,
   onRowClick,
@@ -128,7 +131,16 @@ export function DataTable<TData, TValue>({
         </div>
       ) : null}
       <div className={`w-full min-w-0 overflow-x-auto ${bordered ? "rounded-md border" : ""}`}>
-        <table className="w-full caption-bottom text-sm">
+        <table
+          className={fixedColumnWidths ? "w-full table-fixed caption-bottom text-sm" : "w-full caption-bottom text-sm"}
+        >
+          {fixedColumnWidths ? (
+            <colgroup>
+              {table.getVisibleLeafColumns().map((column, index) => (
+                <col key={column.id} style={{ width: fixedColumnWidths[index] }} />
+              ))}
+            </colgroup>
+          ) : null}
           <thead className="[&_tr]:border-b">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id} className="border-b transition-colors">

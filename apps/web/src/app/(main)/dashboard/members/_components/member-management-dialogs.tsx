@@ -233,7 +233,7 @@ export function MemberManagementDialogs({
                   {profile.data.rejectReason ? (
                     <p className="text-sm text-muted-foreground">审核原因：{profile.data.rejectReason}</p>
                   ) : null}
-                  <div className="flex flex-col gap-3">
+                  {profile.data.approvalStatus !== "APPROVED" ? (
                     <Button
                       type="button"
                       className="self-start"
@@ -241,23 +241,21 @@ export function MemberManagementDialogs({
                       onClick={() => mutation.mutate({ type: "approve" })}
                     >
                       <Check data-icon="inline-start" />
-                      {profile.data.approvalStatus === "APPROVED" ? "重新批准为 TTZ 公会成员" : "批准为 TTZ 公会成员"}
+                      批准为 TTZ 公会成员
                     </Button>
+                  ) : null}
+                  {profile.data.approvalStatus !== "REJECTED" ? (
                     <form onSubmit={submitRejection} className="flex flex-col gap-2">
                       <FieldGroup>
                         <Field>
-                          <FieldLabel htmlFor={`member-rejection-${memberId}`}>
-                            {profile.data.approvalStatus === "APPROVED" ? "撤销成员资格原因" : "拒绝原因"}
-                          </FieldLabel>
+                          <FieldLabel htmlFor={`member-rejection-${memberId}`}>成员资格变更原因</FieldLabel>
                           <Textarea
                             id={`member-rejection-${memberId}`}
                             name="reason"
                             required
                             minLength={2}
                             maxLength={255}
-                            placeholder={
-                              profile.data.approvalStatus === "APPROVED" ? "填写撤销资格原因" : "填写拒绝原因"
-                            }
+                            placeholder={"填写拒绝或撤销成员资格的原因"}
                           />
                         </Field>
                       </FieldGroup>
@@ -266,7 +264,7 @@ export function MemberManagementDialogs({
                         {profile.data.approvalStatus === "APPROVED" ? "撤销成员资格" : "拒绝成员资格"}
                       </Button>
                     </form>
-                  </div>
+                  ) : null}
                 </>
               ) : null}
             </div>
@@ -389,7 +387,7 @@ export function CharacterVerificationActions({
   const canReject = verificationStatus !== "REJECTED";
   if (!canApprove && !canReject) return <span className="text-xs text-muted-foreground">—</span>;
   return (
-    <div className="flex items-center justify-end gap-1">
+    <div className="flex items-center justify-start gap-1">
       {canApprove ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -415,7 +413,7 @@ export function CharacterVerificationActions({
             <Button
               type="button"
               size="icon-sm"
-              variant="ghost"
+              variant="destructive"
               aria-label="拒绝角色验证"
               onClick={(event) => {
                 event.stopPropagation();

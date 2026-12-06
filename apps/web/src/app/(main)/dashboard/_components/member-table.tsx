@@ -11,6 +11,7 @@ import { ClassAccent } from "@/components/class-accent";
 import { DataTable } from "@/components/data-table";
 import { GameIcon } from "@/components/game-icon";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -130,10 +131,20 @@ export function MemberDirectory({
         const expanded = row.getIsExpanded();
         const ExpandIcon = expanded ? ChevronDown : ChevronRight;
         return (
-          <span className="inline-flex items-center gap-2 text-sm" aria-hidden="true">
-            <ExpandIcon className={characters.length ? "text-muted-foreground" : "invisible"} />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={!characters.length}
+            aria-label={expanded ? "收起角色" : "展开角色"}
+            onClick={(event) => {
+              event.stopPropagation();
+              if (row.getCanExpand()) row.toggleExpanded();
+            }}
+          >
+            <ExpandIcon data-icon="inline-start" />
             {characters.length} 个
-          </span>
+          </Button>
         );
       },
     },
@@ -269,36 +280,47 @@ export function MemberDirectory({
                 .join(" ") || undefined
             }
             canExpandRow={(member) => member.characters.length > 0}
+            fixedColumnWidths={
+              renderActions
+                ? ["22%", "24%", "8%", "10%", "15%", "9%", "12%"]
+                : ["25%", "27%", "9%", "12%", "17%", "10%"]
+            }
             renderSubComponent={(member) => (
-              <div data-member-role-detail className="bg-muted/20 p-3 sm:px-6">
-                <Table>
+              <div data-member-role-detail className="-mx-4 bg-muted/20 py-3">
+                <Table className="table-fixed">
+                  <colgroup>
+                    <col style={{ width: renderCharacterActions ? "42%" : "46%" }} />
+                    <col style={{ width: renderCharacterActions ? "20%" : "22%" }} />
+                    <col style={{ width: renderCharacterActions ? "26%" : "32%" }} />
+                    {renderCharacterActions ? <col style={{ width: "12%" }} /> : null}
+                  </colgroup>
                   <TableHeader>
                     <TableRow>
                       <TableHead>角色</TableHead>
                       <TableHead>状态</TableHead>
                       <TableHead>专精与装等</TableHead>
-                      {renderCharacterActions ? <TableHead className="text-right">验证角色</TableHead> : null}
+                      {renderCharacterActions ? <TableHead>验证角色</TableHead> : null}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {member.characters.map((character) => (
                       <TableRow key={character.id}>
-                        <TableCell>
+                        <TableCell className="px-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <CharacterIdentity character={character} />
                             {character.isMain ? <Badge variant="secondary">主角色</Badge> : null}
                             {character.isRetired ? <Badge variant="destructive">已退役</Badge> : null}
                           </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="px-3">
                           <CharacterVerificationBadge character={character} />
                         </TableCell>
-                        <TableCell className="text-muted-foreground">
+                        <TableCell className="px-3 text-muted-foreground">
                           {character.activeSpecName ?? "未设置专精"} · 装等{" "}
                           {character.itemLevel ?? character.averageItemLevel ?? "—"}
                         </TableCell>
                         {renderCharacterActions ? (
-                          <TableCell className="text-right">{renderCharacterActions(character)}</TableCell>
+                          <TableCell className="px-3">{renderCharacterActions(character)}</TableCell>
                         ) : null}
                       </TableRow>
                     ))}
