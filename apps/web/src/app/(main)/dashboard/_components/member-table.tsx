@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { UserIdentity } from "@/components/user-identity";
 
 export type MemberListItem = z.infer<typeof memberListSchema>["items"][number];
@@ -30,6 +31,7 @@ export function MemberDirectory({
   currentUserId,
   showPrivilegeFilter = false,
   renderActions,
+  renderCharacterActions,
 }: {
   members: MemberListItem[];
   groups: GuildGroup[];
@@ -39,6 +41,7 @@ export function MemberDirectory({
   currentUserId?: string;
   showPrivilegeFilter?: boolean;
   renderActions?: (member: MemberListItem) => ReactNode;
+  renderCharacterActions?: (character: MemberListItem["characters"][number]) => ReactNode;
 }) {
   const [search, setSearch] = useState("");
   const [groupId, setGroupId] = useState("all");
@@ -121,14 +124,11 @@ export function MemberDirectory({
         const ExpandIcon = expanded ? ChevronDown : ChevronRight;
         return (
           <Button
+            type="button"
             variant="ghost"
             size="sm"
             disabled={!characters.length}
             aria-label={`${expanded ? "收起" : "展开"}${characters.length} 个角色`}
-            onClick={(event) => {
-              event.stopPropagation();
-              row.toggleExpanded();
-            }}
           >
             <ExpandIcon data-icon="inline-start" />
             {characters.length} 个
@@ -255,20 +255,40 @@ export function MemberDirectory({
             }
             canExpandRow={(member) => member.characters.length > 0}
             renderSubComponent={(member) => (
-              <div className="ml-3 flex flex-col gap-2 border-l-2 pl-4">
-                {member.characters.map((character) => (
-                  <div key={character.id} className="flex flex-wrap items-center gap-2 rounded-md bg-muted/30 p-2">
-                    <CharacterIdentity character={character} />
-                    {character.isMain ? <Badge variant="secondary">主角色</Badge> : null}
-                    <CharacterVerificationBadge character={character} />
-                    {character.activeSpecName ? (
-                      <span className="text-xs text-muted-foreground">{character.activeSpecName}</span>
-                    ) : null}
-                    <span className="text-xs text-muted-foreground">
-                      装等 {character.itemLevel ?? character.averageItemLevel ?? "—"}
-                    </span>
-                  </div>
-                ))}
+              <div className="bg-muted/20 p-3 sm:px-6">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>角色</TableHead>
+                      <TableHead>状态</TableHead>
+                      <TableHead>专精与装等</TableHead>
+                      {renderCharacterActions ? <TableHead className="text-right">验证角色</TableHead> : null}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {member.characters.map((character) => (
+                      <TableRow key={character.id}>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <CharacterIdentity character={character} />
+                            {character.isMain ? <Badge variant="secondary">主角色</Badge> : null}
+                            {character.isRetired ? <Badge variant="destructive">已退役</Badge> : null}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <CharacterVerificationBadge character={character} />
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {character.activeSpecName ?? "未设置专精"} · 装等{" "}
+                          {character.itemLevel ?? character.averageItemLevel ?? "—"}
+                        </TableCell>
+                        {renderCharacterActions ? (
+                          <TableCell className="text-right">{renderCharacterActions(character)}</TableCell>
+                        ) : null}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
             )}
             bordered={false}

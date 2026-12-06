@@ -266,9 +266,19 @@ function FragmentRow<TData>({
     <>
       <tr
         data-state={row.getIsSelected() ? "selected" : undefined}
+        aria-expanded={row.getCanExpand() ? row.getIsExpanded() : undefined}
         className={`border-b transition-colors hover:bg-muted/50 ${className ?? ""}`}
         onClick={onClick}
-        onKeyDown={onClick ? (event) => event.key === "Enter" && onClick() : undefined}
+        onKeyDown={
+          onClick
+            ? (event) => {
+                if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                  event.preventDefault();
+                  onClick();
+                }
+              }
+            : undefined
+        }
         tabIndex={onClick ? 0 : undefined}
       >
         {row.getVisibleCells().map((cell) => (

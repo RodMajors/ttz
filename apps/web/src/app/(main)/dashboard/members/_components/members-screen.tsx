@@ -7,13 +7,12 @@ import {
   guildGroupInputSchema,
   guildGroupListSchema,
   guildGroupSchema,
-  memberApprovalSchema,
   memberListSchema,
   pendingCharacterVerificationSchema,
   pendingMemberListSchema,
   raidProgressPlanListSchema,
 } from "@ttz/contracts";
-import { Check, CircleAlert, Plus, Settings2, ShieldCheck, UserCheck, X } from "lucide-react";
+import { CircleAlert, Plus, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { z } from "zod";
@@ -26,7 +25,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/app-dialog";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
 import { ClassAccent } from "@/components/class-accent";
 import { GameIcon } from "@/components/game-icon";
 import { MotionReveal } from "@/components/motion-reveal";
@@ -38,11 +36,10 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiRequest } from "@/lib/api-client";
 import { MemberDirectory } from "../../_components/member-table";
+import { CharacterVerificationActions, MemberManagementDialogs } from "./member-management-dialogs";
 
 const changedSchema = z.unknown();
 
@@ -101,7 +98,9 @@ export function MembersScreen() {
     );
   return (
     <MotionReveal className="flex flex-col gap-5">
-      {me.data.privilege >= 1 ? <PendingMembers query={pending} mutate={mutate} /> : null}
+      {me.data.privilege >= 1 ? (
+        <PendingMembers query={pending} currentUserId={me.data.id} currentPrivilege={me.data.privilege} />
+      ) : null}
       {me.data.privilege >= 1 ? <PendingCharacters query={pendingCharacters} mutate={mutate} /> : null}
       <MemberDirectory
         members={members.data.items}
@@ -111,6 +110,26 @@ export function MembersScreen() {
         emptyDescription="成员完成微信登录和管理员审核后会出现在这里。"
         currentUserId={me.data.id}
         showPrivilegeFilter={me.data.privilege >= 1}
+        renderCharacterActions={
+          me.data.privilege >= 1
+            ? (character) => (
+                <CharacterVerificationActions
+                  characterId={character.id}
+                  verificationStatus={character.verificationStatus}
+                  onDecision={(characterId, approved) =>
+                    mutate.mutate({
+                      path: `/characters/${encodeURIComponent(characterId)}/verification-decision`,
+                      method: "POST",
+                      body: characterVerificationDecisionSchema.parse({
+                        approved,
+                        note: approved ? null : "请联系管理员确认角色归属",
+                      }),
+                    })
+                  }
+                />
+              )
+            : undefined
+        }
         renderActions={
           me.data.privilege >= 1
             ? (member) => (
@@ -118,19 +137,19 @@ export function MembersScreen() {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button asChild size="icon" variant="ghost" aria-label={`打开${member.name ?? "成员"}主页管理`}>
-                        <Link href={`/dashboard/members/${member.id}`}>
+                        <Link href={`/dashboard/members/${member.id}`} onClick={(event) => event.stopPropagation()}>
                           <UserCheck />
                         </Link>
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>成员资料与角色验证</TooltipContent>
+                    <TooltipContent>成员资料</TooltipContent>
                   </Tooltip>
-                  <MemberManagement
-                    member={member}
-                    groups={groups.data}
+                  <MemberManagementDialogs
+                    memberId={member.id}
+                    memberName={member.name ?? member.guildNickname ?? "成员"}
                     currentPrivilege={me.data.privilege}
                     currentUserId={me.data.id}
-                    mutate={mutate}
+                    compact
                   />
                 </div>
               )
@@ -228,20 +247,12 @@ function PendingCharacters({
 
 function PendingMembers({
   query,
-  mutate,
+  currentUserId,
+  currentPrivilege,
 }: {
   query: ReturnType<typeof useQuery<z.infer<typeof pendingMemberListSchema>>>;
-  mutate: ReturnType<
-    typeof useMutation<
-      unknown,
-      Error,
-      {
-        path: string;
-        method: "POST" | "PATCH" | "DELETE";
-        body?: unknown;
-      }
-    >
-  >;
+  currentUserId: string;
+  currentPrivilege: number;
 }) {
   const items = query.data?.items ?? [];
   if (!items.length && !query.isPending) return null;
@@ -263,220 +274,18 @@ function PendingMembers({
                   微信：{member.wxNickname ?? "未填写"} · 群昵称：{member.guildNickname ?? "未填写"}
                 </p>
               </div>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    mutate.mutate({
-                      path: `/members/${member.id}/approval`,
-                      method: "POST",
-                      body: memberApprovalSchema.parse({
-                        approved: true,
-                      }),
-                    })
-                  }
-                >
-                  <Check data-icon="inline-start" />
-                  通过
-                </Button>
-                <RejectMember memberId={member.id} mutate={mutate} />
-              </div>
+              <MemberManagementDialogs
+                memberId={member.id}
+                memberName={member.name ?? member.guildNickname ?? "成员"}
+                currentUserId={currentUserId}
+                currentPrivilege={currentPrivilege}
+                compact
+              />
             </div>
           ))
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function RejectMember({
-  memberId,
-  mutate,
-}: {
-  memberId: string;
-  mutate: ReturnType<
-    typeof useMutation<
-      unknown,
-      Error,
-      {
-        path: string;
-        method: "POST" | "PATCH" | "DELETE";
-        body?: unknown;
-      }
-    >
-  >;
-}) {
-  const [open, setOpen] = useState(false);
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const parsed = memberApprovalSchema.safeParse({
-      approved: false,
-      reason: data.get("reason"),
-    });
-    if (parsed.success) {
-      mutate.mutate({
-        path: `/members/${memberId}/approval`,
-        method: "POST",
-        body: parsed.data,
-      });
-      setOpen(false);
-    }
-  }
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="destructive">
-          <X data-icon="inline-start" />
-          拒绝
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>拒绝成员申请</DialogTitle>
-          <DialogDescription>拒绝时必须填写原因，成员可在状态页看到审核未通过。</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit}>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor={`reason-${memberId}`}>拒绝原因</FieldLabel>
-              <Textarea id={`reason-${memberId}`} name="reason" required minLength={2} maxLength={255} />
-            </Field>
-          </FieldGroup>
-          <DialogFooter className="mt-4">
-            <Button variant="destructive" type="submit">
-              确认拒绝
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function MemberManagement({
-  member,
-  groups,
-  currentPrivilege,
-  currentUserId,
-  mutate,
-}: {
-  member: z.infer<typeof memberListSchema>["items"][number];
-  groups: z.infer<typeof guildGroupListSchema>;
-  currentPrivilege: number;
-  currentUserId: string;
-  mutate: ReturnType<
-    typeof useMutation<
-      unknown,
-      Error,
-      {
-        path: string;
-        method: "POST" | "PATCH" | "DELETE";
-        body?: unknown;
-      }
-    >
-  >;
-}) {
-  return (
-    <Dialog>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DialogTrigger asChild>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={`管理${member.name ?? member.guildNickname ?? "成员"}`}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <Settings2 />
-            </Button>
-          </DialogTrigger>
-        </TooltipTrigger>
-        <TooltipContent>身份组与账号管理</TooltipContent>
-      </Tooltip>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>管理 {member.name ?? member.guildNickname ?? "成员"}</DialogTitle>
-          <DialogDescription>
-            身份组用于成员展示和进度计划统计范围，不授予接口权限；成员移入移出会保留有效期历史。
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <FieldGroup>
-            <Field>
-              <FieldLabel>身份组</FieldLabel>
-              <div className="flex flex-col gap-2">
-                {groups.map((group) => {
-                  const checked = member.groups.some((item) => item.id === group.id);
-                  return (
-                    <div key={group.id} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                      <span>{group.name}</span>
-                      <Switch
-                        id={`group-${member.id}-${group.id}`}
-                        aria-label={`${checked ? "移除" : "添加"}${group.name}身份组`}
-                        checked={checked}
-                        onCheckedChange={(next) =>
-                          mutate.mutate({
-                            path: `/guild-groups/${group.id}/members${next ? "" : `/${member.id}`}`,
-                            method: next ? "POST" : "DELETE",
-                            body: next
-                              ? {
-                                  userId: member.id,
-                                }
-                              : undefined,
-                          })
-                        }
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </Field>
-            {currentPrivilege >= 2 ? (
-              <Field>
-                <FieldLabel htmlFor={`privilege-${member.id}`}>Privilege</FieldLabel>
-                <Select
-                  value={String(member.privilege)}
-                  onValueChange={(value) =>
-                    mutate.mutate({
-                      path: `/members/${member.id}/privilege`,
-                      method: "PATCH",
-                      body: { privilege: Number(value) },
-                    })
-                  }
-                >
-                  <SelectTrigger id={`privilege-${member.id}`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="0">普通成员</SelectItem>
-                      <SelectItem value="1">管理员</SelectItem>
-                      <SelectItem value="2">超级管理员</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-            ) : null}
-          </FieldGroup>
-          <Button
-            variant="destructive"
-            disabled={member.id === currentUserId}
-            title={member.id === currentUserId ? "不能停用当前账号" : undefined}
-            onClick={() =>
-              mutate.mutate({
-                path: `/members/${member.id}/status`,
-                method: "PATCH",
-                body: { status: "DISABLED" },
-              })
-            }
-          >
-            <ShieldCheck data-icon="inline-start" />
-            停用账号并撤销会话
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 
