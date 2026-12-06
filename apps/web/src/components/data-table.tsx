@@ -2,6 +2,7 @@
 
 import {
   type ColumnDef,
+  type ExpandedState,
   flexRender,
   getCoreRowModel,
   getExpandedRowModel,
@@ -14,7 +15,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, type SyntheticEvent, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -75,15 +76,17 @@ export function DataTable<TData, TValue>({
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
+  const [expanded, setExpanded] = useState<ExpandedState>({});
   const [localPagination, setLocalPagination] = useState<PaginationState>({ pageIndex: 0, pageSize });
   const pagination = controlledPagination ?? localPagination;
   const table = useReactTable({
     data,
     columns,
     getRowId,
-    state: { sorting, globalFilter, pagination },
+    state: { sorting, globalFilter, pagination, expanded },
     onSortingChange: setSorting,
     onGlobalFilterChange: setGlobalFilter,
+    onExpandedChange: setExpanded,
     onPaginationChange: (updater) => {
       const next = typeof updater === "function" ? updater(pagination) : updater;
       if (onPaginationChange) onPaginationChange(next);
@@ -167,9 +170,15 @@ export function DataTable<TData, TValue>({
                     onRowClick
                       ? () => onRowClick(row.original)
                       : row.getCanExpand() && renderSubComponent
-                        ? () => row.toggleExpanded()
+                        ? (event) => {
+                            if (event.target instanceof Element && event.target.closest("[data-member-role-detail]")) {
+                              return;
+                            }
+                            row.toggleExpanded();
+                          }
                         : undefined
                   }
+                  isExpanded={expanded === true || (typeof expanded === "object" && Boolean(expanded[row.id]))}
                 />
               ))
             ) : (
@@ -255,26 +264,28 @@ function FragmentRow<TData>({
   renderSubComponent,
   className,
   onClick,
+  isExpanded,
 }: {
   row: Row<TData>;
   columnCount: number;
   renderSubComponent?: (row: TData) => ReactNode;
   className?: string;
-  onClick?: () => void;
+  onClick?: (event: SyntheticEvent<HTMLTableRowElement>) => void;
+  isExpanded: boolean;
 }) {
   return (
     <>
       <tr
         data-state={row.getIsSelected() ? "selected" : undefined}
-        aria-expanded={row.getCanExpand() ? row.getIsExpanded() : undefined}
+        aria-expanded={row.getCanExpand() ? isExpanded : undefined}
         className={`border-b transition-colors hover:bg-muted/50 ${className ?? ""}`}
-        onClick={onClick}
+        onClick={row.getCanExpand() ? onClick : undefined}
         onKeyDown={
           onClick
             ? (event) => {
                 if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
                   event.preventDefault();
-                  onClick();
+                  onClick(event);
                 }
               }
             : undefined
@@ -287,7 +298,7 @@ function FragmentRow<TData>({
           </td>
         ))}
       </tr>
-      {row.getIsExpanded() && renderSubComponent ? (
+      {isExpanded && renderSubComponent ? (
         <tr className="border-b bg-muted/20">
           <td colSpan={columnCount} className="p-4">
             {renderSubComponent(row.original)}

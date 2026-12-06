@@ -11,32 +11,31 @@ import {
   memberManagementProfileSchema,
   memberPrivilegeResultSchema,
   memberPrivilegeSchema,
-  memberStatusSchema,
-  memberStatusUpdateResultSchema,
 } from "@ttz/contracts";
 import { formatTtzDateTime } from "@ttz/time";
-import { Check, CircleAlert, History, Settings2, ShieldCheck, UserRoundCheck, X } from "lucide-react";
+import { Check, CircleAlert, History, Settings2, UserRoundCheck, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import type { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/app-dialog";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { UserIdentity } from "@/components/user-identity";
 import { apiRequest } from "@/lib/api-client";
+import { getInitials } from "@/lib/utils";
 
 type DialogSection = "verification" | "permissions" | "history";
 type AdminAction =
   | { type: "approve" }
   | { type: "reject"; reason: string }
-  | { type: "status"; status: "ACTIVE" | "DISABLED" }
   | { type: "group"; groupId: string; included: boolean }
   | { type: "privilege"; privilege: number };
 
@@ -88,12 +87,6 @@ export function MemberManagementDialogs({
           body: JSON.stringify(memberApprovalSchema.parse({ approved: false, reason: action.reason })),
         });
       }
-      if (action.type === "status") {
-        return apiRequest(`${memberPath}/status`, memberStatusUpdateResultSchema, {
-          method: "PATCH",
-          body: JSON.stringify(memberStatusSchema.parse({ status: action.status })),
-        });
-      }
       if (action.type === "privilege") {
         const privilege = memberPrivilegeSchema.parse({ privilege: action.privilege }).privilege;
         return apiRequest(`${memberPath}/privilege`, memberPrivilegeResultSchema, {
@@ -130,11 +123,14 @@ export function MemberManagementDialogs({
       const messages: Record<AdminAction["type"], string> = {
         approve: "成员审核已通过",
         reject: "成员申请已拒绝",
-        status: action.type === "status" && action.status === "ACTIVE" ? "成员账号已启用" : "成员账号已停用",
         group: action.type === "group" && action.included ? "成员已加入身份组" : "成员已移出身份组",
         privilege: "成员权限已更新",
       };
-      toast.success(messages[action.type]);
+      toast.success(
+        action.type === "reject" && profile.data?.approvalStatus === "APPROVED"
+          ? "TTZ 公会成员资格已撤销"
+          : messages[action.type],
+      );
     },
   });
   const isOwnMember = memberId === currentUserId;
@@ -194,7 +190,24 @@ export function MemberManagementDialogs({
             <DialogTitle>
               {memberName} · {activeTitle}
             </DialogTitle>
-            <DialogDescription>在此查看并管理成员账号验证、权限和操作历史。</DialogDescription>
+            <DialogDescription>在此查看并管理成员验证、权限和操作历史。</DialogDescription>
+            {profile.data ? (
+              <div className="flex items-center gap-3 rounded-lg border p-3">
+                <Avatar size="lg">
+                  <AvatarImage src={profile.data.avatar ?? undefined} alt="" />
+                  <AvatarFallback>{getInitials(profile.data.name)}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{profile.data.name || memberName}</p>
+                  <p className="truncate text-sm text-muted-foreground">
+                    TTZ 群昵称：{profile.data.guildNickname ?? "未设置"}
+                  </p>
+                  <p className="truncate text-sm text-muted-foreground">
+                    微信名：{profile.data.wxNickname ?? "未设置"}
+                  </p>
+                </div>
+              </div>
+            ) : null}
           </DialogHeader>
           {section === "verification" ? (
             <div className="flex flex-col gap-4">
@@ -211,75 +224,48 @@ export function MemberManagementDialogs({
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={profile.data.approvalStatus === "APPROVED" ? "default" : "secondary"}>
                       {profile.data.approvalStatus === "APPROVED"
-                        ? "已审核"
+                        ? "TTZ 公会成员"
                         : profile.data.approvalStatus === "PENDING"
                           ? "待审核"
-                          : "审核未通过"}
-                    </Badge>
-                    <Badge variant={profile.data.accountStatus === "ACTIVE" ? "outline" : "destructive"}>
-                      {profile.data.accountStatus === "ACTIVE" ? "账号启用" : "账号停用"}
+                          : "未获成员资格"}
                     </Badge>
                   </div>
                   {profile.data.rejectReason ? (
                     <p className="text-sm text-muted-foreground">审核原因：{profile.data.rejectReason}</p>
                   ) : null}
-                  {profile.data.approvalStatus !== "APPROVED" ? (
-                    <div className="flex flex-col gap-3">
-                      <Button
-                        type="button"
-                        className="self-start"
-                        disabled={mutation.isPending}
-                        onClick={() => mutation.mutate({ type: "approve" })}
-                      >
-                        <Check data-icon="inline-start" />
-                        通过成员审核
-                      </Button>
-                      <form onSubmit={submitRejection} className="flex flex-col gap-2">
-                        <FieldGroup>
-                          <Field>
-                            <FieldLabel htmlFor={`member-rejection-${memberId}`}>拒绝原因</FieldLabel>
-                            <Textarea
-                              id={`member-rejection-${memberId}`}
-                              name="reason"
-                              required
-                              minLength={2}
-                              maxLength={255}
-                              placeholder="填写拒绝原因"
-                            />
-                          </Field>
-                        </FieldGroup>
-                        <Button
-                          type="submit"
-                          variant="destructive"
-                          className="self-start"
-                          disabled={mutation.isPending}
-                        >
-                          <X data-icon="inline-start" />
-                          拒绝申请
-                        </Button>
-                      </form>
-                    </div>
-                  ) : null}
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-                    <div>
-                      <p className="font-medium">账号状态</p>
-                      <p className="text-xs text-muted-foreground">停用会撤销该成员的登录会话。</p>
-                    </div>
+                  <div className="flex flex-col gap-3">
                     <Button
                       type="button"
-                      variant={profile.data.accountStatus === "ACTIVE" ? "destructive" : "outline"}
-                      disabled={mutation.isPending || (isOwnMember && profile.data.accountStatus === "ACTIVE")}
-                      title={isOwnMember && profile.data.accountStatus === "ACTIVE" ? "不能停用当前账号" : undefined}
-                      onClick={() =>
-                        mutation.mutate({
-                          type: "status",
-                          status: profile.data.accountStatus === "ACTIVE" ? "DISABLED" : "ACTIVE",
-                        })
-                      }
+                      className="self-start"
+                      disabled={mutation.isPending}
+                      onClick={() => mutation.mutate({ type: "approve" })}
                     >
-                      <ShieldCheck data-icon="inline-start" />
-                      {profile.data.accountStatus === "ACTIVE" ? "停用账号" : "启用账号"}
+                      <Check data-icon="inline-start" />
+                      {profile.data.approvalStatus === "APPROVED" ? "重新批准为 TTZ 公会成员" : "批准为 TTZ 公会成员"}
                     </Button>
+                    <form onSubmit={submitRejection} className="flex flex-col gap-2">
+                      <FieldGroup>
+                        <Field>
+                          <FieldLabel htmlFor={`member-rejection-${memberId}`}>
+                            {profile.data.approvalStatus === "APPROVED" ? "撤销成员资格原因" : "拒绝原因"}
+                          </FieldLabel>
+                          <Textarea
+                            id={`member-rejection-${memberId}`}
+                            name="reason"
+                            required
+                            minLength={2}
+                            maxLength={255}
+                            placeholder={
+                              profile.data.approvalStatus === "APPROVED" ? "填写撤销资格原因" : "填写拒绝原因"
+                            }
+                          />
+                        </Field>
+                      </FieldGroup>
+                      <Button type="submit" variant="destructive" className="self-start" disabled={mutation.isPending}>
+                        <X data-icon="inline-start" />
+                        {profile.data.approvalStatus === "APPROVED" ? "撤销成员资格" : "拒绝成员资格"}
+                      </Button>
+                    </form>
                   </div>
                 </>
               ) : null}
@@ -301,22 +287,19 @@ export function MemberManagementDialogs({
                     <FieldGroup>
                       <Field>
                         <FieldLabel htmlFor={`member-privilege-${memberId}`}>成员权限</FieldLabel>
-                        <Select
+                        <NativeSelect
+                          id={`member-privilege-${memberId}`}
                           value={String(profile.data.privilege)}
-                          isDisabled={mutation.isPending || isOwnMember}
-                          onValueChange={(value) => mutation.mutate({ type: "privilege", privilege: Number(value) })}
+                          disabled={mutation.isPending || isOwnMember}
+                          onChange={(event) =>
+                            mutation.mutate({ type: "privilege", privilege: Number(event.target.value) })
+                          }
+                          aria-label="调整成员权限"
                         >
-                          <SelectTrigger id={`member-privilege-${memberId}`}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              <SelectItem value="0">普通成员</SelectItem>
-                              <SelectItem value="1">管理员</SelectItem>
-                              <SelectItem value="2">超级管理员</SelectItem>
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
+                          <NativeSelectOption value="0">普通成员</NativeSelectOption>
+                          <NativeSelectOption value="1">管理员</NativeSelectOption>
+                          <NativeSelectOption value="2">超级管理员</NativeSelectOption>
+                        </NativeSelect>
                       </Field>
                     </FieldGroup>
                   ) : (
@@ -402,37 +385,49 @@ export function CharacterVerificationActions({
   verificationStatus: "UNVERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
   onDecision: (characterId: string, approved: boolean) => void;
 }) {
-  if (verificationStatus !== "PENDING") return <span className="text-xs text-muted-foreground">—</span>;
+  const canApprove = verificationStatus !== "VERIFIED";
+  const canReject = verificationStatus !== "REJECTED";
+  if (!canApprove && !canReject) return <span className="text-xs text-muted-foreground">—</span>;
   return (
     <div className="flex items-center justify-end gap-1">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label="通过角色验证"
-            onClick={() => onDecision(characterId, true)}
-          >
-            <Check />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>通过角色验证</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label="拒绝角色验证"
-            onClick={() => onDecision(characterId, false)}
-          >
-            <X />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>拒绝角色验证</TooltipContent>
-      </Tooltip>
+      {canApprove ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label="通过角色验证"
+              onClick={(event) => {
+                event.stopPropagation();
+                onDecision(characterId, true);
+              }}
+            >
+              <Check />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{verificationStatus === "REJECTED" ? "重新通过角色验证" : "通过角色验证"}</TooltipContent>
+        </Tooltip>
+      ) : null}
+      {canReject ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label="拒绝角色验证"
+              onClick={(event) => {
+                event.stopPropagation();
+                onDecision(characterId, false);
+              }}
+            >
+              <X />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{verificationStatus === "VERIFIED" ? "撤销角色验证" : "拒绝角色验证"}</TooltipContent>
+        </Tooltip>
+      ) : null}
     </div>
   );
 }
@@ -445,6 +440,7 @@ function historyActionLabel(action: z.infer<typeof memberManagementHistorySchema
   const labels = {
     MEMBER_APPROVED: "通过成员审核",
     MEMBER_REJECTED: "拒绝成员申请",
+    MEMBERSHIP_REVOKED: "撤销 TTZ 公会成员资格",
     MEMBER_STATUS_CHANGED: "修改成员启用状态",
     MEMBER_PRIVILEGE_CHANGED: "调整成员权限",
     GROUP_JOINED: "加入身份组",

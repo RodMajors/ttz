@@ -11,8 +11,8 @@ import { ClassAccent } from "@/components/class-accent";
 import { DataTable } from "@/components/data-table";
 import { GameIcon } from "@/components/game-icon";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -30,6 +30,9 @@ export function MemberDirectory({
   emptyDescription,
   currentUserId,
   showPrivilegeFilter = false,
+  showApprovalFilter = false,
+  showApprovedOnly = true,
+  onShowApprovedOnlyChange,
   renderActions,
   renderCharacterActions,
 }: {
@@ -40,6 +43,9 @@ export function MemberDirectory({
   emptyDescription: string;
   currentUserId?: string;
   showPrivilegeFilter?: boolean;
+  showApprovalFilter?: boolean;
+  showApprovedOnly?: boolean;
+  onShowApprovedOnlyChange?: (showApprovedOnly: boolean) => void;
   renderActions?: (member: MemberListItem) => ReactNode;
   renderCharacterActions?: (character: MemberListItem["characters"][number]) => ReactNode;
 }) {
@@ -68,7 +74,8 @@ export function MemberDirectory({
     const main = member.characters.find((character) => character.isMain);
     const matchesClass = classId === "all" || String(main?.classId ?? "") === classId;
     const matchesPrivilege = privilege === "all" || String(member.privilege) === privilege;
-    return matchesSearch && matchesGroup && matchesClass && matchesPrivilege;
+    const matchesApproval = !showApprovedOnly || member.approvalStatus === "APPROVED";
+    return matchesSearch && matchesGroup && matchesClass && matchesPrivilege && matchesApproval;
   });
 
   const columns: ColumnDef<MemberListItem>[] = [
@@ -123,16 +130,10 @@ export function MemberDirectory({
         const expanded = row.getIsExpanded();
         const ExpandIcon = expanded ? ChevronDown : ChevronRight;
         return (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={!characters.length}
-            aria-label={`${expanded ? "收起" : "展开"}${characters.length} 个角色`}
-          >
-            <ExpandIcon data-icon="inline-start" />
+          <span className="inline-flex items-center gap-2 text-sm" aria-hidden="true">
+            <ExpandIcon className={characters.length ? "text-muted-foreground" : "invisible"} />
             {characters.length} 个
-          </Button>
+          </span>
         );
       },
     },
@@ -240,6 +241,20 @@ export function MemberDirectory({
               </SelectContent>
             </Select>
           ) : null}
+          {showApprovalFilter && onShowApprovedOnlyChange ? (
+            <label
+              htmlFor="member-approval-filter"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-sm"
+            >
+              <Checkbox
+                id="member-approval-filter"
+                checked={showApprovedOnly}
+                onCheckedChange={(checked) => onShowApprovedOnlyChange(checked === true)}
+                aria-label="仅显示已审核成员"
+              />
+              仅显示已审核
+            </label>
+          ) : null}
         </CardAction>
       </CardHeader>
       <CardContent>
@@ -255,7 +270,7 @@ export function MemberDirectory({
             }
             canExpandRow={(member) => member.characters.length > 0}
             renderSubComponent={(member) => (
-              <div className="bg-muted/20 p-3 sm:px-6">
+              <div data-member-role-detail className="bg-muted/20 p-3 sm:px-6">
                 <Table>
                   <TableHeader>
                     <TableRow>

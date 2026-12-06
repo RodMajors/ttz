@@ -11,15 +11,16 @@ import { serializePublicMember } from "./public-member";
 export class MembersService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-  /** 查询已审核成员，并按成员、角色名称或身份组筛选。
+  /** 查询成员，并按成员、角色名称或身份组筛选；未审核成员仅供管理员显式请求。
    *
    * @param query 页码、分页大小及可选筛选条件。
-   * @returns 成员摘要和分页总数。
+   * @returns 成员摘要、成员审核状态和分页总数。
    * @remarks 角色列表只包含未退役角色，数据库 ID 在响应中序列化为字符串。
    */
-  async list(query: MemberListQuery) {
+  async list(query: MemberListQuery, canViewUnapproved = false) {
+    const includeUnapproved = query.includeUnapproved === true && canViewUnapproved;
     const where = {
-      isApproved: 1,
+      isApproved: includeUnapproved ? { in: [0, 1, 2] } : 1,
       status: 1,
       ...(query.search
         ? {
@@ -46,6 +47,7 @@ export class MembersService {
           guildNickname: true,
           avatar: true,
           privilege: true,
+          isApproved: true,
           characters: {
             where: { isRetired: 0 },
             include: characterInclude,
@@ -64,6 +66,7 @@ export class MembersService {
         guildNickname: user.guildNickname,
         avatar: user.avatar,
         privilege: user.privilege,
+        approvalStatus: user.isApproved === 1 ? "APPROVED" : user.isApproved === 2 ? "REJECTED" : "PENDING",
         characters: user.characters.map(serializeCharacter),
         groups: user.groupMemberships.map(({ group }) => serializeGroup(group)),
       })),
@@ -101,12 +104,12 @@ export class MembersService {
     };
   }
 
-  /** 查询供成员管理者使用的账号状态、审核信息与完整角色资料。
+  /** 查询供成员管理者使用的成员资格审核信息与完整角色资料。
    *
    * @param id 成员主键字符串。
-   * @returns 含审核状态、启用状态和权限等级的成员管理资料。
+   * @returns 含公会成员审核状态和权限等级的管理资料。
    * @throws NotFoundException 成员不存在。
-   * @remarks 此资料仅由带有管理员权限的独立路由调用，普通公开主页不会返回审核原因或账号状态。
+   * @remarks 此资料仅由带有管理员权限的独立路由调用，普通公开主页不会返回审核原因。
    */
   async managementProfile(id: string) {
     const user = await this.prisma.user.findUnique({
@@ -119,7 +122,6 @@ export class MembersService {
         avatar: true,
         privilege: true,
         isApproved: true,
-        status: true,
         reviewedAt: true,
         rejectReason: true,
         characters: {
@@ -136,7 +138,6 @@ export class MembersService {
       wxNickname: user.wxNickname,
       characters: user.characters.map(serializePublicCharacter),
       approvalStatus: user.isApproved === 1 ? "APPROVED" : user.isApproved === 2 ? "REJECTED" : "PENDING",
-      accountStatus: user.status === 1 ? "ACTIVE" : "DISABLED",
       privilege: user.privilege as 0 | 1 | 2,
       reviewedAt: user.reviewedAt?.toISOString() ?? null,
       rejectReason: user.rejectReason,
@@ -148,7 +149,7 @@ export class MembersService {
     };
   }
 
-  /** 列出等待管理员审核的账号。 */
+  /** 列出等待管理员审核的成员。 */
   async pending(query: { page: number; pageSize: number }) {
     const where = { isApproved: 0, status: 1 };
     const [users, total] = await this.prisma.$transaction([
@@ -218,6 +219,11 @@ export class MembersService {
   async approve(id: string, reviewerId: bigint, input: { approved: boolean; reason?: string }) {
     const userId = BigInt(id);
     return this.prisma.$transaction(async (transaction) => {
+      const previous = await transaction.user.findUnique({
+        where: { id: userId },
+        select: { isApproved: true },
+      });
+      const revokingMembership = !input.approved && previous?.isApproved === 1;
       const result = await transaction.user.update({
         where: { id: userId },
         data: {
@@ -232,8 +238,12 @@ export class MembersService {
         data: {
           userId,
           actorId: reviewerId,
-          action: input.approved ? "MEMBER_APPROVED" : "MEMBER_REJECTED",
-          details: input.approved ? "通过成员审核" : `拒绝成员申请：${input.reason ?? "未提供原因"}`.slice(0, 255),
+          action: input.approved ? "MEMBER_APPROVED" : revokingMembership ? "MEMBERSHIP_REVOKED" : "MEMBER_REJECTED",
+          details: input.approved
+            ? "批准为 TTZ 公会成员"
+            : (
+                (revokingMembership ? "撤销 TTZ 公会成员资格：" : "拒绝成员申请：") + (input.reason ?? "未提供原因")
+              ).slice(0, 255),
         },
       });
       return result;

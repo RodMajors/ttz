@@ -155,13 +155,10 @@ function ProfileContent({
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Badge variant={profile.approvalStatus === "APPROVED" ? "default" : "secondary"}>
                   {profile.approvalStatus === "APPROVED"
-                    ? "已审核"
+                    ? "TTZ 公会成员"
                     : profile.approvalStatus === "PENDING"
                       ? "待审核"
-                      : "审核未通过"}
-                </Badge>
-                <Badge variant={profile.accountStatus === "ACTIVE" ? "outline" : "destructive"}>
-                  {profile.accountStatus === "ACTIVE" ? "账号启用" : "账号停用"}
+                      : "未获成员资格"}
                 </Badge>
               </div>
             ) : null}

@@ -2,6 +2,53 @@ import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../database/prisma.service";
 import { MembersService } from "./members.service";
 
+describe("MembersService member directory approval filter", () => {
+  it("includes pending and rejected active members only when an administrator requests them", async () => {
+    const findMany = vi.fn().mockResolvedValue([
+      {
+        id: 9n,
+        name: "Member",
+        wxNickname: null,
+        guildNickname: null,
+        avatar: null,
+        privilege: 0,
+        isApproved: 2,
+        characters: [],
+        groupMemberships: [],
+      },
+    ]);
+    const count = vi.fn().mockResolvedValue(1);
+    const service = new MembersService({
+      user: { findMany, count },
+      $transaction: vi.fn((queries) => Promise.all(queries)),
+    } as unknown as PrismaService);
+
+    const result = await service.list({ page: 1, pageSize: 20, includeUnapproved: true }, true);
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ isApproved: { in: [0, 1, 2] }, status: 1 }),
+      }),
+    );
+    expect(result.items[0]).toMatchObject({ id: "9", approvalStatus: "REJECTED" });
+  });
+
+  it("does not allow an unprivileged caller to include unapproved members", async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const count = vi.fn().mockResolvedValue(0);
+    const service = new MembersService({
+      user: { findMany, count },
+      $transaction: vi.fn((queries) => Promise.all(queries)),
+    } as unknown as PrismaService);
+
+    await service.list({ page: 1, pageSize: 20, includeUnapproved: true }, false);
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ isApproved: 1 }) }),
+    );
+  });
+});
+
 describe("MembersService guild group membership history", () => {
   it("creates an effective membership history row when a member joins", async () => {
     const membership = { groupId: 4n, userId: 9n };
@@ -92,7 +139,6 @@ describe("MembersService guild group membership history", () => {
       avatar: null,
       privilege: 0,
       isApproved: 0,
-      status: 1,
       reviewedAt: null,
       rejectReason: null,
       characters: [],
@@ -103,14 +149,13 @@ describe("MembersService guild group membership history", () => {
     await expect(service.managementProfile("9")).resolves.toMatchObject({
       id: "9",
       approvalStatus: "PENDING",
-      accountStatus: "ACTIVE",
       privilege: 0,
       groups: [{ id: "4", name: "开荒组", code: "progress" }],
     });
     expect(findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 9n },
-        select: expect.objectContaining({ isApproved: true, status: true }),
+        select: expect.objectContaining({ isApproved: true }),
       }),
     );
   });
@@ -118,6 +163,7 @@ describe("MembersService guild group membership history", () => {
   it("records member approval and audit event atomically", async () => {
     const transaction = {
       user: {
+        findUnique: vi.fn().mockResolvedValue({ isApproved: 0 }),
         update: vi
           .fn()
           .mockResolvedValue({ id: 9n, isApproved: 1, reviewedBy: 2n, reviewedAt: new Date(), rejectReason: null }),
@@ -130,7 +176,36 @@ describe("MembersService guild group membership history", () => {
     await service.approve("9", 2n, { approved: true });
 
     expect(transaction.memberManagementEvent.create).toHaveBeenCalledWith({
-      data: { userId: 9n, actorId: 2n, action: "MEMBER_APPROVED", details: "通过成员审核" },
+      data: { userId: 9n, actorId: 2n, action: "MEMBER_APPROVED", details: "批准为 TTZ 公会成员" },
+    });
+  });
+
+  it("records revoking approved membership as a distinct audit action", async () => {
+    const transaction = {
+      user: {
+        findUnique: vi.fn().mockResolvedValue({ isApproved: 1 }),
+        update: vi.fn().mockResolvedValue({
+          id: 9n,
+          isApproved: 2,
+          reviewedBy: 2n,
+          reviewedAt: new Date(),
+          rejectReason: "不再属于公会",
+        }),
+      },
+      memberManagementEvent: { create: vi.fn().mockResolvedValue({}) },
+    };
+    const prisma = { $transaction: vi.fn((callback) => callback(transaction)) };
+    const service = new MembersService(prisma as unknown as PrismaService);
+
+    await service.approve("9", 2n, { approved: false, reason: "不再属于公会" });
+
+    expect(transaction.memberManagementEvent.create).toHaveBeenCalledWith({
+      data: {
+        userId: 9n,
+        actorId: 2n,
+        action: "MEMBERSHIP_REVOKED",
+        details: "撤销 TTZ 公会成员资格：不再属于公会",
+      },
     });
   });
 });

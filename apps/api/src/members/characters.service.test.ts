@@ -73,6 +73,38 @@ describe("CharactersService", () => {
     });
   });
 
+  it("allows an administrator to reject a previously verified character", async () => {
+    const character = { id: 1n, userId: 2n, name: "Veliotha", serverName: "安苏", wclVerificationStatus: 2 };
+    const update = vi.fn().mockResolvedValue({ ...character, wclVerificationStatus: 3 });
+    const eventCreate = vi.fn().mockResolvedValue({});
+    const transaction = {
+      character: { update },
+      memberManagementEvent: { create: eventCreate },
+    };
+    const prisma = {
+      character: { findUnique: vi.fn().mockResolvedValue(character) },
+      $transaction: vi.fn((callback) => callback(transaction)),
+    };
+    const service = new CharactersService(prisma as unknown as PrismaService, {} as WclBindingService);
+
+    await service.decideVerification(1n, false, "角色不属于该成员", 7n);
+
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 1n },
+        data: expect.objectContaining({ wclVerificationStatus: 3, wclVerificationNote: "角色不属于该成员" }),
+      }),
+    );
+    expect(eventCreate).toHaveBeenCalledWith({
+      data: {
+        userId: 2n,
+        actorId: 7n,
+        action: "CHARACTER_VERIFICATION_REJECTED",
+        details: "拒绝角色 Veliotha-安苏",
+      },
+    });
+  });
+
   it("rejects activating a role that is already active", async () => {
     const prisma = {
       character: {

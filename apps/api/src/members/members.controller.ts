@@ -71,14 +71,26 @@ export class MembersController {
   ) {}
 
   @Get("members")
-  @ApiOperation({ summary: "分页查询成员", description: "仅返回已审核且启用的成员，可按名称及身份组筛选。" })
+  @ApiOperation({
+    summary: "分页查询成员",
+    description: "默认仅返回已审核成员；管理员可请求包含待审核和已拒绝成员。",
+  })
   @ApiQuery({ name: "page", required: false, type: Number, minimum: 1 })
   @ApiQuery({ name: "pageSize", required: false, type: Number, minimum: 1, maximum: 100 })
   @ApiQuery({ name: "search", required: false, type: String, description: "成员或角色名称" })
   @ApiQuery({ name: "groupId", required: false, type: String, description: "身份组 ID" })
+  @ApiQuery({
+    name: "includeUnapproved",
+    required: false,
+    type: Boolean,
+    description: "管理员：包含待审核及已拒绝成员",
+  })
   @apiSuccessResponse(200, toOpenApiSchema(memberListSchema), "成员列表与分页信息")
-  membersList(@Query(new ZodValidationPipe(memberListQuerySchema)) query: MemberListQuery) {
-    return this.members.list(query);
+  membersList(
+    @Query(new ZodValidationPipe(memberListQuerySchema)) query: MemberListQuery,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.members.list(query, user.privilege >= 1);
   }
 
   @Get("members/:id/profile")
@@ -94,7 +106,7 @@ export class MembersController {
   @MinPrivilege(1)
   @ApiOperation({
     summary: "获取成员管理资料",
-    description: "管理员专用，返回成员账号审核状态、启用状态及权限；普通公开资料不包含这些管理字段。",
+    description: "管理员专用，返回 TTZ 成员审核状态、审核原因及权限；普通公开资料不包含这些管理字段。",
   })
   @ApiParam({ name: "id", description: "成员 ID" })
   @ApiNotFoundResponse({ schema: API_ERROR_ENVELOPE, description: "成员不存在" })
@@ -204,7 +216,7 @@ export class MembersController {
 
   @Post("characters/:id/verification-decision")
   @MinPrivilege(1)
-  @ApiOperation({ summary: "审核角色验证" })
+  @ApiOperation({ summary: "审核或变更角色验证状态", description: "管理员可通过或拒绝验证，也可撤销既有验证结果。" })
   @ApiParam({ name: "id", description: "角色 ID" })
   @ApiBody({ schema: toOpenApiSchema(characterVerificationDecisionSchema, "input") })
   @apiSuccessResponse(201, toOpenApiSchema(characterSummarySchema), "审核后的角色资料")

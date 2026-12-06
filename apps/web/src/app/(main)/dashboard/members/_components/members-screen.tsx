@@ -13,7 +13,6 @@ import {
   raidProgressPlanListSchema,
 } from "@ttz/contracts";
 import { CircleAlert, Plus, UserCheck } from "lucide-react";
-import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { z } from "zod";
 import {
@@ -36,7 +35,6 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { apiRequest } from "@/lib/api-client";
 import { MemberDirectory } from "../../_components/member-table";
 import { CharacterVerificationActions, MemberManagementDialogs } from "./member-management-dialogs";
@@ -45,13 +43,25 @@ const changedSchema = z.unknown();
 
 export function MembersScreen() {
   const client = useQueryClient();
+  const [showApprovedOnly, setShowApprovedOnly] = useState(true);
   const me = useQuery({
     queryKey: ["auth", "me"],
     queryFn: () => apiRequest("/auth/me", authUserSchema),
   });
   const members = useQuery({
-    queryKey: ["members"],
-    queryFn: () => apiRequest("/members?page=1&pageSize=100", memberListSchema),
+    queryKey: ["members", { includeUnapproved: !showApprovedOnly && (me.data?.privilege ?? 0) >= 1 }],
+    queryFn: () => {
+      const includeUnapproved = !showApprovedOnly && (me.data?.privilege ?? 0) >= 1;
+      return apiRequest(
+        "/members?" +
+          new URLSearchParams({
+            page: "1",
+            pageSize: "100",
+            ...(includeUnapproved ? { includeUnapproved: "true" } : {}),
+          }),
+        memberListSchema,
+      );
+    },
   });
   const groups = useQuery({
     queryKey: ["guild-groups"],
@@ -110,6 +120,9 @@ export function MembersScreen() {
         emptyDescription="成员完成微信登录和管理员审核后会出现在这里。"
         currentUserId={me.data.id}
         showPrivilegeFilter={me.data.privilege >= 1}
+        showApprovalFilter={me.data.privilege >= 1}
+        showApprovedOnly={showApprovedOnly}
+        onShowApprovedOnlyChange={setShowApprovedOnly}
         renderCharacterActions={
           me.data.privilege >= 1
             ? (character) => (
@@ -134,16 +147,6 @@ export function MembersScreen() {
           me.data.privilege >= 1
             ? (member) => (
                 <div className="flex items-center gap-1">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button asChild size="icon" variant="ghost" aria-label={`打开${member.name ?? "成员"}主页管理`}>
-                        <Link href={`/dashboard/members/${member.id}`} onClick={(event) => event.stopPropagation()}>
-                          <UserCheck />
-                        </Link>
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>成员资料</TooltipContent>
-                  </Tooltip>
                   <MemberManagementDialogs
                     memberId={member.id}
                     memberName={member.name ?? member.guildNickname ?? "成员"}

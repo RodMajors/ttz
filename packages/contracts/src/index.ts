@@ -251,7 +251,6 @@ export const publicMemberProfileSchema = publicMemberSummarySchema.extend({
 export type PublicMemberProfile = z.infer<typeof publicMemberProfileSchema>;
 export const memberManagementProfileSchema = publicMemberProfileSchema.extend({
   approvalStatus: z.enum(["PENDING", "APPROVED", "REJECTED"]),
-  accountStatus: z.enum(["ACTIVE", "DISABLED"]),
   privilege: privilegeSchema,
   reviewedAt: isoDateTimeSchema.nullable(),
   rejectReason: z.string().nullable(),
@@ -264,6 +263,7 @@ export const memberManagementEventSchema = z.object({
   action: z.enum([
     "MEMBER_APPROVED",
     "MEMBER_REJECTED",
+    "MEMBERSHIP_REVOKED",
     "MEMBER_STATUS_CHANGED",
     "MEMBER_PRIVILEGE_CHANGED",
     "GROUP_JOINED",
@@ -672,6 +672,10 @@ export const memberPrivilegeSchema = z.object({ privilege: privilegeSchema });
 export const memberListQuerySchema = pageQuerySchema.extend({
   search: z.string().trim().max(100).optional(),
   groupId: idSchema.optional(),
+  includeUnapproved: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
 });
 export type MemberListQuery = z.infer<typeof memberListQuerySchema>;
 export const guildGroupSchema = z.object({
@@ -694,6 +698,7 @@ export const memberListSchema = z.object({
       guildNickname: z.string().nullable(),
       avatar: z.string().nullable(),
       privilege: privilegeSchema,
+      approvalStatus: z.enum(["PENDING", "APPROVED", "REJECTED"]),
       characters: z.array(characterSummarySchema),
       groups: z.array(guildGroupSchema.pick({ id: true, name: true, code: true })),
     }),

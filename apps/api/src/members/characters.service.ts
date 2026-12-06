@@ -158,9 +158,6 @@ export class CharactersService {
   async decideVerification(characterId: bigint, approved: boolean, note: string | null | undefined, adminId: bigint) {
     const character = await this.prisma.character.findUnique({ where: { id: characterId } });
     if (!character) throw new NotFoundException({ code: "CHARACTER_NOT_FOUND", message: "角色不存在" });
-    if (character.wclVerificationStatus !== 1) {
-      throw new ConflictException({ code: "CHARACTER_NOT_PENDING", message: "角色当前不在待审核状态" });
-    }
     return this.prisma.$transaction(async (transaction) => {
       const updated = await transaction.character.update({
         where: { id: characterId },
