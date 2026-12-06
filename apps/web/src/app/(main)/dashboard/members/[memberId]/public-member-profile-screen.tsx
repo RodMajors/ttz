@@ -141,17 +141,18 @@ function ProfileContent({
           </Button>
         ) : null}
       </div>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-end">
-          <Badge variant={isManagementProfile && profile.approvalStatus !== "APPROVED" ? "secondary" : "default"}>
-            {!isManagementProfile || profile.approvalStatus === "APPROVED"
-              ? "TTZ 公会成员"
-              : profile.approvalStatus === "PENDING"
-                ? "待审核"
-                : "未获成员资格"}
-          </Badge>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-4">
+      <Card className="relative">
+        <Badge
+          className="absolute top-4 right-4"
+          variant={isManagementProfile && profile.approvalStatus !== "APPROVED" ? "secondary" : "default"}
+        >
+          {!isManagementProfile || profile.approvalStatus === "APPROVED"
+            ? "TTZ 公会成员"
+            : profile.approvalStatus === "PENDING"
+              ? "待审核"
+              : "未获成员资格"}
+        </Badge>
+        <CardContent className="flex flex-wrap items-center gap-4 pr-32">
           <Avatar size="lg" className="size-16!">
             <AvatarImage src={profile.avatar ?? undefined} alt="" />
             <AvatarFallback>{getInitials(profile.name)}</AvatarFallback>
