@@ -1,0 +1,20 @@
+apps/web/src/app/(main)/dashboard/members/_components/member-management-dialogs.tsx
+  s_f47557dd079fc0::t_f5ff54a2b56a81 188-212,214-216,351,378,385-387
+  s_f47557dd079fc0::t_c2cf77aeea3462 21,217-278,281-293,296-312,315-350,352-353,355,358-359,361-377,379,382-383
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ba8c33ddb24b65f5a524c5e25c5836edaa7cecc0",
+  "prompts": {},
+  "sessions": {
+    "s_f47557dd079fc0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a238ce-7f7b-7622-b877-822e1b1d30c4",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}
