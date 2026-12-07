@@ -46,7 +46,7 @@ export function FinalRosterGrid({ signups, myUserId }: { signups: ActivitySignup
   const substituteCount = rostered.filter((signup) => signup.status === "BENCH").length;
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-7 max-w-300 mx-auto">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline">出战 {confirmedCount}</Badge>
         <Badge variant="outline">替补 {substituteCount}</Badge>
@@ -143,18 +143,24 @@ function RosterCharacter({ signup }: { signup: SignupWithCharacter }) {
                 </Badge>
               ) : null}
               <span
-                className="absolute inset-0 rounded-full border-2 bg-background p-1 shadow-sm transition-transform group-hover:scale-105"
+                className="absolute inset-0 rounded-full border-2 bg-background p-0.5 shadow-sm transition-transform group-hover:scale-105"
                 style={{ borderColor: character.classColor ?? "var(--border)" }}
               >
-                {spec ? (
-                  <GameIcon src={spec.iconUrl} alt={spec.name} className="size-full rounded-full object-cover" />
-                ) : (
-                  <GameIcon
-                    src={character.classIconUrl}
-                    alt={character.className}
-                    className="size-full rounded-full object-cover"
-                  />
-                )}
+                <div className="size-full overflow-hidden rounded-full">
+                  {spec ? (
+                    <GameIcon
+                      src={spec.iconUrl}
+                      alt={spec.name}
+                      className="size-full rounded-full object-cover scale-110"
+                    />
+                  ) : (
+                    <GameIcon
+                      src={character.classIconUrl}
+                      alt={character.className}
+                      className="size-full rounded-full object-cover"
+                    />
+                  )}
+                </div>
               </span>
               <span
                 className="absolute -bottom-2 left-1/2 max-w-full -translate-x-1/2 truncate rounded-full border border-background px-2 py-0.5 text-[10px] font-medium shadow-sm"
