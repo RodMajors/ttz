@@ -323,7 +323,7 @@ function FragmentRow<TData>({
               transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden bg-muted/20"
             >
-              <div className="p-4">{renderSubComponent(row.original)}</div>
+              <div>{renderSubComponent(row.original)}</div>
             </motion.div>
           </td>
         </tr>

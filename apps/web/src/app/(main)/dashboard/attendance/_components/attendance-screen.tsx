@@ -255,8 +255,8 @@ function PlanAttendanceSection({ summary }: { summary: ProgressPlanAttendanceSum
           emptyMessage="该进度计划还没有生成报名截止成员快照。"
         />
         <MatrixTable
-          title="WCL 出勤率 · 成员 × 去重场次"
-          description="同一场战斗的多份报告合并显示；缺少该成员全部已验证角色的场次按缺席标记。"
+          title="出勤率 · 成员 × 场次"
+          description="由WCL报告计算生成，同一场战斗的多份报告合并显示；缺少该成员全部已验证角色的场次按缺席标记。"
           memberColumnTitle="成员 / 出勤率"
           members={summary.wclMatrix.members}
           columns={summary.wclMatrix.sessions.map((session, index) => ({
@@ -315,11 +315,11 @@ function MatrixTable<TMember extends MatrixMember>({
           <table className="w-max min-w-full border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
-                <th className="sticky left-0 z-20 min-w-64 border-b bg-background p-3 text-left font-medium">
+                <th className="sticky left-0 z-20 min-w-24 border-b bg-background p-3 text-left font-medium">
                   {memberColumnTitle}
                 </th>
                 {columns.map((column) => (
-                  <th key={column.key} className="min-w-40 border-b bg-background p-3 text-left font-medium">
+                  <th key={column.key} className="min-w-20 border-b bg-background p-3 text-center font-medium">
                     <div className="max-w-48">
                       {column.href ? (
                         <Link
@@ -333,7 +333,6 @@ function MatrixTable<TMember extends MatrixMember>({
                       ) : (
                         <span className="line-clamp-2">{column.title}</span>
                       )}
-                      <span className="mt-1 block text-xs font-normal text-muted-foreground">{column.subtitle}</span>
                     </div>
                   </th>
                 ))}
@@ -342,12 +341,10 @@ function MatrixTable<TMember extends MatrixMember>({
             <tbody>
               {members.map((member) => (
                 <tr key={member.member.id} className="hover:bg-muted/40">
-                  <th className="sticky left-0 z-10 min-w-64 border-b bg-background p-3 text-left font-normal">
-                    <div className="flex min-w-60 flex-col gap-1">
+                  <th className="sticky left-0 z-10 min-w-24 border-b bg-background p-3 text-left font-normal">
+                    <div className="flex min-w-24 flex-col gap-1">
                       <UserIdentity user={member.member} />
-                      <span className="pl-10 text-xs tabular-nums text-muted-foreground">
-                        {getMemberSummary(member)}
-                      </span>
+                      <span className="text-xs tabular-nums text-muted-foreground">{getMemberSummary(member)}</span>
                     </div>
                   </th>
                   {columns.map((column, index) => (
@@ -403,7 +400,7 @@ function Metric({ title, value, description }: { title: string; value: string; d
 }
 
 function formatDate(value: string) {
-  return formatTtzDateTime(value, "yyyy年M月d日 HH:mm");
+  return formatTtzDateTime(value, "M/d EEE");
 }
 
 function formatRate(value: number | null) {

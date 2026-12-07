@@ -16,7 +16,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { UserIdentity } from "@/components/user-identity";
 
 export type MemberListItem = z.infer<typeof memberListSchema>["items"][number];
@@ -255,7 +255,7 @@ export function MemberDirectory({
           {showApprovalFilter && onShowApprovedOnlyChange ? (
             <label
               htmlFor="member-approval-filter"
-              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-sm"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 px-2.5 text-sm"
             >
               <Checkbox
                 id="member-approval-filter"
@@ -275,7 +275,12 @@ export function MemberDirectory({
             data={visibleMembers}
             getRowId={(member) => member.id}
             getRowClassName={(row) =>
-              [row.original.id === currentUserId ? "bg-primary/5" : "", row.getCanExpand() ? "cursor-pointer" : ""]
+              [
+                row.original.id === currentUserId
+                  ? "bg-amber-500/10 hover:bg-amber-500/15 dark:bg-amber-300/10 dark:hover:bg-amber-300/15"
+                  : "",
+                row.getCanExpand() ? "cursor-pointer" : "",
+              ]
                 .filter(Boolean)
                 .join(" ") || undefined
             }
@@ -286,9 +291,9 @@ export function MemberDirectory({
                 : ["25%", "27%", "9%", "12%", "17%", "10%"]
             }
             renderSubComponent={(member) => (
-              <div data-member-role-detail className="-mx-4 bg-muted/20 px-10">
-                <div className="overflow-x-auto">
-                  <Table className="min-w-[820px] table-fixed">
+              <div data-member-role-detail className="p-2 bg-muted">
+                <div className="overflow-x-auto mx-10">
+                  <Table className="min-w-200 table-fixed">
                     <colgroup>
                       <col style={{ width: renderCharacterActions ? "31%" : "35%" }} />
                       <col style={{ width: renderCharacterActions ? "13%" : "16%" }} />
@@ -298,17 +303,6 @@ export function MemberDirectory({
                       <col style={{ width: "8%" }} />
                       {renderCharacterActions ? <col style={{ width: "9%" }} /> : null}
                     </colgroup>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>角色</TableHead>
-                        <TableHead>状态</TableHead>
-                        <TableHead>阵营</TableHead>
-                        <TableHead>WCL ID</TableHead>
-                        <TableHead>专精</TableHead>
-                        <TableHead>装等</TableHead>
-                        {renderCharacterActions ? <TableHead>验证角色</TableHead> : null}
-                      </TableRow>
-                    </TableHeader>
                     <TableBody>
                       {member.characters.map((character) => (
                         <TableRow key={character.id}>
@@ -318,15 +312,6 @@ export function MemberDirectory({
                               {character.isMain ? <Badge variant="secondary">主角色</Badge> : null}
                               {character.isRetired ? <Badge variant="destructive">已退役</Badge> : null}
                             </div>
-                          </TableCell>
-                          <TableCell className="px-3">
-                            <CharacterVerificationBadge character={character} />
-                          </TableCell>
-                          <TableCell className="px-3">
-                            {character.faction === 0 ? "部落" : character.faction === 1 ? "联盟" : "—"}
-                          </TableCell>
-                          <TableCell className="px-3 font-mono text-xs text-muted-foreground">
-                            {character.wclId}
                           </TableCell>
                           <TableCell className="px-3">
                             {character.activeSpecName ? (
@@ -345,6 +330,16 @@ export function MemberDirectory({
                               <span className="text-muted-foreground">未设置</span>
                             )}
                           </TableCell>
+                          <TableCell className="px-3">
+                            <CharacterVerificationBadge character={character} />
+                          </TableCell>
+                          <TableCell className="px-3">
+                            {character.faction === 0 ? "部落" : character.faction === 1 ? "联盟" : "—"}
+                          </TableCell>
+                          <TableCell className="px-3 font-mono text-xs text-muted-foreground">
+                            {character.wclId}
+                          </TableCell>
+
                           <TableCell className="px-3">
                             {character.itemLevel ?? character.averageItemLevel ?? "—"}
                           </TableCell>
