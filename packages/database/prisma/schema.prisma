@@ -1022,7 +1022,7 @@ model WclGuildAttendanceReport {
   guildTagId     Int                        @map("guild_tag_id") @db.UnsignedInt
   zoneId         Int                        @map("zone_id")
   startedAt      DateTime                   @map("started_at") @db.DateTime(3)
-  /// 0=待处理，1=已同步，2=同步失败。
+  /// 0=待处理，1=已同步且包含计划难度，2=同步失败，3=已同步但不含计划难度。
   status         Int                        @default(0) @db.TinyInt
   importedAt     DateTime?                  @map("imported_at") @db.DateTime(0)
   errorMessage   String?                    @map("error_message") @db.VarChar(1000)

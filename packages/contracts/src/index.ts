@@ -824,23 +824,6 @@ export const attendanceRecordInputSchema = z.object({
 export const attendanceBatchSchema = z.object({ records: z.array(attendanceRecordInputSchema).min(1).max(100) });
 export type AttendanceBatchInput = z.infer<typeof attendanceBatchSchema>;
 
-export const attendanceSummarySchema = z.object({
-  activityCount: z.number().int().nonnegative(),
-  attendanceKnownCount: z.number().int().nonnegative(),
-  effectiveCount: z.number().int().nonnegative(),
-  rate: z.number().min(0).max(1).nullable(),
-  counts: z.record(attendanceStatusSchema, z.number().int().nonnegative()),
-  activities: z.array(
-    z.object({
-      id: idSchema,
-      name: z.string(),
-      beginAt: isoDateTimeSchema,
-      status: attendanceStatusSchema,
-    }),
-  ),
-});
-export type AttendanceSummary = z.infer<typeof attendanceSummarySchema>;
-
 export const progressPlanAttendanceSummarySchema = z.object({
   planId: idSchema,
   planName: z.string(),
@@ -850,9 +833,6 @@ export const progressPlanAttendanceSummarySchema = z.object({
   leaveCount: z.number().int().nonnegative(),
   notSignedUpCount: z.number().int().nonnegative(),
   signupRate: z.number().min(0).max(1).nullable(),
-  attendanceKnownCount: z.number().int().nonnegative(),
-  effectiveAttendanceCount: z.number().int().nonnegative(),
-  attendanceRate: z.number().min(0).max(1).nullable(),
   wclReportCount: z.number().int().nonnegative(),
   wclSessionCount: z.number().int().nonnegative(),
   wclExpectedMemberCount: z.number().int().nonnegative(),
@@ -861,22 +841,6 @@ export const progressPlanAttendanceSummarySchema = z.object({
   wclBenchCount: z.number().int().nonnegative(),
   wclAbsentCount: z.number().int().nonnegative(),
   wclAttendanceRate: z.number().min(0).max(1).nullable(),
-  activities: z.array(
-    z.object({
-      activityId: idSchema,
-      activityName: z.string(),
-      beginAt: isoDateTimeSchema,
-      snapshotAt: isoDateTimeSchema,
-      eligibleCount: z.number().int().nonnegative(),
-      signupCount: z.number().int().nonnegative(),
-      leaveCount: z.number().int().nonnegative(),
-      notSignedUpCount: z.number().int().nonnegative(),
-      signupRate: z.number().min(0).max(1).nullable(),
-      attendanceKnownCount: z.number().int().nonnegative(),
-      effectiveAttendanceCount: z.number().int().nonnegative(),
-      attendanceRate: z.number().min(0).max(1).nullable(),
-    }),
-  ),
   signupMatrix: z.object({
     activities: z.array(
       z.object({
@@ -910,19 +874,13 @@ export const progressPlanAttendanceSummarySchema = z.object({
         benchCount: z.number().int().nonnegative(),
         absentCount: z.number().int().nonnegative(),
         attendanceRate: z.number().min(0).max(1).nullable(),
-        sessions: z.array(z.enum(["PRESENT", "BENCH", "ABSENT"])),
+        sessions: z.array(z.enum(["PRESENT", "BENCH", "ABSENT", "UNKNOWN"])),
       }),
     ),
   }),
 });
 export type ProgressPlanAttendanceSummary = z.infer<typeof progressPlanAttendanceSummarySchema>;
 
-export const attendanceQuerySchema = z.object({
-  memberId: idSchema.optional(),
-  groupId: idSchema.optional(),
-  from: isoDateTimeSchema.optional(),
-  to: isoDateTimeSchema.optional(),
-});
 export const attendanceRecordListSchema = z.object({
   activityId: idSchema,
   activityName: z.string(),

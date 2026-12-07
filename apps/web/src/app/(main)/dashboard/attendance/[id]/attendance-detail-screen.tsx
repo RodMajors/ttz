@@ -91,10 +91,7 @@ export function AttendanceDetailScreen({ activityId }: { activityId: string }) {
       });
     },
     onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: key }),
-        client.invalidateQueries({ queryKey: ["attendance-summary"] }),
-      ]);
+      await client.invalidateQueries({ queryKey: key });
     },
   });
   const attendanceColumns: ColumnDef<AttendanceRecordList["records"][number]>[] = [
@@ -281,7 +278,6 @@ function WclPanel({ activityId }: { activityId: string }) {
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ["attendance", activityId] }),
-        client.invalidateQueries({ queryKey: ["attendance-summary"] }),
         client.invalidateQueries({ queryKey: ["wcl-activity-attendance-preview", activityId] }),
         client.invalidateQueries({ queryKey: ["wcl-reports", activityId] }),
       ]);

@@ -16,6 +16,8 @@ export interface WclFight {
   id: number;
   encounterID: number;
   name?: string;
+  difficulty?: number | null;
+  friendlyPlayers?: number[] | null;
   startTime: number;
   endTime: number;
   kill: boolean;
@@ -606,7 +608,7 @@ export class WarcraftLogsClient {
       "query TTZReport($code: String!) {",
       " reportData { report(code: $code) {",
       " code title startTime endTime",
-      " fights { id encounterID name startTime endTime kill }",
+      " fights { id encounterID name difficulty friendlyPlayers startTime endTime kill }",
       ' masterData { actors(type: "Player") { id name type subType server gameID } }',
       " } }",
       "}",

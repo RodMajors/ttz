@@ -1,13 +1,14 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   activityListSchema,
   announcementListSchema,
-  attendanceSummarySchema,
   authUserSchema,
   guildGroupListSchema,
   memberListSchema,
+  progressPlanAttendanceSummarySchema,
+  raidProgressPlanListSchema,
 } from "@ttz/contracts";
 import { formatTtzDateTime } from "@ttz/time";
 import { Bell, CalendarDays, CheckCircle2, CircleAlert, Clock3, Users } from "lucide-react";
@@ -28,7 +29,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserIdentity } from "@/components/user-identity";
 import { apiRequest } from "@/lib/api-client";
-import { AttendanceStatusBadge } from "../_components/attendance-status";
 import { MemberDirectory } from "../_components/member-table";
 
 export function DashboardOverview() {
@@ -40,9 +40,18 @@ export function DashboardOverview() {
     queryKey: ["activities", "dashboard"],
     queryFn: () => apiRequest("/activities?page=1&pageSize=10", activityListSchema),
   });
-  const attendance = useQuery({
-    queryKey: ["attendance-summary"],
-    queryFn: () => apiRequest("/attendance/summary", attendanceSummarySchema),
+  const plans = useQuery({
+    queryKey: ["raid-progress", "plans"],
+    queryFn: () => apiRequest("/raid-progress/plans", raidProgressPlanListSchema),
+  });
+  const planAttendance = useQueries({
+    queries: (plans.data ?? []).map((plan) => ({
+      queryKey: ["attendance", "progress-plan", plan.id, me.data?.id, me.data?.privilege],
+      queryFn: () =>
+        apiRequest(`/raid-progress/plans/${plan.id}/attendance-summary`, progressPlanAttendanceSummarySchema),
+      enabled: me.isSuccess,
+      staleTime: 60_000,
+    })),
   });
   const members = useQuery({
     queryKey: ["members", "dashboard"],
@@ -56,7 +65,7 @@ export function DashboardOverview() {
     queryKey: ["announcements"],
     queryFn: () => apiRequest("/announcements", announcementListSchema),
   });
-  const queries = [activities, attendance, members, announcements, groups, me];
+  const queries = [activities, members, announcements, groups, me, plans];
   if (queries.some((query) => query.isPending))
     return (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -66,8 +75,16 @@ export function DashboardOverview() {
         <Skeleton className="h-32" />
       </div>
     );
+  if (me.isError)
+    return (
+      <Alert variant="destructive">
+        <CircleAlert />
+        <AlertTitle>工作台数据暂时不可用</AlertTitle>
+        <AlertDescription>{me.error.message}</AlertDescription>
+      </Alert>
+    );
   const error = queries.find((query) => query.isError)?.error;
-  if (error || !activities.data || !attendance.data || !members.data || !announcements.data || !groups.data || !me.data)
+  if (error || !activities.data || !members.data || !announcements.data || !groups.data || !me.data || !plans.data)
     return (
       <Alert variant="destructive">
         <CircleAlert />
@@ -81,6 +98,28 @@ export function DashboardOverview() {
     .slice(0, 5);
   const pendingSignups = activities.data.items.filter((activity) => activity.mySignupStatus === "PENDING").length;
   const needsSignup = upcoming.filter((activity) => activity.isSignupOpen && !activity.mySignupStatus).length;
+  const planSummaries = planAttendance.flatMap((query) => (query.data ? [query.data] : []));
+  const mySignupStats = planSummaries.reduce(
+    (total, plan) => {
+      const member = plan.signupMatrix.members.find((row) => row.member.id === me.data.id);
+      return {
+        signed: total.signed + (member?.signupCount ?? 0),
+        eligible: total.eligible + (member?.eligibleCount ?? 0),
+      };
+    },
+    { signed: 0, eligible: 0 },
+  );
+  const myWclStats = planSummaries.reduce(
+    (total, plan) => {
+      const member = plan.wclMatrix.members.find((row) => row.member.id === me.data.id);
+      return {
+        attended: total.attended + (member?.attendedCount ?? 0),
+        expected: total.expected + (member?.expectedCount ?? 0),
+        bench: total.bench + (member?.benchCount ?? 0),
+      };
+    },
+    { attended: 0, expected: 0, bench: 0 },
+  );
   return (
     <div className="@container/main flex flex-col gap-5 md:gap-6">
       <MotionReveal>
@@ -104,9 +143,9 @@ export function DashboardOverview() {
         />
         <Metric
           icon={CheckCircle2}
-          label="我的有效出勤"
-          value={attendance.data.rate === null ? "—" : `${(attendance.data.rate * 100).toFixed(1)}%`}
-          note="有效出勤 / 已确认结果"
+          label="我的 WCL 出勤率"
+          value={myWclStats.expected ? `${((myWclStats.attended / myWclStats.expected) * 100).toFixed(1)}%` : "—"}
+          note={`${myWclStats.attended}/${myWclStats.expected} 场出席 · 替补 ${myWclStats.bench}`}
         />
         <Metric icon={Users} label="当前成员" value={String(members.data.pagination.total)} note="已审核且启用" />
       </MotionReveal>
@@ -151,22 +190,39 @@ export function DashboardOverview() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>本人出勤</CardTitle>
+            <CardTitle>本人报名与 WCL 出勤</CardTitle>
+            <CardDescription>
+              {planAttendance.some((query) => query.isError)
+                ? "报名率与 WCL 出勤统计暂时不可用。"
+                : `报名 ${mySignupStats.signed}/${mySignupStats.eligible} 场 · WCL 出席 ${myWclStats.attended}/${myWclStats.expected} 场（替补 ${myWclStats.bench}）`}
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            {attendance.data.activities.slice(0, 6).map((activity) => (
-              <Link
-                key={activity.id}
-                href={`/dashboard/attendance/${activity.id}`}
-                className="flex items-center justify-between gap-3 rounded-lg border p-3"
-              >
-                <div>
-                  <p className="text-sm font-medium">{activity.name}</p>
-                  <p className="text-xs text-muted-foreground">{formatDate(activity.beginAt)}</p>
-                </div>
-                <AttendanceStatusBadge status={activity.status} />
-              </Link>
-            ))}
+            {plans.data.map((plan, index) => {
+              const summary = planAttendance[index]?.data;
+              const signup = summary?.signupMatrix.members.find((row) => row.member.id === me.data.id);
+              const wcl = summary?.wclMatrix.members.find((row) => row.member.id === me.data.id);
+              return (
+                <Link
+                  key={plan.id}
+                  href={`/dashboard/attendance#attendance-plan-${plan.id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 transition-colors hover:bg-muted"
+                >
+                  <span className="text-sm font-medium">{plan.name}</span>
+                  <span className="flex flex-wrap gap-x-3 text-xs tabular-nums text-muted-foreground">
+                    <span>
+                      报名 {signup ? formatPercent(signup.signupRate) : "—"} ({signup?.signupCount ?? 0}/
+                      {signup?.eligibleCount ?? 0})
+                    </span>
+                    <span>
+                      WCL {wcl ? formatPercent(wcl.attendanceRate) : "—"} ({wcl?.attendedCount ?? 0}/
+                      {wcl?.expectedCount ?? 0})
+                    </span>
+                  </span>
+                </Link>
+              );
+            })}
+            {plans.data.length === 0 ? <p className="text-sm text-muted-foreground">暂无关联团本进度的统计。</p> : null}
           </CardContent>
         </Card>
       </MotionReveal>
@@ -206,6 +262,9 @@ export function DashboardOverview() {
       </MotionReveal>
     </div>
   );
+}
+function formatPercent(value: number | null) {
+  return value === null ? "—" : `${(value * 100).toFixed(1)}%`;
 }
 function Metric({
   icon: Icon,

@@ -3,6 +3,7 @@ import type { Prisma, PrismaClient } from "@ttz/database";
 import {
   groupReportsBySharedFightEvidence,
   type WarcraftLogsClient,
+  type WclFight,
   type WclGuildAttendanceReport,
 } from "@ttz/warcraft-logs";
 import { matchVerifiedWclActor } from "./wcl-character-matching";
@@ -15,6 +16,38 @@ const ATTENDANCE_BENCH = 5;
 const WCL_REFRESH_INTERVAL_MS = 24 * 60 * 60_000;
 const WCL_ATTENDANCE_PAGE_LIMIT = 25;
 const WCL_ATTENDANCE_MAX_PAGES = 100;
+
+interface PlanDifficultyEvidence {
+  excludedActorIds: Set<number>;
+  mixedDifficulty: boolean;
+}
+
+/** 提取匹配难度的 Boss 战斗证据；没有这类战斗的报告不计入计划。 */
+export function getPlanDifficultyEvidence(
+  fights: readonly WclFight[],
+  planDifficulty: number,
+): PlanDifficultyEvidence | null {
+  const wclDifficulty = planDifficulty === 2 ? 4 : planDifficulty === 3 ? 5 : null;
+  if (wclDifficulty === null) throw new Error(`Unsupported raid plan difficulty ${planDifficulty}`);
+  const bossFights = fights.filter((fight) => fight.encounterID > 0);
+  if (bossFights.some((fight) => !fight.difficulty)) {
+    throw new Error("WCL report did not return difficulty for all boss fights");
+  }
+  const matchingFights = bossFights.filter((fight) => fight.difficulty === wclDifficulty);
+  if (!matchingFights.length) return null;
+  const mixedDifficulty = matchingFights.length !== bossFights.length;
+  if (mixedDifficulty && bossFights.some((fight) => !fight.friendlyPlayers?.length)) {
+    throw new Error("WCL report did not return player lists for mixed-difficulty fights");
+  }
+  const matchingActorIds = new Set(matchingFights.flatMap((fight) => fight.friendlyPlayers ?? []));
+  const otherDifficultyActorIds = new Set(
+    bossFights.filter((fight) => fight.difficulty !== wclDifficulty).flatMap((fight) => fight.friendlyPlayers ?? []),
+  );
+  return {
+    excludedActorIds: new Set([...otherDifficultyActorIds].filter((actorId) => !matchingActorIds.has(actorId))),
+    mixedDifficulty,
+  };
+}
 
 type GuildAttendanceClient = Pick<WarcraftLogsClient, "getGuildAttendancePage" | "getReport">;
 
@@ -291,6 +324,18 @@ export async function syncGuildAttendanceForPlans(
       });
       try {
         const reportDetails = await wcl.getReport(report.code);
+        const difficultyEvidence = getPlanDifficultyEvidence(reportDetails.fights, plan.difficulty);
+        if (!difficultyEvidence) {
+          await prisma.$transaction(async (transaction) => {
+            await transaction.wclGuildAttendanceMember.deleteMany({ where: { reportId: existing.id } });
+            await transaction.wclGuildAttendanceReport.update({
+              where: { id: existing.id },
+              data: { status: 3, importedAt: now, errorMessage: null },
+            });
+          });
+          processedCount += 1;
+          continue;
+        }
         const matchedByActor = new Map<
           number,
           { userId: bigint; characterId: bigint; characterName: string; realm: string; status: number }
@@ -298,6 +343,8 @@ export async function syncGuildAttendanceForPlans(
         for (const player of report.players) {
           const matchingActors = reportDetails.actors.filter(
             (actor) =>
+              // 单难度保留 WCL 报告级替补；混合难度排除明确只打了其他难度的角色。
+              !difficultyEvidence.excludedActorIds.has(actor.id) &&
               normalize(actor.name) === normalize(player.name) &&
               normalize(actor.subType ?? "") === normalize(player.type),
           );

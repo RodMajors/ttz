@@ -1,56 +1,10 @@
-import {
-  attendanceRecordListSchema,
-  attendanceSummarySchema,
-  progressPlanAttendanceSummarySchema,
-} from "@ttz/contracts";
+import { attendanceRecordListSchema, progressPlanAttendanceSummarySchema } from "@ttz/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthUser } from "../auth/auth.types";
 import type { PrismaService } from "../database/prisma.service";
 import { AttendanceService } from "./attendance.service";
 
 describe("AttendanceService visibility", () => {
-  it("lets an approved member view another member's summary", async () => {
-    const findMany = vi.fn().mockResolvedValue([
-      {
-        id: 21n,
-        name: "Raid night",
-        beginAt: new Date("2026-11-01T10:00:00.000Z"),
-        attendanceRecords: [{ status: 1 }],
-      },
-    ]);
-    const service = createService({ activity: { findMany } });
-
-    const result = await service.summary(member(8n), { memberId: 9n });
-
-    expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        select: expect.objectContaining({ attendanceRecords: { where: { userId: 9n }, select: { status: true } } }),
-      }),
-    );
-    expect(result).toMatchObject({ activityCount: 1, effectiveCount: 1, rate: 1 });
-    expect(attendanceSummarySchema.parse(result)).toEqual(result);
-  });
-
-  it("does not treat missing WCL evidence or unregistered state as confirmed absence", async () => {
-    const findMany = vi.fn().mockResolvedValue([
-      {
-        id: 31n,
-        name: "Unknown report",
-        beginAt: new Date("2026-11-01T10:00:00.000Z"),
-        attendanceRecords: [{ status: 0 }],
-      },
-      { id: 32n, name: "No signup", beginAt: new Date("2026-11-02T10:00:00.000Z"), attendanceRecords: [{ status: 6 }] },
-    ]);
-    const service = createService({ activity: { findMany } });
-
-    const result = await service.summary(member(8n));
-
-    expect(result).toMatchObject({ activityCount: 2, attendanceKnownCount: 0, effectiveCount: 0, rate: null });
-    expect(result.counts.UNKNOWN).toBe(1);
-    expect(result.counts.NOT_SIGNED_UP).toBe(1);
-    expect(attendanceSummarySchema.parse(result)).toEqual(result);
-  });
-
   it("shows all activity attendance records to members while hiding manager notes", async () => {
     const activity = {
       id: 21n,
@@ -103,11 +57,6 @@ describe("AttendanceService progress plan statistics", () => {
     };
     const activityFindUnique = vi.fn().mockResolvedValue(plan);
     const activityFindMany = vi.fn().mockResolvedValue([activity]);
-    const recordFindMany = vi.fn().mockResolvedValue([
-      { activityId: 20n, userId: 7n, status: 1 },
-      { activityId: 20n, userId: 8n, status: 3 },
-      { activityId: 20n, userId: 9n, status: 6 },
-    ]);
     const wclAttendanceReports = vi.fn().mockResolvedValue([
       {
         id: 101n,
@@ -125,6 +74,15 @@ describe("AttendanceService progress plan statistics", () => {
           { userId: 10n, status: 1 },
         ],
       },
+      {
+        id: 103n,
+        reportCode: "report-c",
+        startedAt: new Date("2026-11-20T13:00:00.000Z"),
+        members: [
+          { userId: 7n, status: 1 },
+          { userId: 9n, status: 5 },
+        ],
+      },
     ]);
     const fightEvidence = vi.fn().mockResolvedValue([
       { reportCode: "report-a", attemptId: 500n },
@@ -134,7 +92,6 @@ describe("AttendanceService progress plan statistics", () => {
     const service = createService({
       raidProgressPlan: { findUnique: activityFindUnique },
       activity: { findMany: activityFindMany },
-      attendanceRecord: { findMany: recordFindMany },
       wclGuildAttendanceReport: { findMany: wclAttendanceReports },
       wclReportFightEvidence: { findMany: fightEvidence },
       guildGroupMember: { findMany: currentGroupMembers },
@@ -153,7 +110,7 @@ describe("AttendanceService progress plan statistics", () => {
       },
     });
 
-    const result = await service.progressPlanSummary(3n);
+    const result = await service.progressPlanSummary(3n, member(7n, 1));
 
     expect(result).toMatchObject({
       planId: "3",
@@ -162,16 +119,13 @@ describe("AttendanceService progress plan statistics", () => {
       leaveCount: 1,
       notSignedUpCount: 1,
       signupRate: 1 / 3,
-      attendanceKnownCount: 1,
-      effectiveAttendanceCount: 1,
-      attendanceRate: 1,
-      wclReportCount: 2,
-      wclSessionCount: 1,
-      wclExpectedMemberCount: 3,
-      wclObservedMemberCount: 2,
-      wclEffectiveAttendanceCount: 1,
-      wclBenchCount: 1,
-      wclAbsentCount: 1,
+      wclReportCount: 3,
+      wclSessionCount: 2,
+      wclExpectedMemberCount: 6,
+      wclObservedMemberCount: 4,
+      wclEffectiveAttendanceCount: 2,
+      wclBenchCount: 2,
+      wclAbsentCount: 2,
       wclAttendanceRate: 1 / 3,
     });
     expect(progressPlanAttendanceSummarySchema.parse(result)).toEqual(result);
@@ -184,27 +138,31 @@ describe("AttendanceService progress plan statistics", () => {
       ],
     });
     expect(result.wclMatrix).toMatchObject({
-      sessions: [{ reportCodes: ["report-a", "report-b"] }],
+      sessions: [{ reportCodes: ["report-c"] }, { reportCodes: ["report-a", "report-b"] }],
       members: [
-        { member: { id: "7" }, attendedCount: 1, sessions: ["PRESENT"] },
-        { member: { id: "8" }, benchCount: 1, sessions: ["BENCH"] },
-        { member: { id: "9" }, absentCount: 1, sessions: ["ABSENT"] },
+        { member: { id: "7" }, attendedCount: 2, sessions: ["PRESENT", "PRESENT"] },
+        { member: { id: "8" }, sessions: ["ABSENT", "BENCH"] },
+        { member: { id: "9" }, sessions: ["BENCH", "ABSENT"] },
       ],
     });
     expect(currentGroupMembers).toHaveBeenCalledTimes(1);
     currentGroupMembers.mockResolvedValue([{ userId: 7n }, { userId: 10n }, { userId: 11n }]);
 
-    const recalculatedResult = await service.progressPlanSummary(3n);
+    const recalculatedResult = await service.progressPlanSummary(3n, member(7n, 1));
 
     expect(recalculatedResult).toMatchObject({
-      wclExpectedMemberCount: 3,
-      wclObservedMemberCount: 2,
-      wclEffectiveAttendanceCount: 2,
+      wclExpectedMemberCount: 6,
+      wclObservedMemberCount: 3,
+      wclEffectiveAttendanceCount: 3,
       wclBenchCount: 0,
-      wclAbsentCount: 1,
-      wclAttendanceRate: 2 / 3,
+      wclAbsentCount: 3,
+      wclAttendanceRate: 1 / 2,
     });
-    expect(recalculatedResult.wclMatrix.members.map(({ member }) => member.id)).toEqual(["7", "10", "11"]);
+    expect(recalculatedResult.wclMatrix.members).toMatchObject([
+      { member: { id: "7" }, expectedCount: 2, attendedCount: 2, sessions: ["PRESENT", "PRESENT"] },
+      { member: { id: "10" }, expectedCount: 2, attendedCount: 1, sessions: ["ABSENT", "PRESENT"] },
+      { member: { id: "11" }, expectedCount: 2, attendedCount: 0, sessions: ["ABSENT", "ABSENT"] },
+    ]);
     expect(currentGroupMembers).toHaveBeenCalledTimes(2);
     expect(activityFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -214,16 +172,32 @@ describe("AttendanceService progress plan statistics", () => {
         }),
       }),
     );
+
+    activityFindMany.mockResolvedValueOnce([{ ...activity, signupSnapshots: [activity.signupSnapshots[0]] }]);
+    currentGroupMembers.mockResolvedValueOnce([{ userId: 7n }]);
+    const personal = await service.progressPlanSummary(3n, member(7n));
+
+    expect(personal).toMatchObject({
+      eligibleCount: 1,
+      signupRate: 1,
+      wclExpectedMemberCount: 2,
+      wclAttendanceRate: 1,
+      signupMatrix: { members: [{ member: { id: "7" } }] },
+      wclMatrix: { members: [{ member: { id: "7" } }] },
+    });
+    expect(activityFindMany.mock.lastCall?.[0].select.signupSnapshots.where).toMatchObject({ userId: 7n });
+    expect(wclAttendanceReports.mock.lastCall?.[0].select.members.where).toEqual({ userId: 7n });
+    expect(currentGroupMembers.mock.lastCall?.[0].where).toMatchObject({ userId: 7n });
   });
 });
 
-function member(id: bigint): AuthUser {
+function member(id: bigint, privilege: 0 | 1 | 2 = 0): AuthUser {
   return {
     id,
     name: `Member ${id}`,
     wxNickname: null,
     guildNickname: `Member ${id}`,
-    privilege: 0,
+    privilege,
     isApproved: true,
     profileComplete: true,
     status: 1,

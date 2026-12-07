@@ -293,7 +293,7 @@ function FragmentRow<TData>({
         data-state={row.getIsSelected() ? "selected" : undefined}
         aria-expanded={row.getCanExpand() ? isExpanded : undefined}
         className={`border-b transition-colors hover:bg-muted/50 ${className ?? ""}`}
-        onClick={row.getCanExpand() ? onClick : undefined}
+        onClick={onClick}
         onKeyDown={
           onClick
             ? (event) => {

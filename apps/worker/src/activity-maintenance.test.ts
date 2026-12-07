@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import type { PrismaClient } from "@ttz/database";
 import {
   finishDueActivities,
+  getPlanDifficultyEvidence,
   snapshotDueSignups,
   snapshotSignupIntent,
   syncGuildAttendanceForPlans,
@@ -24,6 +25,69 @@ describe("activity attendance snapshot helpers", () => {
   });
 });
 
+describe("plan difficulty eligibility for WCL attendance", () => {
+  it("only admits actors in fights matching the plan difficulty", () => {
+    const evidence = getPlanDifficultyEvidence(
+      [
+        { id: 1, encounterID: 3420, difficulty: 4, friendlyPlayers: [10, 11], startTime: 0, endTime: 100, kill: false },
+        {
+          id: 2,
+          encounterID: 3420,
+          difficulty: 5,
+          friendlyPlayers: [10, 12],
+          startTime: 200,
+          endTime: 300,
+          kill: false,
+        },
+      ],
+      3,
+    );
+
+    assert.deepEqual(evidence, {
+      mixedDifficulty: true,
+      excludedActorIds: new Set([11]),
+    });
+  });
+
+  it("rejects reports without a boss fight at the plan difficulty", () => {
+    assert.equal(
+      getPlanDifficultyEvidence(
+        [
+          { id: 1, encounterID: 3420, difficulty: 4, friendlyPlayers: [10], startTime: 0, endTime: 100, kill: false },
+          { id: 2, encounterID: 0, difficulty: 5, friendlyPlayers: [10], startTime: 100, endTime: 200, kill: false },
+        ],
+        3,
+      ),
+      null,
+    );
+  });
+
+  it("fails closed when a matching difficulty fight has no player evidence", () => {
+    assert.throws(
+      () =>
+        getPlanDifficultyEvidence(
+          [
+            { id: 1, encounterID: 3420, difficulty: 5, startTime: 0, endTime: 100, kill: false },
+            { id: 2, encounterID: 3420, difficulty: 4, startTime: 100, endTime: 200, kill: false },
+          ],
+          3,
+        ),
+      /player lists/,
+    );
+  });
+
+  it("preserves report-level bench evidence when all boss fights have the same difficulty", () => {
+    const evidence = getPlanDifficultyEvidence(
+      [{ id: 1, encounterID: 3420, difficulty: 5, friendlyPlayers: [10], startTime: 0, endTime: 100, kill: false }],
+      3,
+    );
+    assert.deepEqual(evidence, {
+      mixedDifficulty: false,
+      excludedActorIds: new Set(),
+    });
+  });
+});
+
 describe("independent Guild Attendance polling", () => {
   it("indexes reports outside activity windows and matches verified character identity, not WCL gameID", async () => {
     const startedAt = new Date("2026-11-19T13:06:47.442Z");
@@ -31,7 +95,10 @@ describe("independent Guild Attendance polling", () => {
       code: "report-old",
       startTime: startedAt.valueOf(),
       zone: { id: 53, name: "烈毒之渊" },
-      players: [{ name: "Veliotha", type: "Warlock", presence: 1 as const }],
+      players: [
+        { name: "Veliotha", type: "Warlock", presence: 1 as const },
+        { name: "HeroicOnly", type: "Warlock", presence: 1 as const },
+      ],
     };
     const transaction = {
       wclGuildAttendanceMember: {
@@ -50,6 +117,7 @@ describe("independent Guild Attendance polling", () => {
           {
             id: 2n,
             raid: { wclZoneId: 53 },
+            difficulty: 3,
             guildGroups: [
               {
                 groupId: 1n,
@@ -68,6 +136,13 @@ describe("independent Guild Attendance polling", () => {
             id: 1n,
             userId: 1n,
             name: "Veliotha",
+            serverName: "安苏",
+            wclVerificationStatus: 2,
+          },
+          {
+            id: 2n,
+            userId: 2n,
+            name: "HeroicOnly",
             serverName: "安苏",
             wclVerificationStatus: 2,
           },
@@ -94,7 +169,26 @@ describe("independent Guild Attendance polling", () => {
         title: "Progress",
         startTime: startedAt.valueOf(),
         endTime: startedAt.valueOf() + 60_000,
-        fights: [],
+        fights: [
+          {
+            id: 11,
+            encounterID: 3420,
+            difficulty: 4,
+            friendlyPlayers: [2],
+            startTime: 0,
+            endTime: 30_000,
+            kill: false,
+          },
+          {
+            id: 12,
+            encounterID: 3420,
+            difficulty: 5,
+            friendlyPlayers: [1],
+            startTime: 30_000,
+            endTime: 60_000,
+            kill: true,
+          },
+        ],
         actors: [
           {
             id: 1,
@@ -103,6 +197,14 @@ describe("independent Guild Attendance polling", () => {
             subType: "Warlock",
             server: "安苏",
             gameID: 137_760_612,
+          },
+          {
+            id: 2,
+            name: "HeroicOnly",
+            type: "Player",
+            subType: "Warlock",
+            server: "安苏",
+            gameID: 137_760_613,
           },
         ],
       }),

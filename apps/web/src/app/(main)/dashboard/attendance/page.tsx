@@ -8,7 +8,7 @@ export default function AttendancePage() {
     <FeaturePreview
       icon={ChartColumn}
       title="出勤统计"
-      description="正常出勤和迟到计为有效出勤；请假、缺席、替补与未报名不计入。"
+      description="查看各团本进度的成员报名率，以及按 WCL 同难度 Boss 场次去重计算的实际出勤率。"
     >
       <AttendanceScreen />
     </FeaturePreview>

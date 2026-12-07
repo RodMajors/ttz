@@ -15,7 +15,17 @@ describe("WarcraftLogsClient", () => {
               title: "Progress",
               startTime: 1000,
               endTime: 2000,
-              fights: [{ id: 1, encounterID: 2, startTime: 1000, endTime: 2000, kill: true }],
+              fights: [
+                {
+                  id: 1,
+                  encounterID: 2,
+                  difficulty: 5,
+                  friendlyPlayers: [3],
+                  startTime: 1000,
+                  endTime: 2000,
+                  kill: true,
+                },
+              ],
               masterData: { actors: [{ id: 3, name: "Player", type: "Player", server: "Illidan" }] },
             },
           },
@@ -28,6 +38,8 @@ describe("WarcraftLogsClient", () => {
 
     expect(first).toEqual(second);
     expect(first.actors[0]?.name).toBe("Player");
+    expect(first.fights[0]).toMatchObject({ difficulty: 5, friendlyPlayers: [3] });
+    expect(request.mock.calls[1]?.[1]?.body).toContain("difficulty friendlyPlayers");
     expect(request).toHaveBeenCalledTimes(3);
     expect(request.mock.calls[0]?.[0]).toBe("https://www.warcraftlogs.com/oauth/token");
     expect(request.mock.calls[1]?.[1]).toMatchObject({

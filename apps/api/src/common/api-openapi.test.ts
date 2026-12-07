@@ -75,7 +75,7 @@ describe("API OpenAPI coverage", () => {
       const report = document.paths["/activities/{id}/wcl-reports"]?.post;
       const raidTimeline = document.paths["/raid-progress/epic-timeline"]?.get;
       const attendance = document.paths["/activities/{id}/attendance"]?.put;
-      const summary = document.paths["/attendance/summary"]?.get;
+      const planAttendanceSummary = document.paths["/raid-progress/plans/{id}/attendance-summary"]?.get;
       const attendanceRecords = document.paths["/activities/{id}/attendance"]?.get;
       const reportDetail = document.paths["/wcl-reports/{id}"]?.get;
       const planList = document.paths["/raid-progress/plans"]?.get;
@@ -113,13 +113,13 @@ describe("API OpenAPI coverage", () => {
       expect(attendanceOk.content?.["application/json"]?.schema?.properties?.data?.items?.properties).toEqual(
         expect.objectContaining({ activityId: expect.any(Object), recordedAt: expect.any(Object) }),
       );
-      expect(summary?.responses["200"]).toBeDefined();
-      expect(summary?.responses["200"]).toMatchObject({
+      expect(planAttendanceSummary?.responses["200"]).toBeDefined();
+      expect(planAttendanceSummary?.responses["200"]).toMatchObject({
         content: {
           "application/json": {
             schema: {
               properties: {
-                data: { properties: { counts: { type: "object" }, activities: { type: "array" } } },
+                data: { properties: { signupMatrix: { type: "object" }, wclMatrix: { type: "object" } } },
               },
             },
           },

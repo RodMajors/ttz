@@ -7,82 +7,19 @@ import { PrismaService } from "../database/prisma.service";
 import { characterInclude } from "../members/characters.service";
 import { serializePublicMember } from "../members/public-member";
 
-interface AttendanceFilter {
-  memberId?: bigint;
-  groupId?: bigint;
-  from?: Date;
-  to?: Date;
-}
-
-const knownAttendanceStatuses = new Set<AttendanceStatus>(["PRESENT", "LATE", "UNEXCUSED_ABSENCE", "BENCH"]);
-
 @Injectable()
 export class AttendanceService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-  async summary(user: AuthUser, filter: AttendanceFilter = {}) {
-    const userId = filter.memberId ?? user.id;
-    const activities = await this.prisma.activity.findMany({
-      where: {
-        status: 2,
-        attendanceEnabled: 1,
-        typeDefinition: { code: "raid_progress" },
-        finishedAt: { ...(filter.from ? { gte: filter.from } : {}), ...(filter.to ? { lte: filter.to } : {}) },
-        ...(filter.groupId
-          ? {
-              signupSnapshots: {
-                some: { userId, groups: { some: { groupId: filter.groupId } } },
-              },
-            }
-          : {
-              OR: [
-                { signupSnapshots: { some: { userId } } },
-                { signupSnapshotCompletedAt: null, signupSnapshots: { none: {} } },
-              ],
-            }),
-      },
-      select: {
-        id: true,
-        name: true,
-        beginAt: true,
-        attendanceRecords: { where: { userId }, select: { status: true } },
-      },
-      orderBy: { beginAt: "desc" },
-    });
-    const counts = Object.fromEntries(attendanceCodeToStatus.map((status) => [status, 0])) as Record<
-      AttendanceStatus,
-      number
-    >;
-    let effectiveCount = 0;
-    let attendanceKnownCount = 0;
-    for (const activity of activities) {
-      const status = attendanceCodeToStatus[activity.attendanceRecords[0]?.status] ?? "UNKNOWN";
-      counts[status] += 1;
-      if (knownAttendanceStatuses.has(status)) attendanceKnownCount += 1;
-      if (status === "PRESENT" || status === "LATE") effectiveCount += 1;
-    }
-    return {
-      activityCount: activities.length,
-      attendanceKnownCount,
-      effectiveCount,
-      rate: attendanceKnownCount ? effectiveCount / attendanceKnownCount : null,
-      counts,
-      activities: activities.map(({ id, name, beginAt, attendanceRecords }) => ({
-        id: id.toString(),
-        name,
-        beginAt: beginAt.toISOString(),
-        status: attendanceCodeToStatus[attendanceRecords[0]?.status] ?? "UNKNOWN",
-      })),
-    };
-  }
-
-  /** 查询进度计划下按报名截止成员快照计算的报名率和已确认出勤率。
+  /** 查询进度计划的报名率和 WCL 出勤率。
    *
    * @param planId 进度计划主键。
-   * @returns 每场活动及计划汇总；未产生快照的活动不会进入统计，缺失/未知 WCL 结果不会推断为缺席。
+   * @param user 当前用户；只有管理员能查看全组明细，普通成员仅查看本人。
+   * @returns 按活动和场次组织的矩阵与汇总；未生成快照的活动和未成功同步的报告不计入统计。
    * @remarks 报名率分母为截止时关联身份组成员数，SIGNUP 与 SUBSTITUTE 计入报名；LEAVE 与未报名均不计入报名，但分开展示。WCL 历史场次则按当前启用且关联计划的身份组成员回算，非当前成员不会进入分母；成员关系变更会立即反映在实时汇总中。
    */
-  async progressPlanSummary(planId: bigint) {
+  async progressPlanSummary(planId: bigint, user: AuthUser) {
+    const canViewAll = user.privilege >= 1;
     const plan = await this.prisma.raidProgressPlan.findUnique({
       where: { id: planId },
       select: {
@@ -107,27 +44,12 @@ export class AttendanceService {
         id: true,
         name: true,
         beginAt: true,
-        signupDeadline: true,
         signupSnapshots: {
-          where: { progressPlanId: planId },
-          select: { userId: true, signupIntent: true, snapshotAt: true },
+          where: { progressPlanId: planId, ...(canViewAll ? {} : { userId: user.id }) },
+          select: { userId: true, signupIntent: true },
         },
       },
     });
-    const activityIds = activities.map((activity) => activity.id);
-    const userIds = [
-      ...new Set(activities.flatMap((activity) => activity.signupSnapshots.map((snapshot) => snapshot.userId))),
-    ];
-    const records =
-      activityIds.length && userIds.length
-        ? await this.prisma.attendanceRecord.findMany({
-            where: { activityId: { in: activityIds }, userId: { in: userIds } },
-            select: { activityId: true, userId: true, status: true },
-          })
-        : [];
-    const recordByMember = new Map(
-      records.map((record) => [`${record.activityId}:${record.userId}`, record.status] as const),
-    );
     const summarized = activities.map((activity) => {
       const eligibleCount = activity.signupSnapshots.length;
       const signupCount = activity.signupSnapshots.filter(
@@ -135,44 +57,20 @@ export class AttendanceService {
       ).length;
       const leaveCount = activity.signupSnapshots.filter((snapshot) => snapshot.signupIntent === 2).length;
       const notSignedUpCount = activity.signupSnapshots.filter((snapshot) => snapshot.signupIntent === 3).length;
-      const statuses = activity.signupSnapshots.map((snapshot) =>
-        recordByMember.get(`${activity.id}:${snapshot.userId}`),
-      );
-      const attendanceKnownCount = statuses.filter(
-        (status) => status !== undefined && knownAttendanceStatuses.has(attendanceCodeToStatus[status] ?? "UNKNOWN"),
-      ).length;
-      const effectiveAttendanceCount = statuses.filter((status) => status === 1 || status === 2).length;
-      return {
-        activityId: activity.id.toString(),
-        activityName: activity.name,
-        beginAt: activity.beginAt.toISOString(),
-        snapshotAt: (
-          activity.signupDeadline ??
-          activity.signupSnapshots[0]?.snapshotAt ??
-          activity.beginAt
-        ).toISOString(),
-        eligibleCount,
-        signupCount,
-        leaveCount,
-        notSignedUpCount,
-        signupRate: eligibleCount ? signupCount / eligibleCount : null,
-        attendanceKnownCount,
-        effectiveAttendanceCount,
-        attendanceRate: attendanceKnownCount ? effectiveAttendanceCount / attendanceKnownCount : null,
-      };
+      return { eligibleCount, signupCount, leaveCount, notSignedUpCount };
     });
     const eligibleCount = summarized.reduce((sum, item) => sum + item.eligibleCount, 0);
     const signupCount = summarized.reduce((sum, item) => sum + item.signupCount, 0);
-    const attendanceKnownCount = summarized.reduce((sum, item) => sum + item.attendanceKnownCount, 0);
-    const effectiveAttendanceCount = summarized.reduce((sum, item) => sum + item.effectiveAttendanceCount, 0);
     const wclReports = await this.prisma.wclGuildAttendanceReport.findMany({
       where: { progressPlanId: planId, status: 1 },
-      orderBy: [{ startedAt: "asc" }, { reportCode: "asc" }],
+      orderBy: [{ startedAt: "desc" }, { reportCode: "desc" }],
       select: {
-        id: true,
         reportCode: true,
         startedAt: true,
-        members: { select: { userId: true, status: true } },
+        members: {
+          where: canViewAll ? undefined : { userId: user.id },
+          select: { userId: true, status: true },
+        },
       },
     });
     const reportCodes = wclReports.map((report) => report.reportCode);
@@ -204,11 +102,20 @@ export class AttendanceService {
       }
       return { reportCodes: sessionReportCodes, startedAt, attendanceByUser };
     });
+    wclMembersBySession.sort(
+      (left, right) =>
+        (right.startedAt?.getTime() ?? 0) - (left.startedAt?.getTime() ?? 0) ||
+        left.reportCodes.join(",").localeCompare(right.reportCodes.join(",")),
+    );
     const wclReportCount = wclReports.length;
     const associatedGroupIds = plan.guildGroups.map((relation) => relation.groupId);
     const expectedMemberships = associatedGroupIds.length
       ? await this.prisma.guildGroupMember.findMany({
-          where: { groupId: { in: associatedGroupIds }, group: { isActive: 1 } },
+          where: {
+            groupId: { in: associatedGroupIds },
+            group: { isActive: 1 },
+            ...(canViewAll ? {} : { userId: user.id }),
+          },
           select: { userId: true },
         })
       : [];
@@ -251,10 +158,8 @@ export class AttendanceService {
       if (!session.startedAt) continue;
       wclExpectedMemberCount += expectedUserIds.size;
       for (const userId of expectedUserIds) {
-        if (session.attendanceByUser.has(userId)) wclObservedMemberCount += 1;
-      }
-      for (const userId of expectedUserIds) {
         const status = session.attendanceByUser.get(userId);
+        if (status !== undefined) wclObservedMemberCount += 1;
         if (status === 1) wclEffectiveAttendanceCount += 1;
         else if (status === 5) wclBenchCount += 1;
         else wclAbsentCount += 1;
@@ -313,9 +218,6 @@ export class AttendanceService {
       leaveCount: summarized.reduce((sum, item) => sum + item.leaveCount, 0),
       notSignedUpCount: summarized.reduce((sum, item) => sum + item.notSignedUpCount, 0),
       signupRate: eligibleCount ? signupCount / eligibleCount : null,
-      attendanceKnownCount,
-      effectiveAttendanceCount,
-      attendanceRate: attendanceKnownCount ? effectiveAttendanceCount / attendanceKnownCount : null,
       wclReportCount,
       wclSessionCount: wclMembersBySession.length,
       wclExpectedMemberCount,
@@ -324,7 +226,6 @@ export class AttendanceService {
       wclBenchCount,
       wclAbsentCount,
       wclAttendanceRate: wclExpectedMemberCount ? wclEffectiveAttendanceCount / wclExpectedMemberCount : null,
-      activities: summarized,
       signupMatrix: {
         activities: activities.map((activity) => ({
           activityId: activity.id.toString(),

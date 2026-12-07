@@ -71,6 +71,30 @@ pnpm db:migrate
 pnpm wcl:sync-reference-data
 ```
 
+### 本地启动后台 Worker
+
+`apps/worker` 是独立的 BullMQ 消费进程；它负责定时维护活动、同步 WCL 团本进度与出勤，以及处理 API 入队的 WCL 导入任务。BullMQ 把队列和任务状态放在 Redis 中，因此本地使用 Worker 时需要先启动 Redis，再启动 Worker。Redis 只存队列/任务元数据，业务报告、出勤结果等仍保存在 MySQL。
+
+1. 在一个 PowerShell 窗口启动本机 Redis（如果 `redis-server` 已加入 PATH）：
+
+   ```powershell
+   redis-server
+   ```
+
+   保持窗口运行；另开一个窗口可用 `redis-cli -h 127.0.0.1 -p 6379 ping` 检查，正常应返回 `PONG`。
+
+2. 在 `apps/worker/.env` 设置 `REDIS_ENABLED=true`、正确的 `WCL_CLIENT_ID` / `WCL_CLIENT_SECRET`。`REDIS_URL` 默认是 `redis://127.0.0.1:6379`；若 API 也要向 Worker 投递 WCL/进度同步任务，`apps/api/.env` 中应启用 Redis 并使用**完全相同**的 `REDIS_URL`。本地默认 Redis 数据库即可，不要只改其中一个应用的 URL。
+
+3. 从仓库根目录另开终端启动：
+
+   ```powershell
+   pnpm --filter @ttz/worker dev
+   ```
+
+Worker 的周期任务会自行注册：活动维护/出勤检查每 5 分钟触发一次，进度同步每 30 分钟触发一次（启动时都会立即触发）；但每个进度计划的 WCL 出勤报告默认每 24 小时才重新同步一次。因此迁移把计划的上次同步时间清空后，保持 Worker 运行即可立即重新轮询历史报告；不需要手动向 BullMQ 添加任务。
+
+Redis 重启后队列数据是否保留取决于该 Redis 实例的 RDB/AOF 持久化配置；本地开发丢失队列元数据通常只需重新启动 Worker 注册周期任务。Redis 的持久化目录由 Redis 自身配置决定；不要对正在供其他项目使用的实例执行 `FLUSHDB` / `FLUSHALL`。本项目需要与其他应用隔离时，优先用独立 Redis 实例；若改用逻辑数据库，也要确保 API 和 Worker 连接到同一个 URL。
+
 ### 本地多人报名流程测试
 
 本地 API 环境显式设置 `NODE_ENV=development` 和 `ALLOW_LOCAL_DEV_LOGIN=true` 后，运行：

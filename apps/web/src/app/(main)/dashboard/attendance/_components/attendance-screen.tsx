@@ -2,58 +2,40 @@
 
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
-  type AttendanceStatus,
-  attendanceSummarySchema,
   authUserSchema,
   type ProgressPlanAttendanceSummary,
   progressPlanAttendanceSummarySchema,
   raidProgressPlanListSchema,
 } from "@ttz/contracts";
 import { formatTtzDateTime } from "@ttz/time";
-import { AlertCircle, ChartNoAxesColumnIncreasing, CheckCircle2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { MotionReveal } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { UserIdentity } from "@/components/user-identity";
 import { apiRequest } from "@/lib/api-client";
-import { AttendanceStatusBadge } from "../../_components/attendance-status";
-
-const statuses: AttendanceStatus[] = [
-  "PRESENT",
-  "LATE",
-  "EXCUSED_ABSENCE",
-  "UNEXCUSED_ABSENCE",
-  "BENCH",
-  "UNKNOWN",
-  "NOT_SIGNED_UP",
-];
 
 export function AttendanceScreen() {
-  const query = useQuery({
-    queryKey: ["attendance-summary"],
-    queryFn: () => apiRequest("/attendance/summary", attendanceSummarySchema),
-  });
   const me = useQuery({
     queryKey: ["auth", "me"],
     queryFn: () => apiRequest("/auth/me", authUserSchema),
   });
-  const canViewPlanReports = (me.data?.privilege ?? 0) >= 1;
   const plans = useQuery({
     queryKey: ["raid-progress", "plans"],
     queryFn: () => apiRequest("/raid-progress/plans", raidProgressPlanListSchema),
-    enabled: canViewPlanReports,
+    enabled: me.isSuccess,
   });
   const planQueries = useQueries({
     queries: (plans.data ?? []).map((plan) => ({
-      queryKey: ["attendance", "progress-plan", plan.id],
+      queryKey: ["attendance", "progress-plan", plan.id, me.data?.id, me.data?.privilege],
       queryFn: () =>
         apiRequest(`/raid-progress/plans/${plan.id}/attendance-summary`, progressPlanAttendanceSummarySchema),
-      enabled: canViewPlanReports,
+      enabled: me.isSuccess,
       staleTime: 60_000,
     })),
   });
@@ -71,167 +53,93 @@ export function AttendanceScreen() {
     });
   }, [planDataSignature]);
 
-  if (query.isPending)
+  if (me.isPending) {
     return (
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Skeleton className="h-28" />
-        <Skeleton className="h-28" />
-        <Skeleton className="h-28" />
+      <div className="flex flex-col gap-5">
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-80 w-full" />
       </div>
     );
-  if (query.isError)
+  }
+
+  if (me.isError || plans.isError) {
     return (
       <Alert variant="destructive">
         <AlertCircle />
-        <AlertTitle>出勤数据暂时不可用</AlertTitle>
-        <AlertDescription>{query.error.message}</AlertDescription>
+        <AlertTitle>报名与出勤数据暂时不可用</AlertTitle>
+        <AlertDescription>{me.error?.message ?? plans.error?.message}</AlertDescription>
       </Alert>
     );
+  }
+
+  if (plans.isPending || planQueries.some((query) => query.isPending)) {
+    return (
+      <div className="flex flex-col gap-5">
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-80 w-full" />
+      </div>
+    );
+  }
+
+  const queryError = planQueries.find((query) => query.isError)?.error;
+  if (queryError) {
+    return (
+      <Alert variant="destructive">
+        <AlertCircle />
+        <AlertTitle>进度计划报名与出勤数据暂时不可用</AlertTitle>
+        <AlertDescription>{queryError.message}</AlertDescription>
+      </Alert>
+    );
+  }
+
+  const summaries = planQueries.flatMap((query) => (query.data ? [query.data] : []));
 
   return (
-    <MotionReveal className="flex flex-col gap-6">
-      {query.data.activityCount === 0 ? (
-        <Empty className="min-h-56 border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <ChartNoAxesColumnIncreasing />
-            </EmptyMedia>
-            <EmptyTitle>暂无可统计活动</EmptyTitle>
-            <EmptyDescription>完成计入出勤的团本开荒活动并登记出勤后，这里会显示真实统计。</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+    <MotionReveal className="flex flex-col gap-5">
+      {summaries.length ? (
+        summaries.map((summary) => (
+          <PlanAttendanceSection key={summary.planId} summary={summary} personal={me.data.privilege === 0} />
+        ))
       ) : (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <MotionReveal delay={0.04}>
-              <Metric
-                title="有效出勤率"
-                value={formatRate(query.data.rate)}
-                description="有效出勤 / 已确认结果；未知结果不计入分母"
-              />
-            </MotionReveal>
-            <MotionReveal delay={0.1}>
-              <Metric
-                title="有效出勤"
-                value={String(query.data.effectiveCount)}
-                description={`共 ${query.data.attendanceKnownCount} 场已有明确结果`}
-              />
-            </MotionReveal>
-            <MotionReveal delay={0.16}>
-              <Metric
-                title="已确认但未计入"
-                value={String(query.data.attendanceKnownCount - query.data.effectiveCount)}
-                description="请假、缺席或替补"
-              />
-            </MotionReveal>
-            <MotionReveal delay={0.22}>
-              <Metric
-                title="等待出勤结果"
-                value={String(query.data.activityCount - query.data.attendanceKnownCount)}
-                description="未匹配到报告或仍待人工确认"
-              />
-            </MotionReveal>
-          </div>
-          <Card>
-            <CardHeader>
-              <CardTitle>状态明细</CardTitle>
-              <CardDescription>系统不设置早退状态；报名统计身份组按活动报名截止时的成员快照判定。</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {statuses.map((status) => (
-                <div className="flex items-center justify-between rounded-lg border p-3" key={status}>
-                  <AttendanceStatusBadge status={status} />
-                  <span className="font-medium tabular-nums">{query.data.counts[status]}</span>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>我的活动出勤</CardTitle>
-              <CardDescription>进入单场活动可查看自己的记录；活动负责人可人工确认并关联 WCL。</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2">
-              {query.data.activities.map((activity) => (
-                <Link
-                  key={activity.id}
-                  href={`/dashboard/attendance/${activity.id}`}
-                  className="flex items-center justify-between gap-3 rounded-lg border p-3 transition-colors hover:bg-muted"
-                >
-                  <div>
-                    <p className="font-medium">{activity.name}</p>
-                    <p className="text-xs text-muted-foreground">{formatDate(activity.beginAt)}</p>
-                  </div>
-                  <AttendanceStatusBadge status={activity.status} />
-                </Link>
-              ))}
-            </CardContent>
-          </Card>
-        </>
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+            暂无可查看的团本进度计划报名率与 WCL 出勤数据。
+          </CardContent>
+        </Card>
       )}
-
-      {canViewPlanReports ? (
-        <section className="flex flex-col gap-4" aria-labelledby="plan-attendance-heading">
-          <div>
-            <h2 id="plan-attendance-heading" className="text-xl font-semibold">
-              团本进度报名率与 WCL 出勤
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              报名明细按每场活动截止时的身份组成员快照计算；WCL 明细按去重后的报告场次与当前身份组成员回算。
-            </p>
-          </div>
-          {plans.isPending ? (
-            <Skeleton className="h-48 w-full" />
-          ) : plans.isError ? (
-            <Alert variant="destructive">
-              <AlertCircle />
-              <AlertTitle>团本进度统计暂时不可用</AlertTitle>
-              <AlertDescription>{plans.error.message}</AlertDescription>
-            </Alert>
-          ) : plans.data.length === 0 ? (
-            <p className="text-sm text-muted-foreground">暂无可查看的团本进度计划。</p>
-          ) : (
-            plans.data.map((plan, index) => {
-              const result = planQueries[index];
-              if (!result || result.isPending) return <Skeleton key={plan.id} className="h-64 w-full" />;
-              if (result.isError) {
-                return (
-                  <Alert key={plan.id} variant="destructive">
-                    <AlertCircle />
-                    <AlertTitle>{plan.name}统计暂时不可用</AlertTitle>
-                    <AlertDescription>{result.error.message}</AlertDescription>
-                  </Alert>
-                );
-              }
-              return <PlanAttendanceSection key={plan.id} summary={result.data} />;
-            })
-          )}
-        </section>
-      ) : null}
     </MotionReveal>
   );
 }
 
-function PlanAttendanceSection({ summary }: { summary: ProgressPlanAttendanceSummary }) {
+function PlanAttendanceSection({ summary, personal }: { summary: ProgressPlanAttendanceSummary; personal: boolean }) {
   return (
     <Card id={`attendance-plan-${summary.planId}`} className="scroll-mt-24">
       <CardHeader>
         <CardTitle>{summary.planName}</CardTitle>
         <CardDescription>
-          {summary.activityCount} 场活动 · {summary.wclReportCount} 份 WCL 报告去重为 {summary.wclSessionCount} 场
+          {summary.activityCount} 场活动 · {summary.wclReportCount} 份符合难度的 WCL 报告去重为{" "}
+          {summary.wclSessionCount} 场
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         <div className="grid gap-3 sm:grid-cols-2">
           <SummaryMetric
-            title="总体报名率"
+            title={personal ? "本人报名率" : "总体报名率"}
             value={formatRate(summary.signupRate)}
-            detail={`${summary.signupCount} / ${summary.eligibleCount} 人次报名 · 请假 ${summary.leaveCount} · 未报名 ${summary.notSignedUpCount}`}
+            detail={
+              personal
+                ? `报名 ${summary.signupCount}/${summary.eligibleCount} 场 · 请假 ${summary.leaveCount} · 未报名 ${summary.notSignedUpCount}`
+                : `${summary.signupCount} / ${summary.eligibleCount} 人次报名 · 请假 ${summary.leaveCount} · 未报名 ${summary.notSignedUpCount}`
+            }
           />
           <SummaryMetric
-            title="WCL 总体出勤率"
+            title={personal ? "本人 WCL 出勤率" : "WCL 总体出勤率"}
             value={formatRate(summary.wclAttendanceRate)}
-            detail={`${summary.wclEffectiveAttendanceCount} / ${summary.wclExpectedMemberCount} 个应到人次 · 替补 ${summary.wclBenchCount} · 缺席 ${summary.wclAbsentCount}`}
+            detail={
+              personal
+                ? `出席 ${summary.wclEffectiveAttendanceCount}/${summary.wclExpectedMemberCount} 场 · 替补 ${summary.wclBenchCount} · 缺席 ${summary.wclAbsentCount}`
+                : `${summary.wclEffectiveAttendanceCount} / ${summary.wclExpectedMemberCount} 个应到人次 · 替补 ${summary.wclBenchCount} · 缺席 ${summary.wclAbsentCount}`
+            }
           />
         </div>
         <MatrixTable
@@ -256,23 +164,40 @@ function PlanAttendanceSection({ summary }: { summary: ProgressPlanAttendanceSum
         />
         <MatrixTable
           title="出勤率 · 成员 × 场次"
-          description="由WCL报告计算生成，同一场战斗的多份报告合并显示；缺少该成员全部已验证角色的场次按缺席标记。"
-          memberColumnTitle="成员 / 出勤率"
+          description="仅统计与进度计划难度一致的 WCL Boss 战斗；同一场战斗的多份报告合并为一列。"
+          memberColumnTitle="成员"
+          rateColumn={{
+            title: "出勤率",
+            render: (member) => (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`出勤率 ${formatRate(member.attendanceRate)}，${member.attendedCount}/${member.expectedCount} 场出席`}
+                    className="cursor-help border-0 bg-transparent p-0 text-base font-semibold leading-tight tabular-nums"
+                  >
+                    {formatRate(member.attendanceRate)}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  出席 {member.attendedCount}/{member.expectedCount} 场 · 替补 {member.benchCount} · 缺席{" "}
+                  {member.absentCount}
+                </TooltipContent>
+              </Tooltip>
+            ),
+          }}
           members={summary.wclMatrix.members}
           columns={summary.wclMatrix.sessions.map((session, index) => ({
             key: `${session.startedAt}-${index}`,
             title: formatDate(session.startedAt),
-            subtitle: `${session.reportCodes.length} 份报告`,
+            subtitle: `${formatTtzDateTime(session.startedAt, "HH:mm")} · ${session.reportCodes.length} 份`,
             href: session.reportCodes[0]
               ? `https://cn.warcraftlogs.com/reports/${encodeURIComponent(session.reportCodes[0])}`
               : undefined,
             external: true,
           }))}
-          getMemberSummary={(member) =>
-            `${formatRate(member.attendanceRate)} · ${member.attendedCount}/${member.expectedCount} · 替补 ${member.benchCount}`
-          }
-          getCell={(member, index) => <WclBadge status={member.sessions[index]} />}
-          emptyMessage="尚未同步到该进度计划的有效 WCL 报告场次。"
+          getCell={(member, index) => <WclEvidence status={member.sessions[index]} />}
+          emptyMessage="尚未同步到符合该进度计划难度的 WCL 报告场次。"
         />
       </CardContent>
     </Card>
@@ -287,6 +212,7 @@ function MatrixTable<TMember extends MatrixMember>({
   title,
   description,
   memberColumnTitle,
+  rateColumn,
   members,
   columns,
   getMemberSummary,
@@ -296,14 +222,15 @@ function MatrixTable<TMember extends MatrixMember>({
   title: string;
   description: string;
   memberColumnTitle: string;
+  rateColumn?: { title: string; render: (member: TMember) => React.ReactNode };
   members: TMember[];
   columns: { key: string; title: string; subtitle: string; href?: string; external?: boolean }[];
-  getMemberSummary: (member: TMember) => string;
+  getMemberSummary?: (member: TMember) => string;
   getCell: (member: TMember, index: number) => React.ReactNode;
   emptyMessage: string;
 }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex min-w-0 flex-col gap-3">
       <div>
         <h3 className="font-medium">{title}</h3>
         <p className="text-xs text-muted-foreground">{description}</p>
@@ -311,28 +238,69 @@ function MatrixTable<TMember extends MatrixMember>({
       {members.length === 0 || columns.length === 0 ? (
         <p className="rounded-md border p-4 text-sm text-muted-foreground">{emptyMessage}</p>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-max min-w-full border-separate border-spacing-0 text-sm">
+        <div className="max-w-full overflow-x-auto rounded-md border">
+          <table
+            className={
+              rateColumn
+                ? "w-max border-separate border-spacing-0 text-xs"
+                : "w-max min-w-full border-separate border-spacing-0 text-sm"
+            }
+          >
             <thead>
               <tr>
-                <th className="sticky left-0 z-20 min-w-24 border-b bg-background p-3 text-left font-medium">
+                <th
+                  scope="col"
+                  className={
+                    rateColumn
+                      ? "sticky left-0 z-30 w-32 min-w-32 border-b bg-background px-2 py-2 text-center font-medium"
+                      : "sticky left-0 z-20 min-w-24 border-b bg-background p-3 text-left font-medium"
+                  }
+                >
                   {memberColumnTitle}
                 </th>
+                {rateColumn && (
+                  <th
+                    scope="col"
+                    className="sticky left-32 z-30 w-18 min-w-18 border-b bg-background px-1.5 py-2 text-center font-medium"
+                  >
+                    {rateColumn.title}
+                  </th>
+                )}
                 {columns.map((column) => (
-                  <th key={column.key} className="min-w-20 border-b bg-background p-3 text-center font-medium">
-                    <div className="max-w-48">
+                  <th
+                    scope="col"
+                    key={column.key}
+                    className={
+                      rateColumn
+                        ? "w-16 min-w-16 border-b bg-background px-1 py-2 text-center font-medium"
+                        : "min-w-20 border-b bg-background p-3 text-center font-medium"
+                    }
+                  >
+                    <div
+                      className={
+                        rateColumn
+                          ? "flex flex-col items-center gap-0.5"
+                          : "flex max-w-48 flex-col items-center gap-0.5"
+                      }
+                    >
                       {column.href ? (
                         <Link
                           href={column.href}
                           target={column.external ? "_blank" : undefined}
                           rel={column.external ? "noreferrer" : undefined}
-                          className="line-clamp-2 hover:underline"
+                          title={`${column.title} · ${column.subtitle}`}
+                          className={rateColumn ? "whitespace-nowrap hover:underline" : "line-clamp-2 hover:underline"}
                         >
                           {column.title}
                         </Link>
                       ) : (
-                        <span className="line-clamp-2">{column.title}</span>
+                        <span className="line-clamp-2" title={`${column.title} · ${column.subtitle}`}>
+                          {column.title}
+                        </span>
                       )}
+                      <span className="whitespace-nowrap text-[10px] font-normal text-muted-foreground">
+                        {column.subtitle}
+                      </span>
                     </div>
                   </th>
                 ))}
@@ -341,14 +309,39 @@ function MatrixTable<TMember extends MatrixMember>({
             <tbody>
               {members.map((member) => (
                 <tr key={member.member.id} className="hover:bg-muted/40">
-                  <th className="sticky left-0 z-10 min-w-24 border-b bg-background p-3 text-left font-normal">
-                    <div className="flex min-w-24 flex-col gap-1">
-                      <UserIdentity user={member.member} />
-                      <span className="text-xs tabular-nums text-muted-foreground">{getMemberSummary(member)}</span>
-                    </div>
+                  <th
+                    scope="row"
+                    className={
+                      rateColumn
+                        ? "sticky left-0 z-20 w-32 min-w-32 border-b bg-background px-2 py-1.5 text-left font-normal"
+                        : "sticky left-0 z-10 min-w-24 border-b bg-background p-3 text-left font-normal"
+                    }
+                  >
+                    {rateColumn ? (
+                      <div className="w-28">
+                        <UserIdentity user={member.member} className="max-w-full" />
+                      </div>
+                    ) : (
+                      <div className="flex min-w-24 flex-col gap-1">
+                        <UserIdentity user={member.member} />
+                        <span className="text-xs tabular-nums text-muted-foreground">{getMemberSummary?.(member)}</span>
+                      </div>
+                    )}
                   </th>
+                  {rateColumn && (
+                    <td className="sticky left-32 z-20 w-18 min-w-18 border-b bg-background px-1.5 py-1 text-center">
+                      {rateColumn.render(member)}
+                    </td>
+                  )}
                   {columns.map((column, index) => (
-                    <td key={column.key} className="whitespace-nowrap border-b p-3 text-center">
+                    <td
+                      key={column.key}
+                      className={
+                        rateColumn
+                          ? "w-16 min-w-16 border-b px-1 py-1 text-center"
+                          : "whitespace-nowrap border-b p-3 text-center"
+                      }
+                    >
                       {getCell(member, index)}
                     </td>
                   ))}
@@ -368,10 +361,37 @@ function SignupBadge({ status }: { status: "SIGNUP" | "SUBSTITUTE" | "LEAVE" | "
   return <Badge variant={variants[status]}>{labels[status]}</Badge>;
 }
 
-function WclBadge({ status }: { status: "PRESENT" | "BENCH" | "ABSENT" }) {
-  const labels = { PRESENT: "出席", BENCH: "替补", ABSENT: "缺席" } as const;
-  const variants = { PRESENT: "default", BENCH: "secondary", ABSENT: "destructive" } as const;
-  return <Badge variant={variants[status]}>{labels[status]}</Badge>;
+function WclEvidence({ status }: { status: "PRESENT" | "BENCH" | "ABSENT" | "UNKNOWN" }) {
+  if (status === "BENCH")
+    return (
+      <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+        替补
+      </Badge>
+    );
+  if (status === "UNKNOWN")
+    return (
+      <span className="text-muted-foreground" title="未识别">
+        —
+      </span>
+    );
+  const present = status === "PRESENT";
+  return (
+    <svg
+      viewBox="0 0 1024 1024"
+      role="img"
+      aria-label={present ? "出席" : "缺席"}
+      className={`mx-auto size-6 ${present ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
+    >
+      <path
+        fill="currentColor"
+        d={
+          present
+            ? "M864 128 384 608 160 384 0 544 384 928 1024 288z"
+            : "m232 80 280 280L792 80l152 152-280 280 280 280-152 152-280-280-280 280L80 792l280-280L80 232z"
+        }
+      />
+    </svg>
+  );
 }
 
 function SummaryMetric({ title, value, detail }: { title: string; value: string; detail: string }) {
@@ -381,21 +401,6 @@ function SummaryMetric({ title, value, detail }: { title: string; value: string;
       <p className="text-2xl font-semibold tabular-nums">{value}</p>
       <p className="text-xs text-muted-foreground">{detail}</p>
     </div>
-  );
-}
-
-function Metric({ title, value, description }: { title: string; value: string; description: string }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardDescription>{title}</CardDescription>
-        <CardTitle className="text-3xl tabular-nums">{value}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex items-center gap-2 text-xs text-muted-foreground">
-        <CheckCircle2 />
-        {description}
-      </CardContent>
-    </Card>
   );
 }
 
