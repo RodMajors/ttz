@@ -83,7 +83,7 @@ export class WclReportsService {
    * @param user 当前负责人或管理员。
    * @returns 按 TTZ 成员去重的出勤建议、未匹配玩家以及与团本进度 Pull 证据重合的报告组。
    * @throws NotFoundException 活动不存在或当前用户无管理权限。
-   * @throws ConflictException 活动未结束、未启用出勤统计或不是团本进度活动。
+   * @throws ConflictException 活动未结束或不是团本进度活动。
    * @throws BadGatewayException WCL 公会出勤 API 不可用。
    * @remarks 只扫描活动已登记且导入成功的 report code；不同报告中匹配到同一用户的记录合并，PRESENT 优先于 BENCH，人工确认出勤只标记不覆盖。
    */
@@ -95,7 +95,6 @@ export class WclReportsService {
         name: true,
         creator: true,
         status: true,
-        attendanceEnabled: true,
         signupSnapshotCompletedAt: true,
         typeDefinition: { select: { code: true } },
         activity_raid_ext: {
@@ -110,10 +109,10 @@ export class WclReportsService {
     if (!activity || (activity.creator !== user.id && user.privilege < MANAGE_ACTIVITY_PRIVILEGE)) {
       throw new NotFoundException({ code: "ACTIVITY_NOT_FOUND", message: "活动不存在" });
     }
-    if (activity.status !== 2 || activity.attendanceEnabled !== 1 || activity.typeDefinition.code !== "raid_progress") {
+    if (activity.status !== 2 || activity.typeDefinition.code !== "raid_progress") {
       throw new ConflictException({
         code: "ATTENDANCE_NOT_ALLOWED",
-        message: "只有已结束且启用出勤统计的团本进度活动可以生成 WCL 出勤预览",
+        message: "只有已结束的团本进度活动可以生成 WCL 出勤预览",
       });
     }
 

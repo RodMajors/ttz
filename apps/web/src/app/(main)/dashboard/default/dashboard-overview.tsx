@@ -1,7 +1,9 @@
 "use client";
 
 import { useQueries, useQuery } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
+  type ActivityListItem,
   activityListSchema,
   announcementListSchema,
   authUserSchema,
@@ -13,7 +15,10 @@ import {
 import { formatTtzDateTime } from "@ttz/time";
 import { Bell, CalendarDays, CheckCircle2, CircleAlert, Clock3, Users } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { DataTable } from "@/components/data-table";
 import { EpicProgressTimeline } from "@/components/epic-progress-timeline";
+import { GameIcon } from "@/components/game-icon";
 import { MotionReveal } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -27,11 +32,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { UserIdentity } from "@/components/user-identity";
 import { apiRequest } from "@/lib/api-client";
 import { MemberDirectory } from "../_components/member-table";
 
 export function DashboardOverview() {
+  const router = useRouter();
   const me = useQuery({
     queryKey: ["auth", "me"],
     queryFn: () => apiRequest("/auth/me", authUserSchema),
@@ -96,6 +101,56 @@ export function DashboardOverview() {
     .filter((activity) => activity.status === "PUBLISHED" && new Date(activity.beginAt) > new Date())
     .sort((a, b) => new Date(a.beginAt).getTime() - new Date(b.beginAt).getTime())
     .slice(0, 5);
+  const upcomingColumns: ColumnDef<ActivityListItem>[] = [
+    {
+      accessorKey: "name",
+      header: "活动",
+      cell: ({ row }) => (
+        <div className="min-w-36">
+          <p className="font-medium">{row.original.name}</p>
+          <p className="text-xs text-muted-foreground">{row.original.typeName}</p>
+        </div>
+      ),
+    },
+    {
+      id: "raid",
+      accessorFn: (activity) => activity.raidName ?? "",
+      header: "团本",
+      cell: ({ row }) =>
+        row.original.raidName ? (
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            <GameIcon src={row.original.raidIcon} alt="" className="size-6 shrink-0 object-contain" />
+            {row.original.raidName}
+          </span>
+        ) : (
+          "—"
+        ),
+    },
+    {
+      accessorKey: "beginAt",
+      header: "开始时间",
+      cell: ({ row }) => formatDate(row.original.beginAt),
+    },
+    {
+      id: "signup",
+      accessorFn: (activity) => activity.confirmedCount,
+      header: "报名情况",
+      cell: ({ row }) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="secondary">
+            {row.original.confirmedCount}/{row.original.maxPlayers ?? "不限"}
+          </Badge>
+          <Badge variant={row.original.mySignupStatus === "CONFIRMED" ? "default" : "outline"}>
+            {row.original.mySignupStatus
+              ? signupLabel(row.original.mySignupStatus)
+              : row.original.isSignupOpen
+                ? "未报名"
+                : "已截止"}
+          </Badge>
+        </div>
+      ),
+    },
+  ];
   const pendingSignups = activities.data.items.filter((activity) => activity.mySignupStatus === "PENDING").length;
   const needsSignup = upcoming.filter((activity) => activity.isSignupOpen && !activity.mySignupStatus).length;
   const planSummaries = planAttendance.flatMap((query) => (query.data ? [query.data] : []));
@@ -154,35 +209,16 @@ export function DashboardOverview() {
           <CardHeader>
             <CardTitle>近期活动</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
+          <CardContent>
             {upcoming.length ? (
-              upcoming.map((activity) => (
-                <div
-                  key={activity.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 transition-colors hover:bg-muted"
-                >
-                  <div>
-                    <Link className="font-medium hover:underline" href={`/dashboard/activities/${activity.id}`}>
-                      {activity.name}
-                    </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {formatDate(activity.beginAt)} · <UserIdentity user={activity.creator} />
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="secondary">
-                      {activity.confirmedCount}/{activity.maxPlayers ?? "不限"}
-                    </Badge>
-                    <Badge variant={activity.mySignupStatus === "CONFIRMED" ? "default" : "outline"}>
-                      {activity.mySignupStatus
-                        ? signupLabel(activity.mySignupStatus)
-                        : activity.isSignupOpen
-                          ? "未报名"
-                          : "已截止"}
-                    </Badge>
-                  </div>
-                </div>
-              ))
+              <DataTable
+                columns={upcomingColumns}
+                data={upcoming}
+                getRowId={(activity) => activity.id}
+                getRowClassName={() => "cursor-pointer"}
+                onRowClick={(activity) => router.push(`/dashboard/activities/${activity.id}`)}
+                bordered={false}
+              />
             ) : (
               <p className="text-sm text-muted-foreground">暂无近期活动。</p>
             )}
@@ -208,7 +244,14 @@ export function DashboardOverview() {
                   href={`/dashboard/attendance#attendance-plan-${plan.id}`}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 transition-colors hover:bg-muted"
                 >
-                  <span className="text-sm font-medium">{plan.name}</span>
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                    <GameIcon
+                      src={summary?.raidIcon ?? plan.raidIcon}
+                      alt=""
+                      className="size-6 shrink-0 object-contain"
+                    />
+                    <span className="truncate">{plan.name}</span>
+                  </span>
                   <span className="flex flex-wrap gap-x-3 text-xs tabular-nums text-muted-foreground">
                     <span>
                       报名 {signup ? formatPercent(signup.signupRate) : "—"} ({signup?.signupCount ?? 0}/

@@ -8,12 +8,14 @@ import {
   raidProgressPlanListSchema,
 } from "@ttz/contracts";
 import { formatTtzDateTime } from "@ttz/time";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { GameIcon } from "@/components/game-icon";
 import { MotionReveal } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -115,7 +117,10 @@ function PlanAttendanceSection({ summary, personal }: { summary: ProgressPlanAtt
   return (
     <Card id={`attendance-plan-${summary.planId}`} className="scroll-mt-24">
       <CardHeader>
-        <CardTitle>{summary.planName}</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <GameIcon src={summary.raidIcon} alt="" className="size-7 shrink-0 object-contain" />
+          <span>{summary.planName}</span>
+        </CardTitle>
         <CardDescription>
           {summary.activityCount} 场活动 · {summary.wclReportCount} 份符合难度的 WCL 报告去重为{" "}
           {summary.wclSessionCount} 场
@@ -145,17 +150,37 @@ function PlanAttendanceSection({ summary, personal }: { summary: ProgressPlanAtt
         <MatrixTable
           title="报名率 · 成员 × 活动"
           description="每列是一场关联该进度的活动；未进入该活动截止成员快照的成员显示为“不在范围”。"
-          memberColumnTitle="成员 / 报名率"
+          memberColumnTitle="成员"
+          rateColumn={{
+            title: "报名率",
+            render: (member) => {
+              const leaveCount = member.activities.filter((status) => status === "LEAVE").length;
+              const notSignedUpCount = member.activities.filter((status) => status === "NOT_SIGNED_UP").length;
+              return (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={`报名率 ${formatRate(member.signupRate)}，${member.signupCount}/${member.eligibleCount} 场报名`}
+                      className="cursor-help border-0 bg-transparent p-0 text-base font-semibold leading-tight tabular-nums"
+                    >
+                      {formatRate(member.signupRate)}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    报名 {member.signupCount}/{member.eligibleCount} 场 · 请假 {leaveCount} · 未报名 {notSignedUpCount}
+                  </TooltipContent>
+                </Tooltip>
+              );
+            },
+          }}
           members={summary.signupMatrix.members}
           columns={summary.signupMatrix.activities.map((activity) => ({
             key: activity.activityId,
             title: activity.activityName,
             subtitle: formatDate(activity.beginAt),
-            href: `/dashboard/attendance/${activity.activityId}`,
+            href: `/dashboard/activities/${activity.activityId}`,
           }))}
-          getMemberSummary={(member) =>
-            `${formatRate(member.signupRate)} · ${member.signupCount}/${member.eligibleCount}`
-          }
           getCell={(member, index) => {
             const status = member.activities[index];
             return status ? <SignupBadge status={status} /> : <span className="text-muted-foreground">不在范围</span>;
@@ -215,20 +240,26 @@ function MatrixTable<TMember extends MatrixMember>({
   rateColumn,
   members,
   columns,
-  getMemberSummary,
   getCell,
   emptyMessage,
 }: {
   title: string;
   description: string;
   memberColumnTitle: string;
-  rateColumn?: { title: string; render: (member: TMember) => React.ReactNode };
+  rateColumn: { title: string; render: (member: TMember) => React.ReactNode };
   members: TMember[];
   columns: { key: string; title: string; subtitle: string; href?: string; external?: boolean }[];
-  getMemberSummary?: (member: TMember) => string;
   getCell: (member: TMember, index: number) => React.ReactNode;
   emptyMessage: string;
 }) {
+  const memberSignature = members.map(({ member }) => member.id).join(":");
+  const [pageState, setPageState] = useState({ memberSignature, pageIndex: 0 });
+  const pageIndex = pageState.memberSignature === memberSignature ? pageState.pageIndex : 0;
+  const pageSize = 10;
+  const pageCount = Math.ceil(members.length / pageSize);
+  const currentPage = Math.min(pageIndex, Math.max(0, pageCount - 1));
+  const pageMembers = members.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+
   return (
     <section className="flex min-w-0 flex-col gap-3">
       <div>
@@ -238,117 +269,108 @@ function MatrixTable<TMember extends MatrixMember>({
       {members.length === 0 || columns.length === 0 ? (
         <p className="rounded-md border p-4 text-sm text-muted-foreground">{emptyMessage}</p>
       ) : (
-        <div className="max-w-full overflow-x-auto rounded-md border">
-          <table
-            className={
-              rateColumn
-                ? "w-max border-separate border-spacing-0 text-xs"
-                : "w-max min-w-full border-separate border-spacing-0 text-sm"
-            }
-          >
-            <thead>
-              <tr>
-                <th
-                  scope="col"
-                  className={
-                    rateColumn
-                      ? "sticky left-0 z-30 w-32 min-w-32 border-b bg-background px-2 py-2 text-center font-medium"
-                      : "sticky left-0 z-20 min-w-24 border-b bg-background p-3 text-left font-medium"
-                  }
-                >
-                  {memberColumnTitle}
-                </th>
-                {rateColumn && (
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="max-w-full overflow-x-auto rounded-md border">
+            <table className="w-max border-separate border-spacing-0 text-xs">
+              <thead>
+                <tr>
+                  <th
+                    scope="col"
+                    className="sticky left-0 z-30 w-32 min-w-32 border-b bg-background px-2 py-2 text-center font-medium"
+                  >
+                    {memberColumnTitle}
+                  </th>
                   <th
                     scope="col"
                     className="sticky left-32 z-30 w-18 min-w-18 border-b bg-background px-1.5 py-2 text-center font-medium"
                   >
                     {rateColumn.title}
                   </th>
-                )}
-                {columns.map((column) => (
-                  <th
-                    scope="col"
-                    key={column.key}
-                    className={
-                      rateColumn
-                        ? "w-16 min-w-16 border-b bg-background px-1 py-2 text-center font-medium"
-                        : "min-w-20 border-b bg-background p-3 text-center font-medium"
-                    }
-                  >
-                    <div
-                      className={
-                        rateColumn
-                          ? "flex flex-col items-center gap-0.5"
-                          : "flex max-w-48 flex-col items-center gap-0.5"
-                      }
+                  {columns.map((column) => (
+                    <th
+                      scope="col"
+                      key={column.key}
+                      className="w-16 min-w-16 border-b bg-background px-1 py-2 text-center font-medium"
                     >
-                      {column.href ? (
-                        <Link
-                          href={column.href}
-                          target={column.external ? "_blank" : undefined}
-                          rel={column.external ? "noreferrer" : undefined}
-                          title={`${column.title} · ${column.subtitle}`}
-                          className={rateColumn ? "whitespace-nowrap hover:underline" : "line-clamp-2 hover:underline"}
-                        >
-                          {column.title}
-                        </Link>
-                      ) : (
-                        <span className="line-clamp-2" title={`${column.title} · ${column.subtitle}`}>
-                          {column.title}
+                      <div className="flex flex-col items-center gap-0.5">
+                        {column.href ? (
+                          <Link
+                            href={column.href}
+                            target={column.external ? "_blank" : undefined}
+                            rel={column.external ? "noreferrer" : undefined}
+                            title={`${column.title} · ${column.subtitle}`}
+                            className="whitespace-nowrap hover:underline"
+                          >
+                            {column.title}
+                          </Link>
+                        ) : (
+                          <span className="whitespace-nowrap" title={`${column.title} · ${column.subtitle}`}>
+                            {column.title}
+                          </span>
+                        )}
+                        <span className="whitespace-nowrap text-[10px] font-normal text-muted-foreground">
+                          {column.subtitle}
                         </span>
-                      )}
-                      <span className="whitespace-nowrap text-[10px] font-normal text-muted-foreground">
-                        {column.subtitle}
-                      </span>
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((member) => (
-                <tr key={member.member.id} className="hover:bg-muted/40">
-                  <th
-                    scope="row"
-                    className={
-                      rateColumn
-                        ? "sticky left-0 z-20 w-32 min-w-32 border-b bg-background px-2 py-1.5 text-left font-normal"
-                        : "sticky left-0 z-10 min-w-24 border-b bg-background p-3 text-left font-normal"
-                    }
-                  >
-                    {rateColumn ? (
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {pageMembers.map((member) => (
+                  <tr key={member.member.id} className="hover:bg-muted/40">
+                    <th
+                      scope="row"
+                      className="sticky left-0 z-20 w-32 min-w-32 border-b bg-background px-2 py-1.5 text-left font-normal"
+                    >
                       <div className="w-28">
                         <UserIdentity user={member.member} className="max-w-full" />
                       </div>
-                    ) : (
-                      <div className="flex min-w-24 flex-col gap-1">
-                        <UserIdentity user={member.member} />
-                        <span className="text-xs tabular-nums text-muted-foreground">{getMemberSummary?.(member)}</span>
-                      </div>
-                    )}
-                  </th>
-                  {rateColumn && (
+                    </th>
                     <td className="sticky left-32 z-20 w-18 min-w-18 border-b bg-background px-1.5 py-1 text-center">
                       {rateColumn.render(member)}
                     </td>
-                  )}
-                  {columns.map((column, index) => (
-                    <td
-                      key={column.key}
-                      className={
-                        rateColumn
-                          ? "w-16 min-w-16 border-b px-1 py-1 text-center"
-                          : "whitespace-nowrap border-b p-3 text-center"
-                      }
-                    >
-                      {getCell(member, index)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    {columns.map((column, index) => (
+                      <td key={column.key} className="w-16 min-w-16 border-b px-1 py-1 text-center">
+                        {getCell(member, index)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="tabular-nums">
+              显示 {currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, members.length)} /{" "}
+              {members.length} 人
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label="上一页成员"
+                disabled={currentPage === 0}
+                onClick={() => setPageState({ memberSignature, pageIndex: currentPage - 1 })}
+              >
+                <ChevronLeft />
+              </Button>
+              <span className="min-w-16 text-center tabular-nums">
+                {currentPage + 1} / {pageCount} 页
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label="下一页成员"
+                disabled={currentPage + 1 >= pageCount}
+                onClick={() => setPageState({ memberSignature, pageIndex: currentPage + 1 })}
+              >
+                <ChevronRight />
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </section>

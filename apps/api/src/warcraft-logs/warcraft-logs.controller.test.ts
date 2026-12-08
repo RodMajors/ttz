@@ -64,7 +64,6 @@ describe("WCL attendance confirmation", () => {
           name: "Progress",
           creator: 3n,
           status: 2,
-          attendanceEnabled: 1,
           typeDefinition: { code: "raid_progress" },
           activity_raid_ext: {
             progress_plan_id: 7n,
@@ -172,7 +171,6 @@ describe("WCL attendance confirmation", () => {
           name: "Progress",
           creator: 3n,
           status: 2,
-          attendanceEnabled: 1,
           typeDefinition: { code: "raid_progress" },
           activity_raid_ext: {
             progress_plan_id: 7n,

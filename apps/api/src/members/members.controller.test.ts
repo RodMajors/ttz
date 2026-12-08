@@ -179,6 +179,8 @@ describe("MembersController current-state settings", () => {
         findUniqueOrThrow: vi.fn().mockResolvedValue({ id: 8n }),
       },
       guildGroup: { findUnique: vi.fn().mockResolvedValue({ name: "开荒组" }) },
+      guildGroupProgressPlan: { findMany: vi.fn().mockResolvedValue([]) },
+      raidProgressPlan: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       guildGroupMembershipHistory: { create: vi.fn().mockResolvedValue({ id: 9n }) },
       memberManagementEvent: { create: vi.fn().mockResolvedValue({ id: 10n }) },
     };

@@ -52,7 +52,6 @@ Page({
     followsBeginDeadline: true,
     followsBeginTeamUp: true,
     hasRosterGuidance: false,
-    attendanceEnabled: true,
     submitting: false,
     error: "",
   },
@@ -221,9 +220,6 @@ Page({
       followsBeginTeamUp: false,
     });
   },
-  toggleAttendance(event: WechatMiniprogram.SwitchChange) {
-    this.setData({ attendanceEnabled: event.detail.value });
-  },
   toggleRosterGuidance(event: WechatMiniprogram.SwitchChange) {
     this.setData({ hasRosterGuidance: event.detail.value });
   },
@@ -257,7 +253,6 @@ Page({
           healerSlots: this.data.hasRosterGuidance ? optionalNumber(value.healerSlots) : null,
           meleeSlots: this.data.hasRosterGuidance ? optionalNumber(value.meleeSlots) : null,
           rangedSlots: this.data.hasRosterGuidance ? optionalNumber(value.rangedSlots) : null,
-          attendanceEnabled: this.data.attendanceEnabled,
           ...(this.data.selectedType < 2
             ? {
                 raid: {

@@ -297,52 +297,21 @@ describe("activity maintenance persistence", () => {
     ]);
   });
 
-  it("automatically finishes due activities and keeps leave distinct from no signup", async () => {
-    const transaction = {
-      activity: {
-        updateMany: async () => ({ count: 1 }),
-        findUnique: async () => ({
-          creator: 5n,
-          attendanceEnabled: 1,
-          typeDefinition: { code: "raid_progress" },
-        }),
-      },
-      activitySignupSnapshot: {
-        findMany: async () => [
-          { userId: 7n, signupIntent: 2 },
-          { userId: 8n, signupIntent: 3 },
-        ],
-      },
-      activitySignup: { findMany: async () => [] },
-      attendanceRecord: {
-        createMany: async (args: { data: Array<{ userId: bigint; status: number }> }) => {
-          transaction.records = args.data;
-          return { count: args.data.length };
-        },
-      },
-      records: [] as Array<{ userId: bigint; status: number }>,
+  it("automatically ends due activities without writing activity-level attendance records", async () => {
+    const updateMany = async () => ({ count: 1 });
+    let attendanceCreateManyCalls = 0;
+    const attendanceCreateMany = async () => {
+      attendanceCreateManyCalls += 1;
+      return { count: 0 };
     };
-    let activityFindManyCall = 0;
     const prisma = {
-      activity: {
-        findMany: async () => {
-          activityFindManyCall += 1;
-          return activityFindManyCall === 1 ? [{ id: 20n }] : [];
-        },
-      },
-      $transaction: async (callback: (tx: typeof transaction) => Promise<unknown>) => callback(transaction),
-      attendanceRecord: { createMany: async () => ({ count: 0 }) },
+      activity: { findMany: async () => [{ id: 20n }], updateMany },
+      attendanceRecord: { createMany: attendanceCreateMany },
     } as unknown as PrismaClient;
 
     const count = await finishDueActivities(prisma, new Date("2026-12-01T15:00:00.000Z"));
 
     assert.equal(count, 1);
-    assert.deepEqual(
-      transaction.records.map(({ userId, status }) => [userId, status]),
-      [
-        [7n, 3],
-        [8n, 6],
-      ],
-    );
+    assert.equal(attendanceCreateManyCalls, 0);
   });
 });

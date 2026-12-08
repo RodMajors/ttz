@@ -150,9 +150,9 @@ export class ActivitiesController {
     return this.activities.closeSignup(BigInt(id), user);
   }
 
-  /** 结束活动并按规则生成出勤记录。 */
+  /** 结束已发布活动。 */
   @Post(":id/finish")
-  @ApiOperation({ summary: "结束活动", description: "结束已发布活动；符合出勤统计条件时会在同一事务中生成出勤记录。" })
+  @ApiOperation({ summary: "结束活动", description: "结束已发布活动；报名统计与 WCL 出勤统计均由进度计划独立计算。" })
   @ApiParam({ name: "id", description: "活动 ID" })
   @apiSuccessResponse(201, toOpenApiSchema(activityIdResultSchema), "结束后的活动 ID")
   finish(@CurrentUser() user: AuthUser, @Param("id", new ZodValidationPipe(idSchema)) id: string) {

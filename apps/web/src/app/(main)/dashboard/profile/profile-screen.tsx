@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   authUserSchema,
   characterListSchema,
@@ -15,11 +16,10 @@ import {
 } from "@ttz/contracts";
 import { formatTtzDateTime } from "@ttz/time";
 import {
-  BadgeCheck,
   Check,
+  ChevronDown,
   CircleAlert,
   CircleUserRound,
-  Crown,
   Link2,
   Plus,
   RefreshCw,
@@ -41,14 +41,17 @@ import {
   DialogTrigger,
 } from "@/components/app-dialog";
 import { ClassAccent } from "@/components/class-accent";
+import { DataTable } from "@/components/data-table";
 import { GameIcon } from "@/components/game-icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { apiRequest } from "@/lib/api-client";
 import { NotificationPreferences } from "../_components/notification-preferences";
@@ -189,6 +192,8 @@ function CharacterCard({ characters }: { characters: z.infer<typeof characterLis
   const [name, setName] = useState("");
   const [serverSearch, setServerSearch] = useState("");
   const [serverSlug, setServerSlug] = useState("");
+  const [selectedServerName, setSelectedServerName] = useState("");
+  const [serverPickerOpen, setServerPickerOpen] = useState(false);
   const serverRegion = "cn";
   const [candidate, setCandidate] = useState<z.infer<typeof wclCharacterCandidateSchema>>();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -199,8 +204,12 @@ function CharacterCard({ characters }: { characters: z.infer<typeof characterLis
   });
   const servers = useQuery({
     queryKey: ["wcl-servers", serverSearch],
-    queryFn: () => apiRequest(`/wcl/servers?${new URLSearchParams({ search: serverSearch })}`, wclServerListSchema),
-    enabled: serverSearch.trim().length > 0,
+    queryFn: () => {
+      const search = serverSearch.trim();
+      const params = search ? `?${new URLSearchParams({ search })}` : "";
+      return apiRequest(`/wcl/servers${params}`, wclServerListSchema);
+    },
+    enabled: serverPickerOpen,
   });
   const authorize = useMutation({
     mutationFn: () =>
@@ -240,6 +249,8 @@ function CharacterCard({ characters }: { characters: z.infer<typeof characterLis
       setName("");
       setServerSearch("");
       setServerSlug("");
+      setSelectedServerName("");
+      setServerPickerOpen(false);
       setSearchOpen(false);
       toast.success("角色已提交审核", {
         description: "未验证角色仍可报名。",
@@ -278,6 +289,217 @@ function CharacterCard({ characters }: { characters: z.infer<typeof characterLis
     onError: (reason) => toast.error("WCL 同步失败", { description: reason.message }),
   });
   const link = linkStatus.data;
+  const characterColumns: ColumnDef<z.infer<typeof characterSummarySchema>>[] = [
+    {
+      id: "character",
+      accessorKey: "name",
+      header: "角色",
+      cell: ({ row }) => (
+        <div className="flex min-w-48 items-center gap-2">
+          <GameIcon src={row.original.classIconUrl} alt="" className="size-8 rounded" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <ClassAccent color={row.original.classColor}>
+                <span className="font-medium">{row.original.name}</span>
+              </ClassAccent>
+              {row.original.isMain ? <Badge variant="secondary">主角色</Badge> : null}
+              {row.original.isRetired ? <Badge variant="destructive">已退役</Badge> : null}
+            </div>
+            <p className="truncate text-xs text-muted-foreground">
+              {row.original.raceName ?? "种族未知"} · {row.original.activeSpecName ?? "未设置专精"}
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "realm",
+      header: "服务器",
+      cell: ({ row }) => <span className="whitespace-nowrap">{row.original.realm}</span>,
+    },
+    {
+      id: "class",
+      accessorFn: (character) => character.className,
+      header: "职业 / 专精",
+      cell: ({ row }) => (
+        <span className="flex items-center gap-2 whitespace-nowrap">
+          <ClassAccent color={row.original.classColor}>{row.original.className}</ClassAccent>
+          {row.original.activeSpecName ? (
+            <span className="text-muted-foreground">· {row.original.activeSpecName}</span>
+          ) : null}
+        </span>
+      ),
+    },
+    {
+      id: "itemLevel",
+      accessorFn: (character) => character.itemLevel ?? character.averageItemLevel ?? 0,
+      header: "装等",
+      cell: ({ row }) => row.original.itemLevel ?? row.original.averageItemLevel ?? "—",
+    },
+    {
+      accessorKey: "verificationStatus",
+      header: "验证状态",
+      cell: ({ row }) => (
+        <Badge
+          variant={row.original.verificationStatus === "VERIFIED" ? "default" : "secondary"}
+          className={
+            row.original.verificationStatus === "VERIFIED"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              : row.original.verificationStatus === "REJECTED"
+                ? "border-destructive/30 bg-destructive/10 text-destructive"
+                : undefined
+          }
+        >
+          {verificationLabel[row.original.verificationStatus]}
+        </Badge>
+      ),
+    },
+    {
+      id: "actions",
+      header: "操作",
+      enableSorting: false,
+      enableGlobalFilter: false,
+      cell: ({ row }) => {
+        const character = row.original;
+        return (
+          <div className="flex flex-wrap gap-1.5">
+            {!character.isMain && !character.isRetired ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={action.isPending}
+                onClick={() => action.mutate({ id: character.id, path: "set-main" })}
+              >
+                {action.isPending && action.variables?.id === character.id && action.variables.path === "set-main" ? (
+                  <Spinner data-icon="inline-start" />
+                ) : null}
+                设为主角色
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => sync.mutate(character.id)}
+              disabled={sync.isPending}
+              title="从 WCL 公开 API 重新读取角色资料"
+            >
+              {sync.isPending && sync.variables === character.id ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <RefreshCw data-icon="inline-start" />
+              )}
+              同步
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={sync.isPending}
+              title="打开此角色的 WCL 页面"
+              onClick={() =>
+                window.open(
+                  `https://cn.warcraftlogs.com/character/id/${character.wclId}`,
+                  "_blank",
+                  "noopener,noreferrer",
+                )
+              }
+            >
+              <SquareArrowUpRightExit data-icon="inline-start" />
+              WCL
+            </Button>
+            {!character.isRetired ? (
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={action.isPending}
+                onClick={() => action.mutate({ id: character.id, path: "retire" })}
+              >
+                {action.isPending && action.variables?.id === character.id && action.variables.path === "retire" ? (
+                  <Spinner data-icon="inline-start" />
+                ) : null}
+                退役
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={action.isPending}
+                onClick={() => action.mutate({ id: character.id, path: "activate" })}
+              >
+                {action.isPending && action.variables?.id === character.id && action.variables.path === "activate" ? (
+                  <Spinner data-icon="inline-start" />
+                ) : null}
+                激活
+              </Button>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
+  const candidateColumns: ColumnDef<z.infer<typeof wclCharacterCandidateSchema>>[] = [
+    {
+      id: "character",
+      accessorKey: "name",
+      header: "WCL 角色",
+      cell: ({ row }) => (
+        <div className="flex min-w-40 items-center gap-2">
+          <GameIcon src={row.original.classIconUrl} alt="" className="size-8 rounded" />
+          <div className="min-w-0">
+            <ClassAccent color={row.original.classColor}>
+              <span className="font-medium">{row.original.name}</span>
+            </ClassAccent>
+            <p className="text-xs text-muted-foreground">{row.original.realm}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "className",
+      header: "职业",
+      cell: ({ row }) => <ClassAccent color={row.original.classColor}>{row.original.className}</ClassAccent>,
+    },
+    {
+      id: "profile",
+      accessorFn: (character) => `${character.raceName ?? ""} ${character.activeSpecName ?? ""}`,
+      header: "种族 / 当前专精",
+      cell: ({ row }) => `${row.original.raceName ?? "—"} · ${row.original.activeSpecName ?? "—"}`,
+    },
+    {
+      id: "guild",
+      accessorFn: (character) => character.guildName ?? character.guildNames.join(" "),
+      header: "公会",
+      cell: ({ row }) => (row.original.guildName ?? row.original.guildNames.join("、")) || "未显示",
+    },
+    {
+      id: "itemLevel",
+      accessorFn: (character) => character.itemLevel ?? character.averageItemLevel ?? 0,
+      header: "装等",
+      cell: ({ row }) => row.original.itemLevel ?? row.original.averageItemLevel ?? "—",
+    },
+    {
+      id: "actions",
+      header: "操作",
+      enableSorting: false,
+      enableGlobalFilter: false,
+      cell: ({ row }) => (
+        <Button
+          size="sm"
+          onClick={() =>
+            create.mutate({
+              name: row.original.name,
+              serverSlug: row.original.serverSlug,
+              serverRegion: row.original.serverRegion,
+              isMain: characters.length === 0,
+            })
+          }
+          disabled={create.isPending}
+        >
+          {create.isPending ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+          提交审核
+        </Button>
+      ),
+    },
+  ];
   return (
     <Card>
       <CardHeader>
@@ -309,48 +531,88 @@ function CharacterCard({ characters }: { characters: z.infer<typeof characterLis
                 搜索角色
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-xl">
+            <DialogContent className="sm:max-w-3xl">
               <DialogHeader>
                 <DialogTitle>搜索 WCL 角色</DialogTitle>
                 <DialogDescription>按中文服务器名选择服务器，再查询公开的 WCL 角色并提交管理员审核。</DialogDescription>
               </DialogHeader>
               <div className="flex flex-col gap-4">
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-[1.2fr_1fr]">
+                  <Field>
+                    <FieldLabel htmlFor="wcl-server-picker">服务器</FieldLabel>
+                    <Popover
+                      open={serverPickerOpen}
+                      onOpenChange={(open) => {
+                        if (open && serverSlug) setServerSearch("");
+                        setServerPickerOpen(open);
+                      }}
+                    >
+                      <PopoverTrigger asChild>
+                        <Button
+                          id="wcl-server-picker"
+                          type="button"
+                          variant="outline"
+                          role="combobox"
+                          aria-expanded={serverPickerOpen}
+                          className="w-full justify-between font-normal"
+                        >
+                          <span className={selectedServerName ? "truncate" : "truncate text-muted-foreground"}>
+                            {selectedServerName || "选择或搜索服务器"}
+                          </span>
+                          <ChevronDown className="size-4 shrink-0 opacity-50" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="start"
+                        className="w-[var(--radix-popover-trigger-width)] min-w-[22rem] p-0"
+                      >
+                        <Command shouldFilter={false}>
+                          <CommandInput
+                            value={serverSearch}
+                            onValueChange={(value) => {
+                              setServerSearch(value);
+                              setServerSlug("");
+                              setSelectedServerName("");
+                              setCandidate(undefined);
+                            }}
+                            placeholder="输入服务器名搜索…"
+                          />
+                          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 border-b px-3 py-2 text-xs font-medium text-muted-foreground">
+                            <span>服务器</span>
+                            <span>Slug</span>
+                            <span>地区</span>
+                          </div>
+                          <CommandList className="max-h-72">
+                            {servers.isPending ? <CommandEmpty>正在加载服务器列表…</CommandEmpty> : null}
+                            {!servers.isPending && !servers.data?.length ? (
+                              <CommandEmpty>没有匹配的服务器</CommandEmpty>
+                            ) : null}
+                            {servers.data?.map((server) => (
+                              <CommandItem
+                                key={server.id}
+                                value={String(server.id)}
+                                onSelect={() => {
+                                  setServerSearch("");
+                                  setServerSlug(server.slug);
+                                  setSelectedServerName(server.name);
+                                  setCandidate(undefined);
+                                  setServerPickerOpen(false);
+                                }}
+                                className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 cursor-pointer"
+                              >
+                                <span className="truncate font-medium">{server.name}</span>
+                                <span className="truncate text-muted-foreground">{server.slug}</span>
+                                <span className="text-muted-foreground">{server.region}</span>
+                              </CommandItem>
+                            ))}
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
+                  </Field>
                   <Field>
                     <FieldLabel htmlFor="wcl-character-name">角色名</FieldLabel>
                     <Input id="wcl-character-name" value={name} onChange={(event) => setName(event.target.value)} />
-                  </Field>
-                  <Field className="relative">
-                    <FieldLabel htmlFor="wcl-server-name">服务器</FieldLabel>
-                    <Input
-                      id="wcl-server-name"
-                      value={serverSearch}
-                      onChange={(event) => {
-                        setServerSearch(event.target.value);
-                        setServerSlug("");
-                        setCandidate(undefined);
-                      }}
-                      placeholder="输入中文服务器名，如安苏"
-                    />
-                    {servers.data?.length && !serverSlug ? (
-                      <div className="absolute top-full z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border bg-popover p-1 shadow-md">
-                        {servers.data.map((server) => (
-                          <button
-                            type="button"
-                            key={server.id}
-                            className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
-                            onClick={() => {
-                              setServerSearch(server.name);
-                              setServerSlug(server.slug);
-                              setCandidate(undefined);
-                            }}
-                          >
-                            <span>{server.name}</span>
-                            <span className="text-xs text-muted-foreground">{server.slug}</span>
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
                   </Field>
                 </div>
                 <Button
@@ -362,43 +624,15 @@ function CharacterCard({ characters }: { characters: z.infer<typeof characterLis
                   查询 WCL
                 </Button>
                 {candidate ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3">
-                    <div className="min-w-0">
-                      <p className="font-medium">
-                        {candidate.name} · {candidate.realm}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        <GameIcon
-                          src={candidate.classIconUrl}
-                          alt=""
-                          className="mr-1 inline-block size-4 rounded align-[-3px]"
-                        />
-                        <ClassAccent color={candidate.classColor}>{candidate.className}</ClassAccent>
-                        {candidate.raceName ? ` · ${candidate.raceName}` : ""}
-                        {candidate.activeSpecName ? ` · 当前${candidate.activeSpecName}` : ""}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        公会：
-                        {candidate.guildName ?? (candidate.guildNames.join(", ") || "未显示")}
-                        {candidate.itemLevel ? ` · ${candidate.itemLevel} 装等` : ""}
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        create.mutate({
-                          name: candidate.name,
-                          serverSlug: candidate.serverSlug,
-                          serverRegion: candidate.serverRegion,
-                          isMain: characters.length === 0,
-                        })
-                      }
-                      disabled={create.isPending}
-                    >
-                      {create.isPending ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
-                      提交审核
-                    </Button>
-                  </div>
+                  <section className="flex min-w-0 flex-col gap-2">
+                    <h3 className="text-sm font-medium">WCL 查询结果</h3>
+                    <DataTable
+                      columns={candidateColumns}
+                      data={[candidate]}
+                      getRowId={(result) => result.wclId}
+                      bordered={false}
+                    />
+                  </section>
                 ) : null}
               </div>
             </DialogContent>
@@ -413,132 +647,12 @@ function CharacterCard({ characters }: { characters: z.infer<typeof characterLis
           </Alert>
         ) : null}
         {characters.length ? (
-          characters.map((character) => (
-            <div key={character.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-              <div className="flex items-center gap-2">
-                <GameIcon
-                  src={character.classIconUrl}
-                  alt=""
-                  className="mr-1 inline-block size-8 rounded align-[-3px]"
-                />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <ClassAccent color={character.classColor}>
-                      <p className="font-medium">{character.name}</p>
-                    </ClassAccent>
-                    {character.isMain ? (
-                      <Badge variant="secondary">
-                        <Crown data-icon="inline-start" />
-                        主角色
-                      </Badge>
-                    ) : null}
-                    <Badge variant="secondary">
-                      {character.verificationStatus === "VERIFIED" ? <BadgeCheck data-icon="inline-start" /> : "未验证"}
-                      {verificationLabel[character.verificationStatus]}
-                    </Badge>
-                    {character.isRetired ? <Badge variant="destructive">已退役</Badge> : null}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {character.realm}
-                    {` · `}
-                    <ClassAccent color={character.classColor}>{character.className}</ClassAccent>
-                    {character.raceName ? ` · ${character.raceName}` : ""}
-                    {character.activeSpecName ? ` · ${character.activeSpecName}` : ""}
-                    {character.itemLevel ? ` · ${character.itemLevel} 装等` : ""}
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                {!character.isMain && !character.isRetired ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={action.isPending}
-                    onClick={() =>
-                      action.mutate({
-                        id: character.id,
-                        path: "set-main",
-                      })
-                    }
-                  >
-                    {action.isPending &&
-                    action.variables?.id === character.id &&
-                    action.variables.path === "set-main" ? (
-                      <Spinner data-icon="inline-start" />
-                    ) : null}
-                    设为主角色
-                  </Button>
-                ) : null}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => sync.mutate(character.id)}
-                  disabled={sync.isPending}
-                  title="从 WCL 公开 API 重新读取角色资料"
-                >
-                  {sync.isPending && sync.variables === character.id ? (
-                    <Spinner data-icon="inline-start" />
-                  ) : (
-                    <RefreshCw data-icon="inline-start" />
-                  )}
-                  同步
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={sync.isPending}
-                  title="打开此角色的 WCL 页面"
-                  onClick={() =>
-                    window.open(
-                      `https://cn.warcraftlogs.com/character/id/${character.wclId}`,
-                      "_blank",
-                      "noopener,noreferrer",
-                    )
-                  }
-                >
-                  <SquareArrowUpRightExit data-icon="inline-start" />
-                  WCL
-                </Button>
-                {!character.isRetired ? (
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    disabled={action.isPending}
-                    onClick={() =>
-                      action.mutate({
-                        id: character.id,
-                        path: "retire",
-                      })
-                    }
-                  >
-                    {action.isPending && action.variables?.id === character.id && action.variables.path === "retire" ? (
-                      <Spinner data-icon="inline-start" />
-                    ) : null}
-                    退役
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={action.isPending}
-                    onClick={() =>
-                      action.mutate({
-                        id: character.id,
-                        path: "activate",
-                      })
-                    }
-                  >
-                    {action.isPending &&
-                    action.variables?.id === character.id &&
-                    action.variables.path === "activate" ? (
-                      <Spinner data-icon="inline-start" />
-                    ) : null}
-                    激活
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))
+          <DataTable
+            columns={characterColumns}
+            data={characters}
+            getRowId={(character) => character.id}
+            bordered={false}
+          />
         ) : (
           <Empty className="min-h-44 border">
             <EmptyHeader>

@@ -31,7 +31,7 @@ describe("activity list filters", () => {
         take: 10,
         orderBy: [{ beginAt: "desc" }, { id: "desc" }],
         where: expect.objectContaining({
-          status: 1,
+          status: { in: [1, 2] },
           name: { contains: "开荒" },
           beginAt: {
             gte: new Date("2026-11-23T16:00:00.000Z"),

@@ -5,7 +5,7 @@ import dpsRangedRoleIcon from "@media/roles/dps-ranged.png";
 import healerRoleIcon from "@media/roles/healer.png";
 import tankRoleIcon from "@media/roles/tank.png";
 import type { ActivitySignup, Role } from "@ttz/contracts";
-import { CalendarOff, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { CharacterVerificationBadge } from "@/components/character-identity";
 import { ClassAccent } from "@/components/class-accent";
 import { GameIcon } from "@/components/game-icon";
@@ -33,15 +33,14 @@ const roleIcons: Record<Role, string> = {
 
 const roleOrder: Role[] = ["MELEE", "RANGED", "HEALER", "TANK"];
 
-/** Renders confirmed members and substitutes in role groups, with leave records kept separate. */
-export function FinalRosterGrid({ signups, myUserId }: { signups: ActivitySignup[]; myUserId: string | null }) {
+/** 按职责展示最终确认出战名单与替补；请假不属于最终名单。 */
+export function FinalRosterGrid({ signups }: { signups: ActivitySignup[] }) {
   const rostered = signups.filter(
     (signup): signup is SignupWithCharacter =>
       (signup.status === "CONFIRMED" || signup.status === "BENCH") &&
       signup.preferredRole !== null &&
       signup.character !== null,
   );
-  const leaves = signups.filter((signup) => signup.status === "LEAVE");
   const confirmedCount = rostered.filter((signup) => signup.status === "CONFIRMED").length;
   const substituteCount = rostered.filter((signup) => signup.status === "BENCH").length;
 
@@ -50,7 +49,6 @@ export function FinalRosterGrid({ signups, myUserId }: { signups: ActivitySignup
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline">出战 {confirmedCount}</Badge>
         <Badge variant="outline">替补 {substituteCount}</Badge>
-        <Badge variant="outline">请假 {leaves.length}</Badge>
       </div>
       {roleOrder.map((role) => {
         const members = rostered
@@ -79,41 +77,14 @@ export function FinalRosterGrid({ signups, myUserId }: { signups: ActivitySignup
           </section>
         );
       })}
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center gap-2 border-b pb-2">
-          <CalendarOff className="size-5 text-muted-foreground" />
-          <h3 className="font-semibold">请假</h3>
-          <span className="text-sm text-muted-foreground">{leaves.length}</span>
-        </div>
-        {leaves.length ? (
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {leaves.map((signup) => (
-              <div key={signup.id} className="flex min-w-0 items-start gap-3 rounded-lg border bg-muted/20 p-3">
-                <GameIcon src={signup.member.avatar} alt="" className="size-9 rounded-full" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{signup.memberName}</p>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-xs text-muted-foreground">
-                    {signup.leaveReason || "已提交请假"}
-                  </p>
-                </div>
-                {signup.userId === myUserId ? <Badge variant="secondary">我</Badge> : null}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="py-2 text-center text-sm text-muted-foreground">暂无请假成员</p>
-        )}
-      </section>
-      {!signups.some(
-        (signup) => signup.status === "CONFIRMED" || signup.status === "BENCH" || signup.status === "LEAVE",
-      ) ? (
+      {!signups.some((signup) => signup.status === "CONFIRMED" || signup.status === "BENCH") ? (
         <Empty className="min-h-40 border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Users />
             </EmptyMedia>
             <EmptyTitle>最终名单尚未形成</EmptyTitle>
-            <EmptyDescription>确认成员或收到请假后，会分别显示在对应分区。</EmptyDescription>
+            <EmptyDescription>负责人确认成员或安排替补后，会显示在最终名单。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : null}

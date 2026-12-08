@@ -104,7 +104,7 @@ export class WclBindingService {
           : {}),
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
-      take: 50,
+      take: 500,
     });
   }
 
@@ -378,15 +378,15 @@ function characterProfile(character: WclCharacter) {
   const lastLoginTimestamp = numberValue(global?.last_login_timestamp);
   return {
     faction: factionCode(character.faction),
-    raceName: stringValue(race?.name),
-    gender: stringValue(gender?.name) ?? stringValue(gender?.type),
-    guildName: stringValue(guild?.name),
-    guildServerName: stringValue(guildRealm?.name),
+    raceName: stringValue(race?.name) ?? null,
+    gender: stringValue(gender?.name) ?? stringValue(gender?.type) ?? null,
+    guildName: stringValue(guild?.name) ?? null,
+    guildServerName: stringValue(guildRealm?.name) ?? null,
     guildServerSlug: stringValue(guildRealm?.slug),
-    activeSpecName: stringValue(activeSpec?.name),
+    activeSpecName: stringValue(activeSpec?.name) ?? null,
     level: numberValue(global?.level) ?? character.level ?? null,
-    activeTitle: stringValue(asRecord(global?.active_title)?.name),
-    serverTypeName: stringValue(global?.server_type_name),
+    activeTitle: stringValue(asRecord(global?.active_title)?.name) ?? null,
+    serverTypeName: stringValue(global?.server_type_name) ?? null,
     itemLevel: equippedItemLevel,
     averageItemLevel: numberValue(global?.average_item_level),
     itemLevelUpdatedAt: equippedItemLevel == null ? null : new Date(),

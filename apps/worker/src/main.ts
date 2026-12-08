@@ -3,12 +3,7 @@ import { PrismaClient } from "@ttz/database";
 import { WarcraftLogsClient } from "@ttz/warcraft-logs";
 import { Queue, Worker } from "bullmq";
 import IORedis from "ioredis";
-import {
-  linkFinishedActivitiesToWclReports,
-  runActivityAttendancePoll,
-  runActivityMaintenance,
-  syncGuildAttendanceForPlans,
-} from "./activity-maintenance";
+import { runActivityAttendancePoll, runActivityMaintenance, syncGuildAttendanceForPlans } from "./activity-maintenance";
 import { syncGuildRaidProgress } from "./raid-progress-sync";
 import { matchVerifiedWclActor } from "./wcl-character-matching";
 
@@ -193,8 +188,7 @@ const activityMaintenanceWorker = new Worker(
         return { skipped: true, reason: "targeted-wcl-plan-mode" };
       }
       const reportCount = await syncGuildAttendanceForPlans(prisma, wcl, env, new Date(), targetedWclPlanId);
-      const linkedReportCount = await linkFinishedActivitiesToWclReports(prisma, new Date(), targetedWclPlanId);
-      return { reportCount, linkedReportCount };
+      return { reportCount };
     }
     if (targetedWclActivityId) {
       if (String(job.data.activityId ?? "") !== targetedWclActivityId.toString()) {

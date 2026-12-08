@@ -36,7 +36,6 @@ import { serializeTacticalPeople, validateActivityTactics } from "../../raid-pro
 import {
   activityCodeToStatus,
   activityStatusToCode,
-  attendanceStatusToCode,
   signupCodeToIntent,
   signupCodeToStatus,
   signupIntentToCode,
@@ -92,7 +91,11 @@ export class ActivitiesService {
     const where: Prisma.ActivityWhereInput = {
       isDeleted: 0,
       ...(user.privilege >= 1 ? {} : { OR: [{ status: { not: 0 } }, { creator: user.id }] }),
-      ...(query.status ? { status: activityStatusToCode[query.status] } : {}),
+      ...(query.status === "PUBLISHED"
+        ? { status: { in: [activityStatusToCode.PUBLISHED, activityStatusToCode.FINISHED] } }
+        : query.status
+          ? { status: activityStatusToCode[query.status] }
+          : {}),
       ...(query.search ? { name: { contains: query.search } } : {}),
       ...(query.startDate || query.endDate
         ? {
@@ -234,6 +237,59 @@ export class ActivitiesService {
       throw new NotFoundException({ code: "ACTIVITY_NOT_FOUND", message: "活动不存在" });
     }
     const now = new Date();
+    const progressPlanId = activity.activity_raid_ext?.progress_plan_id;
+    const signupTargetUserIds = new Set<bigint>();
+    if (progressPlanId) {
+      if (activity.signupSnapshotCompletedAt) {
+        const snapshots = await this.prisma.activitySignupSnapshot.findMany({
+          where: { activityId: activity.id, progressPlanId },
+          select: { userId: true },
+        });
+        snapshots.forEach(({ userId }) => {
+          signupTargetUserIds.add(userId);
+        });
+      } else {
+        const planGroups = await this.prisma.guildGroupProgressPlan.findMany({
+          where: {
+            progressPlanId,
+            activeFrom: { lte: now },
+            OR: [{ inactiveAt: null }, { inactiveAt: { gt: now } }],
+            group: { isActive: 1 },
+          },
+          select: { groupId: true },
+        });
+        if (planGroups.length) {
+          const memberships = await this.prisma.guildGroupMember.findMany({
+            where: {
+              groupId: { in: planGroups.map(({ groupId }) => groupId) },
+              user: { isApproved: 1, status: 1 },
+            },
+            select: { userId: true },
+          });
+          memberships.forEach(({ userId }) => {
+            signupTargetUserIds.add(userId);
+          });
+        }
+      }
+    }
+    const signupTargetUsers = signupTargetUserIds.size
+      ? await this.prisma.user.findMany({
+          where: { id: { in: [...signupTargetUserIds] } },
+          orderBy: [{ guildNickname: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            name: true,
+            guildNickname: true,
+            avatar: true,
+            characters: {
+              where: { isRetired: 0 },
+              orderBy: [{ isMain: "desc" }, { id: "asc" }],
+              take: 1,
+              include: characterInclude,
+            },
+          },
+        })
+      : [];
     const mySignup = activity.signups.find((signup) => signup.userId === user.id);
     const canChangeMySignup = canMemberChangeSignup({
       now,
@@ -268,7 +324,6 @@ export class ActivitiesService {
       healerSlots: activity.healerSlots,
       meleeSlots: activity.meleeSlots,
       rangedSlots: activity.rangedSlots,
-      attendanceEnabled: activity.attendanceEnabled === 1,
       rosterLockedAt: activity.rosterLockedAt?.toISOString() ?? null,
       version: activity.version,
       creator: serializePublicMember(activity.creatorUser),
@@ -279,6 +334,7 @@ export class ActivitiesService {
       canChangeMySignup,
       mySignup: mySignup ? serializeSignup(mySignup, canManage, true) : null,
       signups: activity.signups.map((signup) => serializeSignup(signup, canManage, signup.userId === user.id)),
+      signupTargetMembers: signupTargetUsers.map(serializePublicMember),
       teamLayout: activity.teamLayout ? serializeTeamLayout(activity.teamLayout) : null,
       raid: activity.activity_raid_ext
         ? {
@@ -400,7 +456,6 @@ export class ActivitiesService {
           healerSlots: input.healerSlots ?? null,
           meleeSlots: input.meleeSlots ?? null,
           rangedSlots: input.rangedSlots ?? null,
-          attendanceEnabled: (input.attendanceEnabled ?? input.type === "raid_progress") ? 1 : 0,
           teamLayout: {
             create: {
               groupCount: 8,
@@ -568,7 +623,6 @@ export class ActivitiesService {
         ...(input.healerSlots !== undefined ? { healerSlots: input.healerSlots } : {}),
         ...(input.meleeSlots !== undefined ? { meleeSlots: input.meleeSlots } : {}),
         ...(input.rangedSlots !== undefined ? { rangedSlots: input.rangedSlots } : {}),
-        ...(input.attendanceEnabled !== undefined ? { attendanceEnabled: input.attendanceEnabled ? 1 : 0 } : {}),
         version: { increment: 1 },
       },
     });
@@ -584,7 +638,7 @@ export class ActivitiesService {
    * @param user 当前操作用户。
    * @returns 状态迁移所影响的活动 ID。
    * @throws ConflictException 当前状态不允许该迁移或发布条件未满足。
-   * @remarks 结束进度活动和创建出勤记录在同一事务中完成，避免只完成状态迁移而漏记出勤。
+   * @remarks 仅更新活动生命周期状态；报名率由报名截止快照统计，WCL 出勤由进度计划独立同步。
    */
   async transition(id: bigint, target: "publish" | "cancel" | "finish", user: AuthUser): Promise<ActivityIdResult> {
     const activity = await this.requireManageable(id, user);
@@ -611,59 +665,9 @@ export class ActivitiesService {
       });
       return { id: updated.id.toString() };
     }
-    const finished = await this.prisma.$transaction(async (transaction) => {
-      const finished = await transaction.activity.update({
-        where: { id },
-        data: { status: 2, finishedAt: now, version: { increment: 1 } },
-        include: { typeDefinition: true },
-      });
-      if (finished.attendanceEnabled !== 1 || finished.typeDefinition.code !== "raid_progress") return finished;
-      const [members, signups] = await Promise.all([
-        transaction.user.findMany({
-          where: { isApproved: 1 },
-          select: {
-            id: true,
-            characters: {
-              where: { isRetired: 0 },
-              include: characterInclude,
-              orderBy: { isMain: "desc" },
-              take: 1,
-            },
-          },
-        }),
-        transaction.activitySignup.findMany({
-          where: { activityId: id, status: { in: [0, 1, 2] } },
-          include: { character: { include: characterInclude } },
-        }),
-      ]);
-      const signupByUser = new Map(signups.map((signup) => [signup.userId.toString(), signup]));
-      await transaction.attendanceRecord.createMany({
-        data: members.map((member) => {
-          const signup = signupByUser.get(member.id.toString());
-          const isRostered =
-            signup?.status === signupStatusToCode.CONFIRMED || signup?.status === signupStatusToCode.BENCH;
-          const character = isRostered && signup.character ? signup.character : member.characters[0];
-          return {
-            activityId: id,
-            signupId: isRostered ? signup.id : null,
-            userId: member.id,
-            characterId: character?.id ?? null,
-            characterNameSnapshot: character?.name ?? null,
-            realmSnapshot: character?.serverName ?? null,
-            roleSnapshot: isRostered ? signup.preferredRole : null,
-            status:
-              signup?.status === signupStatusToCode.BENCH
-                ? attendanceStatusToCode.BENCH
-                : isRostered
-                  ? attendanceStatusToCode.UNKNOWN
-                  : attendanceStatusToCode.NOT_SIGNED_UP,
-            source: 0,
-            recordedBy: user.id,
-          };
-        }),
-        skipDuplicates: true,
-      });
-      return finished;
+    const finished = await this.prisma.activity.update({
+      where: { id },
+      data: { status: 2, finishedAt: now, version: { increment: 1 } },
     });
     return { id: finished.id.toString() };
   }

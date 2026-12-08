@@ -33,6 +33,40 @@ describe("activity detail DTO", () => {
     expect(result.mySignup?.character).toMatchObject({ id: "10", userId: "7", isMain: true });
     expect(result.inviter).toMatchObject({ id: "10", name: "Main" });
   });
+
+  it("lists active members from progress-plan groups as signup targets without signup rows", async () => {
+    const activity = {
+      ...fixture(0),
+      signupSnapshotCompletedAt: null,
+      activity_raid_ext: {
+        raid_id: 4n,
+        progress_plan_id: 5n,
+        difficulty: 3,
+        raids: { name: "烈毒之渊", icon: null, background: null },
+      },
+    };
+    const groupFindMany = vi.fn().mockResolvedValue([{ groupId: 2n }, { groupId: 3n }]);
+    const membershipFindMany = vi.fn().mockResolvedValue([{ userId: 8n }, { userId: 8n }, { userId: 9n }]);
+    const userFindMany = vi.fn().mockResolvedValue([
+      { id: 8n, name: "Member 8", guildNickname: "八号", avatar: null, characters: [] },
+      { id: 9n, name: "Member 9", guildNickname: "九号", avatar: null, characters: [] },
+    ]);
+    const service = new ActivitiesService({
+      activity: { findFirst: vi.fn().mockResolvedValue(activity) },
+      guildGroupProgressPlan: { findMany: groupFindMany },
+      guildGroupMember: { findMany: membershipFindMany },
+      user: { findMany: userFindMany },
+    } as unknown as PrismaService);
+
+    const result = await service.get(1n, member());
+
+    expect(result.signupTargetMembers.map(({ id }) => id)).toEqual(["8", "9"]);
+    expect(result.signups.map(({ userId }) => userId)).toEqual(["7"]);
+    expect(membershipFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ groupId: { in: [2n, 3n] } }) }),
+    );
+    expect(userFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: [8n, 9n] } } }));
+  });
 });
 
 function fixture(signupStatus: number) {
@@ -98,12 +132,12 @@ function fixture(signupStatus: number) {
     healerSlots: 4,
     meleeSlots: 7,
     rangedSlots: 7,
-    attendanceEnabled: 1,
     rosterLockedAt: null,
     version: 1,
     typeDefinition: { code: "raid_progress", name: "团本开荒" },
     characters: character,
     creatorUser: { id: 9n, name: "Leader", guildNickname: null, avatar: null, characters: [] },
+    raidTargets: [],
     signups: [
       {
         id: 12n,

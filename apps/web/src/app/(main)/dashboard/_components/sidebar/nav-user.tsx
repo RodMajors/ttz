@@ -30,22 +30,24 @@ export function NavUser({ user }: { readonly user: AuthUserDto }) {
       <SidebarMenuItem>
         <HoverCard openDelay={80} closeDelay={100}>
           <HoverCardTrigger asChild>
-            <SidebarMenuButton
-              size="lg"
-              aria-label="打开用户菜单"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-            >
-              <Avatar className="h-8 w-8 rounded-lg">
-                <AvatarImage src={user.avatar ?? undefined} alt={user.name} />
-                <AvatarFallback className="rounded-lg">{getInitials(user.name)}</AvatarFallback>
-              </Avatar>
-              <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{user.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{role}</span>
-              </div>
-            </SidebarMenuButton>
+            <Link href="/dashboard/profile">
+              <SidebarMenuButton
+                size="lg"
+                aria-label="打开用户菜单"
+                className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              >
+                <Avatar className="h-8 w-8 rounded-lg">
+                  <AvatarImage src={user.avatar ?? undefined} alt={user.name} />
+                  <AvatarFallback className="rounded-lg">{getInitials(user.name)}</AvatarFallback>
+                </Avatar>
+                <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-medium">{user.name}</span>
+                  <span className="truncate text-xs text-muted-foreground">{role}</span>
+                </div>
+              </SidebarMenuButton>
+            </Link>
           </HoverCardTrigger>
-          <HoverCardContent side="top" align="start" className="w-72">
+          <HoverCardContent side="top" align="start" className="w-60">
             <div className="flex flex-col gap-3">
               <div className="flex items-center gap-3">
                 <Avatar>

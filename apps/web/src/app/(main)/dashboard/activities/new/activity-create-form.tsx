@@ -96,7 +96,6 @@ export function ActivityCreateForm() {
       healerSlots: hasRosterGuidance ? optionalNumber(form.get("healerSlots")) : null,
       meleeSlots: hasRosterGuidance ? optionalNumber(form.get("meleeSlots")) : null,
       rangedSlots: hasRosterGuidance ? optionalNumber(form.get("rangedSlots")) : null,
-      attendanceEnabled: form.get("attendanceEnabled") === "on",
       ...(activityType === "raid_progress" || activityType === "raid_farm"
         ? {
             raid: {
@@ -353,10 +352,6 @@ export function ActivityCreateForm() {
               </Field>
 
               <ActivityRosterGuidance />
-              <Field orientation="horizontal">
-                <Checkbox id="attendanceEnabled" name="attendanceEnabled" defaultChecked className="cursor-pointer" />
-                <FieldLabel htmlFor="attendanceEnabled">计入团本开荒出勤统计</FieldLabel>
-              </Field>
               {error ? (
                 <Alert variant="destructive">
                   <AlertTitle>无法创建活动</AlertTitle>

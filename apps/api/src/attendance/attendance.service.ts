@@ -3,6 +3,7 @@ import type { AttendanceStatus } from "@ttz/contracts";
 import { groupReportsBySharedFightEvidence } from "@ttz/warcraft-logs";
 import { attendanceCodeToStatus, attendanceStatusToCode } from "../activities/activity.constants";
 import type { AuthUser } from "../auth/auth.types";
+import { assetUrl } from "../common/asset-url";
 import { PrismaService } from "../database/prisma.service";
 import { characterInclude } from "../members/characters.service";
 import { serializePublicMember } from "../members/public-member";
@@ -25,6 +26,7 @@ export class AttendanceService {
       select: {
         id: true,
         name: true,
+        raid: { select: { icon: true } },
         guildGroups: {
           where: { inactiveAt: null, group: { isActive: 1 } },
           select: { groupId: true },
@@ -182,6 +184,11 @@ export class AttendanceService {
         };
       })
       .filter((row): row is NonNullable<typeof row> => row !== null);
+    signupMatrixMembers.sort(
+      (left, right) =>
+        compareRateDescending(left.signupRate, right.signupRate) ||
+        left.member.name.localeCompare(right.member.name, "zh-CN"),
+    );
     const wclMatrixSessions = wclMembersBySession.flatMap((session) =>
       session.startedAt ? [{ startedAt: session.startedAt.toISOString(), reportCodes: session.reportCodes }] : [],
     );
@@ -209,9 +216,15 @@ export class AttendanceService {
         };
       })
       .filter((row): row is NonNullable<typeof row> => row !== null);
+    wclMatrixMembers.sort(
+      (left, right) =>
+        compareRateDescending(left.attendanceRate, right.attendanceRate) ||
+        left.member.name.localeCompare(right.member.name, "zh-CN"),
+    );
     return {
       planId: plan.id.toString(),
       planName: plan.name,
+      raidIcon: assetUrl(plan.raid.icon),
       activityCount: summarized.length,
       eligibleCount,
       signupCount,
@@ -282,7 +295,6 @@ export class AttendanceService {
     });
     if (
       activity.status !== 2 ||
-      activity.attendanceEnabled !== 1 ||
       activityType?.code !== "raid_progress" ||
       (activity.creator !== user.id && user.privilege < 1)
     ) {
@@ -364,4 +376,10 @@ function signupIntentName(intent: number): "SIGNUP" | "SUBSTITUTE" | "LEAVE" | "
   if (intent === 1) return "SUBSTITUTE";
   if (intent === 2) return "LEAVE";
   return "NOT_SIGNED_UP";
+}
+
+function compareRateDescending(left: number | null, right: number | null): number {
+  if (left === null) return right === null ? 0 : 1;
+  if (right === null) return -1;
+  return right - left;
 }

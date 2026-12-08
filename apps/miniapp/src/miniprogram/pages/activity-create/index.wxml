@@ -26,7 +26,6 @@
     <view wx:if="{{hasRosterGuidance}}" class="two-column"><label>建议人数<input name="maxPlayers" type="number" min="1" /></label><label>坦克<input name="tankSlots" type="number" min="0" /></label><label>治疗<input name="healerSlots" type="number" min="0" /></label><label>近战<input name="meleeSlots" type="number" min="0" /></label><label>远程<input name="rangedSlots" type="number" min="0" /></label></view>
     <label>进组暗号 / 语音频道<input name="passphrase" value="123" maxlength="255" /></label>
     <label>活动说明<textarea name="description" maxlength="10000" /></label>
-    <view class="switch-row"><view>计入团本开荒出勤</view><switch checked="{{attendanceEnabled}}" bindchange="toggleAttendance" /></view>
     <button class="primary-button" form-type="submit" disabled="{{submitting}}">保存草稿</button>
   </form>
   <view class="error" wx:if="{{error}}">{{error}}</view>

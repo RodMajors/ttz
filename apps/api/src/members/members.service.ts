@@ -384,13 +384,18 @@ export class MembersService {
     const group = await this.prisma.$transaction(async (transaction) => {
       const affectedPlanIds = new Set<bigint>();
       const existingGroup =
-        input.wclGuildTagId !== undefined
+        input.wclGuildTagId !== undefined || input.isActive !== undefined
           ? await transaction.guildGroup.findUniqueOrThrow({
               where: { id: groupId },
-              select: { wclGuildTagId: true },
+              select: { wclGuildTagId: true, isActive: true },
             })
           : null;
-      const tagChanged = existingGroup !== null && existingGroup.wclGuildTagId !== input.wclGuildTagId;
+      const tagChanged =
+        existingGroup !== null &&
+        input.wclGuildTagId !== undefined &&
+        existingGroup.wclGuildTagId !== input.wclGuildTagId;
+      const activeChanged =
+        existingGroup !== null && input.isActive !== undefined && existingGroup.isActive !== (input.isActive ? 1 : 0);
       if (input.progressPlanIds !== undefined) {
         const progressPlanIds = [...new Set(input.progressPlanIds.map((planId) => BigInt(planId)))];
         await assertProgressPlansExist(transaction, progressPlanIds);
@@ -430,7 +435,7 @@ export class MembersService {
           });
         }
       }
-      if (tagChanged) {
+      if (tagChanged || activeChanged) {
         const relations = await transaction.guildGroupProgressPlan.findMany({
           where: { groupId },
           select: { progressPlanId: true },
@@ -449,12 +454,8 @@ export class MembersService {
         },
       });
       if (affectedPlanIds.size) {
-        await transaction.activity.updateMany({
-          where: {
-            status: 2,
-            attendanceEnabled: 1,
-            activity_raid_ext: { is: { progress_plan_id: { in: [...affectedPlanIds] } } },
-          },
+        await transaction.raidProgressPlan.updateMany({
+          where: { id: { in: [...affectedPlanIds] } },
           data: { wclAttendanceLastSyncedAt: null },
         });
       }
@@ -477,6 +478,7 @@ export class MembersService {
         skipDuplicates: true,
       });
       if (inserted.count) {
+        await invalidatePlanAttendanceForGroup(transaction, groupKey);
         await transaction.guildGroupMembershipHistory.create({
           data: { groupId: groupKey, userId: userKey, addedBy, joinedAt: now },
         });
@@ -504,6 +506,7 @@ export class MembersService {
         where: { groupId: groupKey, userId: userKey },
       });
       if (result.count) {
+        await invalidatePlanAttendanceForGroup(transaction, groupKey);
         await transaction.guildGroupMembershipHistory.updateMany({
           where: { groupId: groupKey, userId: userKey, leftAt: null },
           data: { leftAt: new Date(), removedBy },
@@ -548,4 +551,16 @@ async function assertProgressPlansExist(
   if (existingCount !== progressPlanIds.length) {
     throw new NotFoundException({ code: "RAID_PROGRESS_PLAN_NOT_FOUND", message: "部分进度计划不存在" });
   }
+}
+
+async function invalidatePlanAttendanceForGroup(transaction: Prisma.TransactionClient, groupId: bigint) {
+  const plans = await transaction.guildGroupProgressPlan.findMany({
+    where: { groupId, inactiveAt: null },
+    select: { progressPlanId: true },
+  });
+  if (!plans.length) return;
+  await transaction.raidProgressPlan.updateMany({
+    where: { id: { in: plans.map(({ progressPlanId }) => progressPlanId) } },
+    data: { wclAttendanceLastSyncedAt: null },
+  });
 }

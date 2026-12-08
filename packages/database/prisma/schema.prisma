@@ -271,7 +271,6 @@ model Activity {
   beginAt                   DateTime                  @map("begin_at") @db.DateTime(0)
   endAt                     DateTime                  @map("end_at") @db.DateTime(0)
   durationMinutes           Int                       @default(120) @map("duration_minutes") @db.UnsignedSmallInt
-  attendanceEnabled         Int                       @default(0) @map("attendance_enabled") @db.TinyInt
   publishedAt               DateTime?                 @map("published_at") @db.DateTime(0)
   rosterLockedAt            DateTime?                 @map("roster_locked_at") @db.DateTime(0)
   finishedAt                DateTime?                 @map("finished_at") @db.DateTime(0)
@@ -280,7 +279,6 @@ model Activity {
   createdAt                 DateTime                  @default(now()) @map("created_at") @db.DateTime(0)
   updatedAt                 DateTime                  @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
   isDeleted                 Int                       @default(0) @map("is_deleted") @db.TinyInt
-  wclAttendanceLastSyncedAt DateTime?                 @map("wcl_attendance_last_synced_at") @db.DateTime(0)
   signupSnapshotCompletedAt DateTime?                 @map("signup_snapshot_completed_at") @db.DateTime(0)
   characters                Character?                @relation(fields: [inviter], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activities_characters_id_fk")
   typeDefinition            ActivityType              @relation(fields: [type], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "activities_types_id_fk")
@@ -299,7 +297,6 @@ model Activity {
   @@index([isDeleted, status, beginAt], map: "idx_activities_list")
   @@index([creator, beginAt], map: "idx_activities_creator_time")
   @@index([status, signupDeadline, signupSnapshotCompletedAt], map: "idx_activity_signup_snapshot_due")
-  @@index([status, attendanceEnabled, wclAttendanceLastSyncedAt, endAt], map: "idx_activity_wcl_attendance_sync")
   @@index([inviter], map: "activities_characters_id_fk")
   @@index([type], map: "activities_types_id_fk")
   @@map("activities")

@@ -51,15 +51,15 @@ export const sidebarItems: NavGroup[] = [
     items: [
       { id: "dashboard", title: "首页", url: "/dashboard/default", icon: LayoutDashboard },
       { id: "activities", title: "活动", url: "/dashboard/activities", icon: CalendarDays },
+      { id: "members", title: "成员", url: "/dashboard/members", icon: Users },
       { id: "raid-progress", title: "团本进度", url: "/dashboard/raid-progress", icon: ClipboardCheck },
       {
         id: "raid-strategy-management",
-        title: "团本战术",
+        title: "战术预案",
         url: "/dashboard/raids",
         icon: ScrollText,
         minPrivilege: 1,
       },
-      { id: "members", title: "成员", url: "/dashboard/members", icon: Users },
       { id: "attendance", title: "出勤统计", url: "/dashboard/attendance", icon: BarChart3 },
     ],
   },
@@ -67,7 +67,7 @@ export const sidebarItems: NavGroup[] = [
     id: 2,
     label: "内容与工具",
     items: [
-      { id: "announcements", title: "公告", url: "/dashboard/announcements", icon: FileText },
+      { id: "announcements", title: "公会公告", url: "/dashboard/announcements", icon: FileText },
       { id: "tools", title: "常用工具", url: "/dashboard/tools", icon: Link2 },
       { id: "system", title: "系统设置", url: "/dashboard/system", icon: Settings2, minPrivilege: 1 },
     ],

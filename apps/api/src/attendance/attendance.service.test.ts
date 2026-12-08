@@ -43,6 +43,7 @@ describe("AttendanceService progress plan statistics", () => {
     const plan = {
       id: 3n,
       name: "史诗-烈毒之渊",
+      raid: { icon: null },
       guildGroups: [{ groupId: 2n }],
     };
     const activity = {
@@ -100,7 +101,7 @@ describe("AttendanceService progress plan statistics", () => {
           Promise.resolve(
             where.id.in.map((id) => ({
               id,
-              name: `Member ${id}`,
+              name: id === 8n ? "Zed" : id === 9n ? "Alpha" : `Member ${id}`,
               guildNickname: null,
               avatar: null,
               characters: [],
@@ -133,16 +134,16 @@ describe("AttendanceService progress plan statistics", () => {
       activities: [{ activityId: "20", activityName: "开荒活动" }],
       members: [
         { member: { id: "7" }, eligibleCount: 1, signupCount: 1, activities: ["SUBSTITUTE"] },
-        { member: { id: "8" }, eligibleCount: 1, signupCount: 0, activities: ["LEAVE"] },
         { member: { id: "9" }, eligibleCount: 1, signupCount: 0, activities: ["NOT_SIGNED_UP"] },
+        { member: { id: "8" }, eligibleCount: 1, signupCount: 0, activities: ["LEAVE"] },
       ],
     });
     expect(result.wclMatrix).toMatchObject({
       sessions: [{ reportCodes: ["report-c"] }, { reportCodes: ["report-a", "report-b"] }],
       members: [
         { member: { id: "7" }, attendedCount: 2, sessions: ["PRESENT", "PRESENT"] },
-        { member: { id: "8" }, sessions: ["ABSENT", "BENCH"] },
         { member: { id: "9" }, sessions: ["BENCH", "ABSENT"] },
+        { member: { id: "8" }, sessions: ["ABSENT", "BENCH"] },
       ],
     });
     expect(currentGroupMembers).toHaveBeenCalledTimes(1);

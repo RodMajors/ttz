@@ -58,6 +58,8 @@ describe("MembersService guild group membership history", () => {
         findUniqueOrThrow: vi.fn().mockResolvedValue(membership),
       },
       guildGroup: { findUnique: vi.fn().mockResolvedValue({ name: "开荒组" }) },
+      guildGroupProgressPlan: { findMany: vi.fn().mockResolvedValue([{ progressPlanId: 6n }]) },
+      raidProgressPlan: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       guildGroupMembershipHistory: { create: vi.fn().mockResolvedValue({}) },
       memberManagementEvent: { create: vi.fn().mockResolvedValue({}) },
     };
@@ -76,12 +78,18 @@ describe("MembersService guild group membership history", () => {
     expect(transaction.memberManagementEvent.create).toHaveBeenCalledWith({
       data: { userId: 9n, actorId: 2n, action: "GROUP_JOINED", details: "加入身份组 开荒组" },
     });
+    expect(transaction.raidProgressPlan.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: [6n] } },
+      data: { wclAttendanceLastSyncedAt: null },
+    });
   });
 
   it("closes rather than deletes the effective membership history row when a member leaves", async () => {
     const transaction = {
       guildGroupMember: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
       guildGroup: { findUnique: vi.fn().mockResolvedValue({ name: "开荒组" }) },
+      guildGroupProgressPlan: { findMany: vi.fn().mockResolvedValue([]) },
+      raidProgressPlan: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       guildGroupMembershipHistory: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       memberManagementEvent: { create: vi.fn().mockResolvedValue({}) },
     };
@@ -96,6 +104,34 @@ describe("MembersService guild group membership history", () => {
     });
     expect(transaction.memberManagementEvent.create).toHaveBeenCalledWith({
       data: { userId: 9n, actorId: 2n, action: "GROUP_LEFT", details: "移出身份组 开荒组" },
+    });
+  });
+
+  it("invalidates WCL attendance sync when a group becomes inactive", async () => {
+    const findUniqueOrThrow = vi.fn().mockResolvedValueOnce({ wclGuildTagId: 30, isActive: 1 }).mockResolvedValueOnce({
+      id: 4n,
+      name: "开荒组",
+      code: "PROG",
+      description: null,
+      isActive: 0,
+      sort: 0,
+      wclGuildTagId: 30,
+      progressPlans: [],
+    });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const transaction = {
+      guildGroup: { findUniqueOrThrow, update: vi.fn().mockResolvedValue({}) },
+      guildGroupProgressPlan: { findMany: vi.fn().mockResolvedValue([{ progressPlanId: 12n }]) },
+      raidProgressPlan: { updateMany },
+    };
+    const prisma = { $transaction: vi.fn((callback) => callback(transaction)) };
+    const service = new MembersService(prisma as unknown as PrismaService);
+
+    await service.updateGroup("4", { isActive: false });
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: { in: [12n] } },
+      data: { wclAttendanceLastSyncedAt: null },
     });
   });
 

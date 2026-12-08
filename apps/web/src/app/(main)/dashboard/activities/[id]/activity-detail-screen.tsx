@@ -73,7 +73,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
@@ -101,6 +100,7 @@ const statusLabels = {
   CANCELLED: "已取消",
   REJECTED: "已拒绝",
   LEAVE: "请假",
+  NOT_SIGNED_UP: "未报名",
 } as const;
 const activityLifecycleLabels: Record<ActivityLifecycleStatus, string> = {
   DRAFT: "草稿",
@@ -134,6 +134,8 @@ const signupStatusColors: Record<ActivitySignup["status"], string> = {
   REJECTED: "border-destructive/30 bg-destructive/10 text-destructive",
   LEAVE: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
 };
+const notSignedUpColor = "border-muted-foreground/30 bg-muted text-muted-foreground";
+const absentColor = "border-destructive/30 bg-destructive/10 text-destructive";
 function signupDisplayStatus(signup: ActivitySignup): string {
   if (signup.status === "CONFIRMED" && signup.signupIntent === "SUBSTITUTE") return "替补转正 · 已确认";
   if (signup.status === "CONFIRMED") return "报名 · 已确认";
@@ -149,6 +151,38 @@ const activityTypeLabels: Record<ActivityDetail["type"], string> = {
   casual: "休闲活动",
 };
 type ActivityRaidTarget = NonNullable<NonNullable<ActivityDetail["raid"]>["targets"][number]>;
+type SignupTableRow = {
+  key: string;
+  signup: ActivitySignup | null;
+  userId: string;
+  member: ActivitySignup["member"];
+  memberName: string;
+  character: ActivitySignup["character"];
+  preferredRole: Role | null;
+  preferredSpecId: number | null;
+  groupNo: number | null;
+  note: string | null;
+  status: SignupStatus | "NOT_SIGNED_UP";
+  signedUpAt: string;
+};
+
+function toSignupTableRow(signup: ActivitySignup): SignupTableRow {
+  return {
+    key: signup.id,
+    signup,
+    userId: signup.userId,
+    member: signup.member,
+    memberName: signup.memberName,
+    character: signup.character,
+    preferredRole: signup.preferredRole,
+    preferredSpecId: signup.preferredSpecId,
+    groupNo: signup.groupNo,
+    note: signup.note,
+    status: signup.status,
+    signedUpAt: signup.signedUpAt,
+  };
+}
+
 type RaidStrategyTabItem =
   | {
       key: string;
@@ -838,7 +872,6 @@ function ActivityEditDialog({ activity, onChanged }: { activity: ActivityDetail;
       healerSlots: hasRosterGuidance ? optionalNumber(data.get("healerSlots")) : null,
       meleeSlots: hasRosterGuidance ? optionalNumber(data.get("meleeSlots")) : null,
       rangedSlots: hasRosterGuidance ? optionalNumber(data.get("rangedSlots")) : null,
-      attendanceEnabled: data.get("attendanceEnabled") === "on",
     });
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "请检查活动信息");
     setError(undefined);
@@ -910,10 +943,6 @@ function ActivityEditDialog({ activity, onChanged }: { activity: ActivityDetail;
                 maxLength={10_000}
               />
               <FieldDescription>站位和团本准备事项由后续模板功能承载。</FieldDescription>
-            </Field>
-            <Field orientation="horizontal">
-              <Checkbox id="edit-attendance" name="attendanceEnabled" defaultChecked={activity.attendanceEnabled} />
-              <FieldLabel htmlFor="edit-attendance">计入团本开荒出勤</FieldLabel>
             </Field>
             {error ? (
               <Alert variant="destructive">
@@ -1009,21 +1038,21 @@ function SignupPanel({ activity, onChanged }: { activity: ActivityDetail; onChan
               onClick={() => setDialogIntent("SIGNUP")}
             >
               <UserRoundPlus data-icon="inline-start" />
-              {signup ? "正常报名" : "我要报名"}
+              {active && signup.signupIntent === "SIGNUP" ? "编辑报名信息" : active ? "改为正常报名" : "我要报名"}
             </Button>
             <Button
               variant={signup?.signupIntent === "SUBSTITUTE" ? "secondary" : "outline"}
               onClick={() => setDialogIntent("SUBSTITUTE")}
             >
               <UsersRound data-icon="inline-start" />
-              报名替补
+              {active && signup.signupIntent === "SUBSTITUTE" ? "编辑替补信息" : active ? "改为替补" : "报名替补"}
             </Button>
             <Button
               variant={signup?.signupIntent === "LEAVE" ? "secondary" : "outline"}
               onClick={() => setDialogIntent("LEAVE")}
             >
               <X data-icon="inline-start" />
-              请假
+              {active && signup.signupIntent === "LEAVE" ? "编辑请假信息" : active ? "改为请假" : "请假"}
             </Button>
           </div>
         ) : signup?.status === "CONFIRMED" ? (
@@ -1259,22 +1288,46 @@ function SignupRoster({
   onFinalRosterOnlyChange: (value: boolean) => void;
   isViewStateHydrated: boolean;
 }) {
-  const [statusFilter, setStatusFilter] = useState<SignupStatus | "ALL">("ALL");
+  const [statusFilter, setStatusFilter] = useState<SignupStatus | "NOT_SIGNED_UP" | "ALL">("ALL");
   const [classFilter, setClassFilter] = useState<number | "ALL">("ALL");
   const [roleFilter, setRoleFilter] = useState<Role | "ALL">("ALL");
-  const allRows = activity.signups
-    .filter((signup) => signup.status !== "CANCELLED")
-    .sort((left, right) => {
-      const order = {
-        PENDING: 0,
-        CONFIRMED: 1,
-        BENCH: 2,
-        REJECTED: 3,
-        LEAVE: 4,
-        CANCELLED: 5,
-      } as const;
-      return order[left.status] - order[right.status] || left.signedUpAt.localeCompare(right.signedUpAt);
-    });
+  const signupsByUserId = new Map(activity.signups.map((signup) => [signup.userId, signup] as const));
+  const targetMemberIds = new Set(activity.signupTargetMembers.map((member) => member.id));
+  const allRows: SignupTableRow[] = [
+    ...activity.signupTargetMembers.map((member) => {
+      const signup = signupsByUserId.get(member.id);
+      return signup && signup.status !== "CANCELLED"
+        ? toSignupTableRow(signup)
+        : {
+            key: `expected-${member.id}`,
+            signup: null,
+            userId: member.id,
+            member,
+            memberName: member.name,
+            character: null,
+            preferredRole: null,
+            preferredSpecId: null,
+            groupNo: null,
+            note: null,
+            status: "NOT_SIGNED_UP" as const,
+            signedUpAt: "",
+          };
+    }),
+    ...activity.signups
+      .filter((signup) => signup.status !== "CANCELLED" && !targetMemberIds.has(signup.userId))
+      .map(toSignupTableRow),
+  ].sort((left, right) => {
+    const order = {
+      PENDING: 0,
+      NOT_SIGNED_UP: 1,
+      CONFIRMED: 2,
+      BENCH: 3,
+      REJECTED: 4,
+      LEAVE: 5,
+      CANCELLED: 6,
+    } as const;
+    return order[left.status] - order[right.status] || left.signedUpAt.localeCompare(right.signedUpAt);
+  });
   const classOptions = Array.from(
     new Map(
       allRows.flatMap((signup) =>
@@ -1300,10 +1353,23 @@ function SignupRoster({
     if (classFilter !== "ALL" && signup.character?.classId !== classFilter) return false;
     return true;
   });
-  const rosterRows = allRows.filter(
-    (signup) => signup.status === "CONFIRMED" || signup.status === "BENCH" || signup.status === "LEAVE",
-  );
-  const visible = finalRosterOnly ? rosterRows : filteredRows;
+  const rosterRows = activity.signups.filter((signup) => signup.status === "CONFIRMED" || signup.status === "BENCH");
+  const signupRateStats = activity.raid?.progressPlanId
+    ? (() => {
+        const expectedCount = activity.signupTargetMembers.length;
+        const signedUpCount = activity.signups.filter(
+          (signup) =>
+            targetMemberIds.has(signup.userId) &&
+            ["PENDING", "CONFIRMED", "BENCH"].includes(signup.status) &&
+            signup.signupIntent !== "LEAVE",
+        ).length;
+        return {
+          expectedCount,
+          signedUpCount,
+          rate: expectedCount ? signedUpCount / expectedCount : null,
+        };
+      })()
+    : null;
   const canManageRoster =
     activity.canManage &&
     !activity.rosterLockedAt &&
@@ -1311,14 +1377,15 @@ function SignupRoster({
     activity.status !== "CANCELLED" &&
     activity.lifecycleStatus !== "COMPLETED" &&
     activity.lifecycleStatus !== "CANCELLED";
-  const roleCounts = visible.reduce<Record<Role, number>>(
+  const activityEnded = activity.lifecycleStatus === "COMPLETED" || activity.status === "FINISHED";
+  const roleCounts = filteredRows.reduce<Record<Role, number>>(
     (counts, signup) => {
       if (signup.preferredRole && signup.status !== "LEAVE") counts[signup.preferredRole] += 1;
       return counts;
     },
     { TANK: 0, HEALER: 0, MELEE: 0, RANGED: 0 },
   );
-  const signupColumns: ColumnDef<ActivitySignup>[] = [
+  const signupColumns: ColumnDef<SignupTableRow>[] = [
     {
       id: "member",
       accessorFn: (signup) => signup.member.name,
@@ -1334,8 +1401,10 @@ function SignupRoster({
           <span className="flex flex-wrap items-center gap-2">
             <CharacterIdentity character={row.original.character} />
           </span>
-        ) : (
+        ) : row.original.status === "LEAVE" ? (
           <Badge variant="outline">请假</Badge>
+        ) : (
+          "—"
         ),
     },
     {
@@ -1373,7 +1442,17 @@ function SignupRoster({
       accessorKey: "status",
       header: "状态",
       cell: ({ row }) => (
-        <Badge className={signupStatusColors[row.original.status]}>{signupDisplayStatus(row.original)}</Badge>
+        <Badge
+          className={
+            row.original.status === "NOT_SIGNED_UP"
+              ? activityEnded
+                ? absentColor
+                : notSignedUpColor
+              : signupStatusColors[row.original.status]
+          }
+        >
+          {row.original.signup ? signupDisplayStatus(row.original.signup) : activityEnded ? "无故缺席" : "未报名"}
+        </Badge>
       ),
     },
     {
@@ -1406,9 +1485,17 @@ function SignupRoster({
     header: canManageRoster ? "记录 / 处理" : "历史",
     enableSorting: false,
     enableGlobalFilter: false,
-    cell: ({ row }) => (
-      <SignupActions activityId={activity.id} signup={row.original} canManage={canManageRoster} onChanged={onChanged} />
-    ),
+    cell: ({ row }) =>
+      row.original.signup ? (
+        <SignupActions
+          activityId={activity.id}
+          signup={row.original.signup}
+          canManage={canManageRoster}
+          onChanged={onChanged}
+        />
+      ) : (
+        "—"
+      ),
   });
   if (!isViewStateHydrated) {
     return (
@@ -1425,9 +1512,15 @@ function SignupRoster({
         <CardTitle>{finalRosterOnly ? "最终名单" : "报名列表"}</CardTitle>
         <CardDescription>
           {finalRosterOnly
-            ? "已确认成员和替补按职责归类展示；请假成员单独列出。"
-            : "成员意图与团长处理结果分别保留；请假无需团长处理。"}
+            ? "仅展示已确认成员和替补，按职责归类。"
+            : "成员意图与团长处理结果分别保留；已关联进度计划的身份组成员会列为应报名成员。"}
         </CardDescription>
+        {!finalRosterOnly && signupRateStats ? (
+          <CardDescription className="font-medium tabular-nums text-foreground">
+            报名率 {signupRateStats.rate === null ? "—" : `${(signupRateStats.rate * 100).toFixed(1)}%`} · 已报名{" "}
+            {signupRateStats.signedUpCount}/{signupRateStats.expectedCount} 位应报名成员
+          </CardDescription>
+        ) : null}
         <CardAction className="flex flex-wrap gap-2">
           <Button
             variant={finalRosterOnly ? "default" : "outline"}
@@ -1456,22 +1549,12 @@ function SignupRoster({
           </div>
         ) : null}
         {finalRosterOnly ? (
-          <FinalRosterGrid signups={rosterRows} myUserId={activity.mySignup?.userId ?? null} />
-        ) : visible.length === 0 ? (
-          <Empty className="min-h-48 border">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Users />
-              </EmptyMedia>
-              <EmptyTitle>还没有有效报名</EmptyTitle>
-              <EmptyDescription>成员报名后会在这里显示。</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <FinalRosterGrid signups={rosterRows} />
         ) : (
           <DataTable
             columns={signupColumns}
-            data={visible}
-            getRowId={(signup) => signup.id}
+            data={filteredRows}
+            getRowId={(signup) => signup.key}
             getRowClassName={(row) =>
               row.original.userId === activity.mySignup?.userId
                 ? "bg-amber-500/10 hover:bg-amber-500/15 dark:bg-amber-300/10 dark:hover:bg-amber-300/15"
@@ -1484,7 +1567,7 @@ function SignupRoster({
               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 <Select
                   value={statusFilter}
-                  onValueChange={(value) => setStatusFilter(value as SignupStatus | "ALL")}
+                  onValueChange={(value) => setStatusFilter(value as SignupStatus | "NOT_SIGNED_UP" | "ALL")}
                   className="w-auto"
                 >
                   <SelectTrigger aria-label="按报名状态筛选" className="w-36 shrink-0 cursor-pointer">
@@ -1497,6 +1580,12 @@ function SignupRoster({
                         <span className="flex items-center gap-2 whitespace-nowrap">
                           <Clock3 className="size-4 shrink-0" />
                           <span>待确认</span>
+                        </span>
+                      </SelectItem>
+                      <SelectItem value="NOT_SIGNED_UP" textValue={activityEnded ? "无故缺席" : "未报名"}>
+                        <span className="flex items-center gap-2 whitespace-nowrap">
+                          <UserRoundPlus className="size-4 shrink-0" />
+                          <span>{activityEnded ? "无故缺席" : "未报名"}</span>
                         </span>
                       </SelectItem>
                       <SelectItem value="CONFIRMED" textValue="已确认">

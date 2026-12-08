@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   authUserSchema,
   characterVerificationDecisionSchema,
@@ -12,6 +13,7 @@ import {
   pendingMemberListSchema,
   raidProgressPlanListSchema,
 } from "@ttz/contracts";
+import { formatTtzDateTime } from "@ttz/time";
 import { CircleAlert, Plus, UserCheck } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { z } from "zod";
@@ -25,9 +27,11 @@ import {
   DialogTrigger,
 } from "@/components/app-dialog";
 import { ClassAccent } from "@/components/class-accent";
+import { DataTable } from "@/components/data-table";
 import { GameIcon } from "@/components/game-icon";
 import { MotionReveal } from "@/components/motion-reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -188,6 +192,73 @@ function PendingCharacters({
   >;
 }) {
   const characters = query.data ?? [];
+  const columns: ColumnDef<(typeof characters)[number]>[] = [
+    {
+      id: "character",
+      accessorKey: "name",
+      header: "角色",
+      cell: ({ row }) => (
+        <div className="flex min-w-44 items-center gap-2">
+          <GameIcon src={row.original.classIconUrl} alt="" className="size-8 rounded" />
+          <div>
+            <ClassAccent color={row.original.classColor}>
+              <span className="font-medium">{row.original.name}</span>
+            </ClassAccent>
+            <p className="text-xs text-muted-foreground">{row.original.realm}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "class",
+      accessorKey: "className",
+      header: "职业 / 专精",
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap">
+          <ClassAccent color={row.original.classColor}>{row.original.className}</ClassAccent>
+          {row.original.activeSpecName ? ` · ${row.original.activeSpecName}` : ""}
+        </span>
+      ),
+    },
+    { accessorKey: "memberName", header: "申请成员" },
+    {
+      id: "actions",
+      header: "审核",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            onClick={() =>
+              mutate.mutate({
+                path: `/characters/${row.original.id}/verification-decision`,
+                method: "POST",
+                body: characterVerificationDecisionSchema.parse({ approved: true }),
+              })
+            }
+          >
+            通过
+          </Button>
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={() =>
+              mutate.mutate({
+                path: `/characters/${row.original.id}/verification-decision`,
+                method: "POST",
+                body: characterVerificationDecisionSchema.parse({
+                  approved: false,
+                  note: "请联系管理员确认角色归属",
+                }),
+              })
+            }
+          >
+            拒绝
+          </Button>
+        </div>
+      ),
+    },
+  ];
   if (!characters.length && !query.isPending) return null;
   return (
     <Card>
@@ -195,54 +266,12 @@ function PendingCharacters({
         <CardTitle>待审核角色</CardTitle>
         <CardDescription>WCL 搜索确认的角色需由管理员审核归属；WCL 认领结果会自动验证。</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {query.isPending ? <Skeleton className="h-20 w-full" /> : null}
-        {characters.map((character) => (
-          <div key={character.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-            <div>
-              <p className="font-medium">
-                <GameIcon
-                  src={character.classIconUrl}
-                  alt=""
-                  className="mr-1 inline-block size-4 rounded align-[-3px]"
-                />
-                {character.name} · {character.realm} ·{" "}
-                <ClassAccent color={character.classColor}>{character.className}</ClassAccent>
-              </p>
-              <p className="text-xs text-muted-foreground">申请人：{character.memberName}</p>
-            </div>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                onClick={() =>
-                  mutate.mutate({
-                    path: `/characters/${character.id}/verification-decision`,
-                    method: "POST",
-                    body: characterVerificationDecisionSchema.parse({ approved: true }),
-                  })
-                }
-              >
-                通过
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                onClick={() =>
-                  mutate.mutate({
-                    path: `/characters/${character.id}/verification-decision`,
-                    method: "POST",
-                    body: characterVerificationDecisionSchema.parse({
-                      approved: false,
-                      note: "请联系管理员确认角色归属",
-                    }),
-                  })
-                }
-              >
-                拒绝
-              </Button>
-            </div>
-          </div>
-        ))}
+      <CardContent>
+        {query.isPending ? (
+          <Skeleton className="h-20 w-full" />
+        ) : (
+          <DataTable columns={columns} data={characters} getRowId={(character) => character.id} bordered={false} />
+        )}
       </CardContent>
     </Card>
   );
@@ -258,6 +287,47 @@ function PendingMembers({
   currentPrivilege: number;
 }) {
   const items = query.data?.items ?? [];
+  const columns: ColumnDef<(typeof items)[number]>[] = [
+    {
+      id: "member",
+      accessorFn: (member) => member.name ?? member.guildNickname ?? "待审核成员",
+      header: "成员",
+      cell: ({ row }) => {
+        const member = row.original;
+        const title = member.name ?? member.guildNickname ?? "待审核成员";
+        return (
+          <div className="flex min-w-44 items-center gap-2">
+            <Avatar size="sm">
+              <AvatarImage src={member.avatar ?? undefined} alt="" />
+              <AvatarFallback>{title.slice(0, 1)}</AvatarFallback>
+            </Avatar>
+            <span className="font-medium">{title}</span>
+          </div>
+        );
+      },
+    },
+    { accessorKey: "guildNickname", header: "TTZ 群昵称", cell: ({ row }) => row.original.guildNickname ?? "—" },
+    { accessorKey: "wxNickname", header: "微信名", cell: ({ row }) => row.original.wxNickname ?? "—" },
+    {
+      accessorKey: "createdAt",
+      header: "申请时间",
+      cell: ({ row }) => formatTtzDateTime(row.original.createdAt, "yyyy/MM/dd HH:mm"),
+    },
+    {
+      id: "actions",
+      header: "审核",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <MemberManagementDialogs
+          memberId={row.original.id}
+          memberName={row.original.name ?? row.original.guildNickname ?? "成员"}
+          currentUserId={currentUserId}
+          currentPrivilege={currentPrivilege}
+          compact
+        />
+      ),
+    },
+  ];
   if (!items.length && !query.isPending) return null;
   return (
     <Card>
@@ -265,27 +335,11 @@ function PendingMembers({
         <CardTitle>待审核成员</CardTitle>
         <CardDescription>所有首次微信登录用户都需要管理员审核。</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CardContent>
         {query.isPending ? (
           <Skeleton className="h-24 w-full" />
         ) : (
-          items.map((member) => (
-            <div key={member.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-              <div>
-                <p className="font-medium">{member.name ?? member.guildNickname ?? "待审核成员"}</p>
-                <p className="text-xs text-muted-foreground">
-                  微信：{member.wxNickname ?? "未填写"} · 群昵称：{member.guildNickname ?? "未填写"}
-                </p>
-              </div>
-              <MemberManagementDialogs
-                memberId={member.id}
-                memberName={member.name ?? member.guildNickname ?? "成员"}
-                currentUserId={currentUserId}
-                currentPrivilege={currentPrivilege}
-                compact
-              />
-            </div>
-          ))
+          <DataTable columns={columns} data={items} getRowId={(member) => member.id} bordered={false} />
         )}
       </CardContent>
     </Card>

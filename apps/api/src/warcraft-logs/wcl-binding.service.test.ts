@@ -1,9 +1,64 @@
+import { wclCharacterCandidateSchema } from "@ttz/contracts";
 import { WarcraftLogsClient, type WclCurrentUser } from "@ttz/warcraft-logs";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../database/prisma.service";
 import { WclBindingService } from "./wcl-binding.service";
 
 describe("WclBindingService", () => {
+  it("returns a valid character candidate when WCL omits optional profile enrichments", async () => {
+    const originalClientId = process.env.WCL_CLIENT_ID;
+    const originalClientSecret = process.env.WCL_CLIENT_SECRET;
+    process.env.WCL_CLIENT_ID = "client-id";
+    process.env.WCL_CLIENT_SECRET = "client-secret";
+    const character = {
+      id: 95_951_575,
+      canonicalID: 95_951_575,
+      name: "后跳仙人",
+      classID: 11,
+      faction: { id: 1, name: "联盟" },
+      server: {
+        slug: "isillien",
+        name: "伊森利恩",
+        region: { slug: "cn", name: "中国" },
+      },
+    };
+    const prisma = {
+      classes: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 11,
+          wclId: 11,
+          name: "德鲁伊",
+          en_name: "Druid",
+          icon: null,
+          color: null,
+        }),
+      },
+    };
+    vi.spyOn(WarcraftLogsClient.prototype, "getCharacter").mockResolvedValue(character);
+
+    try {
+      const service = new WclBindingService(prisma as unknown as PrismaService);
+      const candidate = await service.searchCharacter("后跳仙人", "isillien", "cn");
+
+      expect(wclCharacterCandidateSchema.parse(candidate)).toMatchObject({
+        name: "后跳仙人",
+        realm: "伊森利恩",
+        wclId: "95951575",
+        raceName: null,
+        gender: null,
+        guildName: null,
+        guildServerName: null,
+        activeSpecName: null,
+        activeTitle: null,
+        serverTypeName: null,
+      });
+    } finally {
+      restoreEnv("WCL_CLIENT_ID", originalClientId);
+      restoreEnv("WCL_CLIENT_SECRET", originalClientSecret);
+      vi.restoreAllMocks();
+    }
+  });
+
   it("consumes a one-time state, links the WCL user and syncs claimed CN characters", async () => {
     let savedSession: Record<string, unknown> | undefined;
     const transaction = {

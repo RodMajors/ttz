@@ -393,7 +393,6 @@ export const activityDetailSchema = z.object({
   healerSlots: z.number().int().nullable(),
   meleeSlots: z.number().int().nullable(),
   rangedSlots: z.number().int().nullable(),
-  attendanceEnabled: z.boolean(),
   rosterLockedAt: isoDateTimeSchema.nullable(),
   version: z.number().int(),
   creator: publicMemberSummarySchema,
@@ -402,6 +401,7 @@ export const activityDetailSchema = z.object({
   canChangeMySignup: z.boolean(),
   mySignup: activitySignupSchema.nullable(),
   signups: z.array(activitySignupSchema),
+  signupTargetMembers: z.array(publicMemberSummarySchema),
   teamLayout: activityTeamLayoutSchema.nullable(),
   inviter: characterSummarySchema.nullable(),
   raid: z.lazy(() => raidActivityDetailSchema).nullable(),
@@ -432,7 +432,6 @@ const activityFieldsSchema = z.object({
   healerSlots: z.number().int().min(0).max(100).nullable().optional(),
   meleeSlots: z.number().int().min(0).max(100).nullable().optional(),
   rangedSlots: z.number().int().min(0).max(100).nullable().optional(),
-  attendanceEnabled: z.boolean().optional(),
   raid: z
     .object({
       raidId: idSchema.optional(),
@@ -827,6 +826,7 @@ export type AttendanceBatchInput = z.infer<typeof attendanceBatchSchema>;
 export const progressPlanAttendanceSummarySchema = z.object({
   planId: idSchema,
   planName: z.string(),
+  raidIcon: z.string().nullable(),
   activityCount: z.number().int().nonnegative(),
   eligibleCount: z.number().int().nonnegative(),
   signupCount: z.number().int().nonnegative(),
