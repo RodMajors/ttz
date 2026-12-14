@@ -443,7 +443,7 @@ const activityFieldsSchema = z.object({
             bossId: idSchema,
             orderIndex: z.number().int().min(0).max(100),
             targetCount: z.number().int().min(1).max(100).nullable().optional(),
-            strategyVersionId: idSchema.nullable(),
+            strategyId: idSchema.nullable().optional(),
           }),
         )
         .min(1)
@@ -517,44 +517,8 @@ export const raidActivityDetailSchema = z.object({
       bossIcon: z.string().nullable().optional(),
       wclId: z.number().int(),
       orderIndex: z.number().int(),
+      strategyId: idSchema.nullable().optional(),
       strategyName: z.string(),
-      strategyVersionNo: z.number().int().nullable(),
-      strategySnapshotId: idSchema.nullable(),
-      snapshot: z
-        .object({
-          id: idSchema,
-          status: z.enum(["EDITING", "LOCKED"]),
-          revision: z.number().int().min(1),
-          assignmentMode: z.enum(["LEGACY", "DIRECT"]).default("LEGACY"),
-          lockedAt: isoDateTimeSchema.nullable(),
-          slots: z.array(
-            z.object({
-              slotKey: z.string(),
-              label: z.string(),
-              groupNo: z.number().int().min(1).max(8).nullable(),
-              positionNo: z.number().int().min(1).max(5).nullable(),
-              signupId: idSchema.nullable(),
-              userName: z.string().nullable(),
-              characterName: z.string().nullable(),
-              realmName: z.string().nullable(),
-              classId: z.number().int().nullable(),
-              className: z.string().nullable(),
-              specName: z.string().nullable(),
-            }),
-          ),
-        })
-        .nullable(),
-      tasks: z.array(z.lazy(() => strategyTaskDtoSchema)),
-      blocks: z.array(
-        z.object({
-          id: idSchema.optional(),
-          type: z.string(),
-          title: z.string(),
-          orderIndex: z.number().int(),
-          config: z.record(z.string(), z.unknown()).nullable(),
-          markdown: z.string().nullable(),
-        }),
-      ),
     }),
   ),
 });
@@ -1175,168 +1139,6 @@ export const raidBossBestPullGraphSchema = z.object({
     }),
   ),
 });
-export const raidDifficultySchema = z.enum(["HEROIC", "MYTHIC"]);
-
-export const gameSpellInputSchema = z.object({
-  spellId: z.number().int().positive().nullable().optional(),
-  name: z.string().trim().min(1).max(128),
-  sourceType: z.enum(["ENCOUNTER", "PLAYER"]),
-  classId: z.number().int().positive().nullable().optional(),
-  specId: z.number().int().positive().nullable().optional(),
-  icon: z.string().trim().max(255).nullable().optional(),
-  dataSource: z.string().trim().max(64).nullable().optional(),
-});
-export const strategyTaskTypeInputSchema = z.object({
-  code: z
-    .string()
-    .trim()
-    .min(2)
-    .max(32)
-    .regex(/^[A-Z][A-Z0-9_]*$/),
-  label: z.string().trim().min(1).max(64),
-});
-export const strategyTaskInputSchema = z.object({
-  taskTypeId: z.number().int().positive(),
-  kind: z.enum(["SEQUENCE", "TIMELINE"]),
-  orderIndex: z.number().int().min(0).max(500),
-  label: z.string().trim().min(1).max(128),
-  encounterSpellId: z.number().int().positive().nullable().optional(),
-  playerSpellId: z.number().int().positive().nullable().optional(),
-  executorSlotKey: z.string().trim().min(1).max(64),
-  targetSlotKey: z.string().trim().min(1).max(64).nullable().optional(),
-  fallbackSlotKey: z.string().trim().min(1).max(64).nullable().optional(),
-  notes: z.string().trim().max(1000).nullable().optional(),
-  repeatRule: z.string().trim().max(64).nullable().optional(),
-  offsetMs: z.number().int().min(0).max(86_400_000).nullable().optional(),
-  windowMs: z.number().int().min(1).max(86_400_000).nullable().optional(),
-  phaseLabel: z.string().trim().max(64).nullable().optional(),
-  occurrence: z.number().int().min(1).max(65535).nullable().optional(),
-  reminderMs: z.number().int().min(0).max(86_400_000).nullable().optional(),
-});
-export type StrategyTaskInput = z.infer<typeof strategyTaskInputSchema>;
-export const strategyTaskListSchema = z.array(strategyTaskInputSchema).superRefine((tasks, context) => {
-  const ordering = tasks.map((task) => `${task.kind}:${task.orderIndex}`);
-  if (new Set(ordering).size !== ordering.length)
-    context.addIssue({ code: "custom", path: [], message: "同一种任务模式内顺序不能重复" });
-  for (const [index, task] of tasks.entries()) {
-    if (task.kind === "TIMELINE" && task.offsetMs == null)
-      context.addIssue({ code: "custom", path: [index, "offsetMs"], message: "时间轴任务必须填写相对战斗开始的时间" });
-    if (task.kind === "SEQUENCE" && task.offsetMs != null)
-      context.addIssue({ code: "custom", path: [index, "offsetMs"], message: "顺序任务不应填写时间轴偏移" });
-  }
-});
-// Presets describe requirements; only an individual activity may assign people and times.
-export const strategyRequirementSchema = strategyTaskInputSchema
-  .pick({
-    taskTypeId: true,
-    kind: true,
-    orderIndex: true,
-    label: true,
-    encounterSpellId: true,
-    playerSpellId: true,
-    notes: true,
-  })
-  .strict();
-
-const strategyPresetItemBaseSchema = {
-  title: z.string().trim().min(1).max(128),
-  orderIndex: z.number().int().min(0).max(1000),
-  markdown: z.string().max(200_000).nullable().optional(),
-};
-
-/**
- * A strategy preset is one ordered list of four peer content types. The database
- * still stores text blocks and executable task rows separately for compatibility,
- * but this is the public model used by the editor and API.
- */
-export const strategyPresetItemSchema = z.union([
-  z.strictObject({
-    ...strategyPresetItemBaseSchema,
-    type: z.enum(["POSITIONING", "NOTES"]),
-  }),
-  z.strictObject({
-    ...strategyPresetItemBaseSchema,
-    markdown: z.string().max(1000).nullable().optional(),
-    type: z.enum(["SEQUENCE", "TIMELINE"]),
-    taskTypeId: z.number().int().positive(),
-    encounterSpellId: z.number().int().positive().nullable().optional(),
-    playerSpellId: z.number().int().positive().nullable().optional(),
-  }),
-]);
-export type StrategyPresetItem = z.infer<typeof strategyPresetItemSchema>;
-
-// Kept as a compatibility export for callers that still handle the legacy split model.
-export const strategyRequirementBlockSchema = z.strictObject({
-  type: z.enum(["POSITIONING", "RAID_GROUPS", "SEQUENCE", "TIMELINE", "NOTES"]),
-  title: z.string().trim().min(1).max(128),
-  orderIndex: z.number().int().min(0).max(1000),
-  markdown: z.string().max(200_000).nullable().optional(),
-});
-export const strategyPresetSaveSchema = z
-  .strictObject({
-    changeSummary: z.string().trim().max(500).nullable().optional(),
-    items: z.array(strategyPresetItemSchema).max(250),
-  })
-  .superRefine((value, context) => {
-    const orderIndexes = value.items.map((item) => item.orderIndex);
-    if (new Set(orderIndexes).size !== orderIndexes.length) {
-      context.addIssue({ code: "custom", path: ["items"], message: "战术内容项顺序不能重复" });
-    }
-  });
-export type StrategyPresetSaveInput = z.infer<typeof strategyPresetSaveSchema>;
-
-export const strategyActivityTaskSchema = strategyRequirementSchema.extend({
-  id: idSchema.optional(),
-  executorSignupId: idSchema.nullable(),
-  fallbackSignupId: idSchema.nullable(),
-  targetSignupId: idSchema.nullable(),
-  offsetMs: strategyTaskInputSchema.shape.offsetMs,
-  windowMs: strategyTaskInputSchema.shape.windowMs,
-});
-export const strategyActivitySaveSchema = z.strictObject({
-  revision: z.number().int().positive(),
-  tasks: z.array(strategyActivityTaskSchema).max(200),
-  notes: z
-    .array(
-      z.strictObject({
-        id: idSchema.optional(),
-        title: z.string().trim().min(1).max(128),
-        markdown: z.string().max(200_000),
-      }),
-    )
-    .max(50),
-});
-export type StrategyActivitySaveInput = z.infer<typeof strategyActivitySaveSchema>;
-
-export const strategyTaskPersonSchema = z.object({
-  userId: idSchema,
-  memberName: z.string(),
-  characterId: idSchema,
-  characterName: z.string(),
-  realm: z.string(),
-  classId: z.number().int(),
-  className: z.string().nullable(),
-  specId: z.number().int().nullable(),
-  specName: z.string().nullable(),
-});
-export const strategyTaskPeopleSchema = z.object({
-  executor: strategyTaskPersonSchema.nullable(),
-  fallback: strategyTaskPersonSchema.nullable(),
-  target: strategyTaskPersonSchema.nullable(),
-});
-
-export const strategyTaskDtoSchema = strategyTaskInputSchema.extend({
-  executorSlotKey: z.string().nullable(),
-  executorSignupId: idSchema.nullable().optional(),
-  fallbackSignupId: idSchema.nullable().optional(),
-  targetSignupId: idSchema.nullable().optional(),
-  people: strategyTaskPeopleSchema.nullable().optional(),
-  id: idSchema,
-  taskTypeCode: z.string(),
-  taskTypeLabel: z.string(),
-  encounterSpellName: z.string().nullable(),
-  playerSpellName: z.string().nullable(),
-});
 export const strategyTaskCatalogSchema = z.object({
   taskTypes: z.array(z.object({ id: z.number().int(), code: z.string(), label: z.string(), isBuiltIn: z.boolean() })),
   spells: z.array(
@@ -1353,8 +1155,347 @@ export const strategyTaskCatalogSchema = z.object({
     }),
   ),
 });
-export const strategyTaskTypeSchema = z.object({ id: z.number().int(), code: z.string(), label: z.string() });
-export const strategyTaskTypeCreateResultSchema = strategyTaskTypeSchema;
+/** 新版 Boss 预案内容项类型，与旧版本化任务契约并行兼容。 */
+export const bossStrategyItemKindSchema = z.enum(["POSITIONING", "ASSIGNMENT", "SEQUENCE", "TIMELINE"]);
+export const bossStrategyItemDtoSchema = z.object({
+  id: idSchema,
+  strategyId: idSchema,
+  kind: bossStrategyItemKindSchema,
+  orderIndex: z.number().int().min(0),
+  label: z.string(),
+  description: z.string().nullable(),
+  config: z.record(z.string(), z.unknown()).nullable(),
+  taskType: z.object({ id: z.number().int(), code: z.string(), label: z.string() }).nullable(),
+  encounterSection: z
+    .object({
+      id: z.number().int(),
+      title: z.string().nullable(),
+      icon: z.string().nullable(),
+      spellId: z.number().int().nullable(),
+      spellName: z.string().nullable(),
+    })
+    .nullable(),
+  playerSpell: z
+    .object({
+      spellId: z.number().int(),
+      name: z.string(),
+      icon: z.string().nullable(),
+    })
+    .nullable(),
+  archivedAt: isoDateTimeSchema.nullable(),
+});
+export const bossStrategyForBossSchema = z.array(
+  z.object({
+    id: idSchema,
+    bossId: idSchema,
+    name: z.string(),
+    description: z.string().nullable(),
+    isDefault: z.boolean(),
+    items: z.array(bossStrategyItemDtoSchema),
+  }),
+);
+export const bossStrategiesByRaidSchema = z.array(
+  z.object({ bossId: idSchema, strategies: bossStrategyForBossSchema }),
+);
+export const bossStrategyManagementSchema = z.array(
+  z.object({
+    id: idSchema,
+    bossId: idSchema,
+    bossName: z.string(),
+    bossIcon: z.string().nullable(),
+    raidId: idSchema,
+    raidName: z.string(),
+    raidIcon: z.string().nullable(),
+    name: z.string(),
+    description: z.string().nullable(),
+    status: z.enum(["ACTIVE", "ARCHIVED"]),
+    isDefault: z.boolean(),
+    items: z.array(bossStrategyItemDtoSchema),
+  }),
+);
+const strategyItemInputFields = {
+  orderIndex: z.number().int().min(0).max(1000),
+  label: z.string().trim().min(1).max(128),
+  description: z.string().trim().max(20_000).nullable().optional(),
+  encounterSectionId: z.number().int().positive().nullable().optional(),
+  playerSpellId: z.number().int().positive().nullable().optional(),
+};
+export const bossStrategyItemInputSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    ...strategyItemInputFields,
+    kind: z.literal("POSITIONING"),
+    taskTypeId: z.number().int().positive().nullable().optional(),
+    config: z.record(z.string(), z.unknown()).nullable().optional(),
+  }),
+  z.strictObject({
+    ...strategyItemInputFields,
+    kind: z.enum(["ASSIGNMENT", "SEQUENCE", "TIMELINE"]),
+    taskTypeId: z.number().int().positive(),
+  }),
+]);
+export type BossStrategyItemInput = z.infer<typeof bossStrategyItemInputSchema>;
+export const bossStrategyCreateInputSchema = z.object({
+  name: z.string().trim().min(1).max(128),
+  description: z.string().trim().max(20_000).nullable().optional(),
+});
+export type BossStrategyCreateInput = z.infer<typeof bossStrategyCreateInputSchema>;
+export const bossStrategyDtoSchema = z.object({
+  id: idSchema,
+  bossId: idSchema,
+  name: z.string(),
+  description: z.string().nullable(),
+  status: z.enum(["ACTIVE", "ARCHIVED"]),
+  createdAt: isoDateTimeSchema,
+});
+export const bossStrategyUpdateInputSchema = bossStrategyCreateInputSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, "至少提供一个需要更新的字段");
+export type BossStrategyUpdateInput = z.infer<typeof bossStrategyUpdateInputSchema>;
+export const bossStrategyStatusInputSchema = z.object({ status: z.enum(["ACTIVE", "ARCHIVED"]) });
+export type BossStrategyStatusInput = z.infer<typeof bossStrategyStatusInputSchema>;
+export const bossStrategyStatusDtoSchema = z.object({ id: idSchema, status: z.enum(["ACTIVE", "ARCHIVED"]) });
+export const bossStrategyDefaultInputSchema = z.object({ strategyId: idSchema.nullable() });
+export type BossStrategyDefaultInput = z.infer<typeof bossStrategyDefaultInputSchema>;
+export const bossStrategyDefaultDtoSchema = z.object({ bossId: idSchema, strategyId: idSchema.nullable() });
+export const bossStrategyItemArchivedDtoSchema = z.object({ id: idSchema, archivedAt: isoDateTimeSchema });
+const tiptapNoteMarkSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("bold") }),
+  z.strictObject({ type: z.literal("italic") }),
+  z.strictObject({ type: z.literal("strike") }),
+  z.strictObject({ type: z.literal("underline") }),
+  z.strictObject({ type: z.literal("code") }),
+  z.strictObject({
+    type: z.literal("link"),
+    attrs: z.strictObject({
+      href: z.url().refine((value) => value.startsWith("https://"), "笔记链接必须使用 HTTPS"),
+      target: z.enum(["_blank", "_self"]).nullable().optional(),
+      rel: z.string().max(128).nullable().optional(),
+      class: z.string().max(128).nullable().optional(),
+      title: z.string().max(255).nullable().optional(),
+    }),
+  }),
+]);
+const tiptapInlineTextSchema = z.strictObject({
+  type: z.literal("text"),
+  text: z.string().max(20_000),
+  marks: z.array(tiptapNoteMarkSchema).max(10).optional(),
+});
+const tiptapHardBreakSchema = z.strictObject({
+  type: z.literal("hardBreak"),
+  marks: z.array(tiptapNoteMarkSchema).max(10).optional(),
+});
+const tiptapInlineSchema = z.union([tiptapInlineTextSchema, tiptapHardBreakSchema]);
+const tiptapParagraphSchema = z.strictObject({
+  type: z.literal("paragraph"),
+  content: z.array(tiptapInlineSchema).optional(),
+});
+const tiptapHeadingSchema = z.strictObject({
+  type: z.literal("heading"),
+  attrs: z.strictObject({ level: z.number().int().min(1).max(3) }),
+  content: z.array(tiptapInlineSchema).optional(),
+});
+let tiptapBlockSchema: z.ZodTypeAny;
+const tiptapListItemSchema = z.strictObject({
+  type: z.literal("listItem"),
+  content: z
+    .array(z.lazy(() => tiptapBlockSchema))
+    .min(1)
+    .max(20),
+});
+const tiptapBulletListSchema = z.strictObject({
+  type: z.literal("bulletList"),
+  content: z.array(tiptapListItemSchema).min(1).max(200),
+});
+const tiptapOrderedListSchema = z.strictObject({
+  type: z.literal("orderedList"),
+  attrs: z
+    .strictObject({
+      start: z.number().int().positive().optional(),
+      type: z.enum(["1", "a", "A", "i", "I"]).nullable().optional(),
+    })
+    .optional(),
+  content: z.array(tiptapListItemSchema).min(1).max(200),
+});
+const tiptapBlockquoteSchema = z.strictObject({
+  type: z.literal("blockquote"),
+  content: z
+    .array(z.lazy(() => tiptapBlockSchema))
+    .min(1)
+    .max(50),
+});
+const tiptapHorizontalRuleSchema = z.strictObject({ type: z.literal("horizontalRule") });
+tiptapBlockSchema = z.lazy(() =>
+  z.union([
+    tiptapParagraphSchema,
+    tiptapHeadingSchema,
+    tiptapListItemSchema,
+    tiptapBulletListSchema,
+    tiptapOrderedListSchema,
+    tiptapBlockquoteSchema,
+    tiptapHorizontalRuleSchema,
+  ]),
+);
+const tiptapNoteDocumentObjectSchema = z
+  .strictObject({
+    type: z.literal("doc"),
+    content: z.array(tiptapBlockSchema).max(500),
+  })
+  .superRefine((document, context) => {
+    if (JSON.stringify(document).length > 200_000) {
+      context.addIssue({ code: "custom", path: [], message: "笔记内容不能超过 200 KB" });
+    }
+  });
+export const tiptapNoteDocumentSchema = z.preprocess((value, context) => {
+  if (typeof value !== "object" || value === null) return value;
+  const stack: Array<{ value: unknown; depth: number }> = [{ value, depth: 0 }];
+  let visited = 0;
+  while (stack.length) {
+    const current = stack.pop();
+    if (!current) continue;
+    visited += 1;
+    if (visited > 5_000) {
+      context.addIssue({ code: "custom", message: "笔记节点数量超出限制" });
+      return z.NEVER;
+    }
+    if (current.depth > 32) {
+      context.addIssue({ code: "custom", message: "笔记结构嵌套过深" });
+      return z.NEVER;
+    }
+    if (typeof current.value === "object" && current.value !== null) {
+      for (const child of Object.values(current.value)) stack.push({ value: child, depth: current.depth + 1 });
+    }
+  }
+  if (JSON.stringify(value).length > 200_000) {
+    context.addIssue({ code: "custom", message: "笔记内容不能超过 200 KB" });
+    return z.NEVER;
+  }
+  return value;
+}, tiptapNoteDocumentObjectSchema);
+export type TiptapNoteDocument = z.infer<typeof tiptapNoteDocumentSchema>;
+export const emptyTiptapNoteDocument = { type: "doc", content: [{ type: "paragraph" }] } as const;
+export const activityTacticEntryInputSchema = z.strictObject({
+  signupId: idSchema,
+  orderIndex: z.number().int().min(0).max(500),
+  offsetMs: z.number().int().min(0).max(86_400_000).default(0),
+  windowMs: z.number().int().min(0).max(86_400_000).nullable().optional(),
+  phaseLabel: z.string().trim().max(64).nullable().optional(),
+  occurrence: z.number().int().min(0).max(65535).default(0),
+  reminderMs: z.number().int().min(0).max(86_400_000).nullable().optional(),
+});
+export const activityTacticExecutionSaveSchema = z.strictObject({
+  revision: z.number().int().min(0),
+  notes: z.string().max(20_000).nullable(),
+  entries: z.array(activityTacticEntryInputSchema).max(200),
+});
+export type ActivityTacticExecutionSaveInput = z.infer<typeof activityTacticExecutionSaveSchema>;
+export const activityTacticEntrySchema = activityTacticEntryInputSchema.extend({
+  id: idSchema,
+  member: z.object({
+    id: idSchema,
+    name: z.string(),
+    guildNickname: z.string().nullable(),
+    avatar: z.string().nullable(),
+  }),
+  character: z.object({
+    id: idSchema,
+    name: z.string(),
+    serverName: z.string(),
+    classId: z.number().int(),
+    specId: z.number().int().nullable(),
+    specName: z.string().nullable(),
+  }),
+});
+export const activityTacticExecutionSchema = z.object({
+  id: idSchema.nullable(),
+  strategyItemId: idSchema,
+  revision: z.number().int().min(0),
+  notes: z.string().nullable(),
+  updatedAt: isoDateTimeSchema.nullable(),
+  entries: z.array(activityTacticEntrySchema),
+});
+export const activityBossNoteSchema = z.object({
+  id: idSchema.nullable(),
+  content: tiptapNoteDocumentSchema,
+  revision: z.number().int().min(0),
+  updatedAt: isoDateTimeSchema.nullable(),
+  updatedBy: z.object({ id: idSchema, name: z.string(), guildNickname: z.string().nullable() }).nullable(),
+  draft: z
+    .object({
+      content: tiptapNoteDocumentSchema,
+      draftRevision: z.number().int().positive(),
+      baseNoteRevision: z.number().int().min(0),
+      updatedAt: isoDateTimeSchema,
+    })
+    .nullable(),
+});
+export const activityBossNoteDraftSaveSchema = z.object({
+  baseNoteRevision: z.number().int().min(0),
+  draftRevision: z.number().int().min(0),
+  content: tiptapNoteDocumentSchema,
+});
+export type ActivityBossNoteDraftSaveInput = z.infer<typeof activityBossNoteDraftSaveSchema>;
+export const activityBossNoteDraftSaveResultSchema = z.object({
+  draftRevision: z.number().int().positive(),
+  updatedAt: isoDateTimeSchema,
+});
+export const activityBossNoteCommitSchema = z.object({
+  baseNoteRevision: z.number().int().min(0),
+  draftRevision: z.number().int().positive(),
+});
+export type ActivityBossNoteCommitInput = z.infer<typeof activityBossNoteCommitSchema>;
+export const activityBossNoteCommitResultSchema = z.object({
+  revision: z.number().int().positive(),
+  updatedAt: isoDateTimeSchema,
+});
+export const activityTacticTargetSchema = z.object({
+  targetId: idSchema,
+  bossId: idSchema,
+  bossName: z.string(),
+  strategyId: idSchema.nullable(),
+  strategyName: z.string().nullable(),
+  strategyStatus: z.enum(["ACTIVE", "ARCHIVED"]).nullable(),
+  items: z.array(bossStrategyItemDtoSchema.extend({ execution: activityTacticExecutionSchema.nullable() })),
+  note: activityBossNoteSchema,
+});
+export const activityTacticTargetListSchema = z.array(activityTacticTargetSchema);
+export const activityBossNoteDraftDeleteResultSchema = z.object({ deleted: z.boolean() });
+export const activityBossNoteDraftDeleteSchema = z.object({ draftRevision: z.number().int().positive() });
+export type ActivityBossNoteDraftDeleteInput = z.infer<typeof activityBossNoteDraftDeleteSchema>;
+export const bossMechanicSearchQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type BossMechanicSearchQuery = z.infer<typeof bossMechanicSearchQuerySchema>;
+export const bossMechanicSearchResultSchema = z.array(
+  z.object({
+    id: z.number().int(),
+    title: z.string().nullable(),
+    bodyText: z.string().nullable(),
+    icon: z.string().nullable(),
+    spellId: z.number().int().nullable(),
+    spellName: z.string().nullable(),
+    parentSectionId: z.number().int(),
+    orderIndex: z.number().int(),
+  }),
+);
+export const gameSpellSearchQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  sourceType: z.enum(["ENCOUNTER", "PLAYER", "UNCLASSIFIED"]).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type GameSpellSearchQuery = z.infer<typeof gameSpellSearchQuerySchema>;
+export const gameSpellSearchResultSchema = z.array(
+  z.object({
+    id: z.number().int(),
+    spellId: z.number().int().nullable(),
+    name: z.string(),
+    nameSubtext: z.string().nullable(),
+    description: z.string().nullable(),
+    sourceType: z.enum(["ENCOUNTER", "PLAYER", "UNCLASSIFIED"]),
+    icon: z.string().nullable(),
+  }),
+);
+
 export const positioningColorSchema = z.enum(["red", "orange", "yellow", "green", "blue", "purple", "white", "black"]);
 export const positioningShapeSchema = z.discriminatedUnion("type", [
   z.object({
@@ -1424,21 +1565,7 @@ export const positioningCanvasSchema = z.object({
   imageUrl: z.string().url().max(1024).nullable(),
   shapes: z.array(positioningShapeSchema).max(200),
 });
-export const activityStrategyPositioningSaveSchema = z.object({
-  revision: z.number().int().min(1),
-  blockId: idSchema.nullable().optional(),
-  canvas: positioningCanvasSchema,
-});
-export type PositioningCanvas = z.infer<typeof positioningCanvasSchema>;
-
-export const gameSpellSchema = z.object({
-  id: z.number().int(),
-  name: z.string(),
-  sourceType: z.enum(["ENCOUNTER", "PLAYER"]),
-});
-export const gameSpellStatusSchema = z.object({ isActive: z.boolean() });
-export const gameSpellStatusResultSchema = z.object({ id: z.number().int(), isActive: z.boolean() });
-
+export const raidDifficultySchema = z.enum(["HEROIC", "MYTHIC"]);
 export const raidProgressPlanListSchema = z.array(
   z.object({
     id: idSchema,
@@ -1476,245 +1603,7 @@ export const raidProgressPlanListSchema = z.array(
     ),
   }),
 );
-export const raidProgressPlanCreateResultSchema = z.object({ id: idSchema, name: z.string() });
 export const raidEpicTimelineSchema = raidProgressPlanListSchema.element.nullable();
-export const publishedRaidStrategySchema = z.array(
-  z.object({
-    id: idSchema,
-    bossId: idSchema,
-    bossName: z.string(),
-    name: z.string(),
-    description: z.string().nullable(),
-    isDefault: z.boolean(),
-    versions: z.array(
-      z.object({ id: idSchema, versionNo: z.number().int(), publishedAt: isoDateTimeSchema.nullable() }),
-    ),
-  }),
-);
-export const strategyVersionDtoSchema = z.object({
-  id: idSchema,
-  strategyId: idSchema,
-  contentMode: z.enum(["LEGACY", "REQUIREMENTS"]).default("LEGACY"),
-  strategyName: z.string(),
-  bossId: idSchema,
-  bossName: z.string(),
-  versionNo: z.number().int(),
-  status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
-  changeSummary: z.string().nullable(),
-  createdAt: isoDateTimeSchema,
-  publishedAt: isoDateTimeSchema.nullable(),
-  blocks: z.array(
-    z.object({
-      id: idSchema,
-      type: z.string(),
-      title: z.string(),
-      orderIndex: z.number().int(),
-      config: z.record(z.string(), z.unknown()).nullable(),
-      markdown: z.string().nullable(),
-    }),
-  ),
-  slots: z.array(
-    z.object({
-      id: idSchema,
-      slotKey: z.string(),
-      label: z.string(),
-      roleConstraint: z.number().int().nullable(),
-      isRequired: z.boolean(),
-      orderIndex: z.number().int(),
-    }),
-  ),
-  tasks: z.array(z.lazy(() => strategyTaskDtoSchema)),
-  items: z.array(strategyPresetItemSchema),
-});
-export const activityRaidSnapshotsSchema = z.array(
-  z.object({
-    targetId: idSchema,
-    bossId: idSchema,
-    bossName: z.string(),
-    orderIndex: z.number().int(),
-    strategyName: z.string(),
-    sourceVersionId: idSchema.nullable(),
-    snapshot: z
-      .object({
-        id: idSchema,
-        status: z.enum(["EDITING", "LOCKED"]),
-        revision: z.number().int().min(1),
-        lockedAt: isoDateTimeSchema.nullable(),
-        blocks: z.array(
-          z.object({
-            id: idSchema,
-            type: z.string(),
-            title: z.string(),
-            orderIndex: z.number().int(),
-            config: z.record(z.string(), z.unknown()).nullable(),
-            markdown: z.string().nullable(),
-          }),
-        ),
-        slots: z.array(
-          z.object({
-            slotKey: z.string(),
-            label: z.string(),
-            groupNo: z.number().int().min(1).max(8).nullable(),
-            positionNo: z.number().int().min(1).max(5).nullable(),
-            signupId: idSchema.nullable(),
-            userName: z.string().nullable(),
-            characterName: z.string().nullable(),
-            realmName: z.string().nullable(),
-            classId: z.number().int().nullable(),
-            className: z.string().nullable(),
-            specName: z.string().nullable(),
-          }),
-        ),
-      })
-      .nullable(),
-  }),
-);
-export const activityStrategySnapshotSchema = z.object({
-  targetId: idSchema,
-  bossId: idSchema,
-  bossName: z.string(),
-  orderIndex: z.number().int(),
-  strategyName: z.string(),
-  sourceVersionId: idSchema.nullable(),
-  snapshot: z
-    .object({
-      id: idSchema,
-      status: z.enum(["EDITING", "LOCKED"]),
-      revision: z.number().int().min(1),
-      lockedAt: isoDateTimeSchema.nullable(),
-      blocks: z.array(
-        z.object({
-          id: idSchema,
-          type: z.string(),
-          title: z.string(),
-          orderIndex: z.number().int(),
-          config: z.record(z.string(), z.unknown()).nullable(),
-          markdown: z.string().nullable(),
-        }),
-      ),
-      slots: z.array(
-        z.object({
-          slotKey: z.string(),
-          label: z.string(),
-          groupNo: z.number().int().min(1).max(8).nullable(),
-          positionNo: z.number().int().min(1).max(5).nullable(),
-          signupId: idSchema.nullable(),
-          userName: z.string().nullable(),
-          characterName: z.string().nullable(),
-          realmName: z.string().nullable(),
-          classId: z.number().int().nullable(),
-          className: z.string().nullable(),
-          specName: z.string().nullable(),
-        }),
-      ),
-    })
-    .nullable(),
-});
-export const activityStrategySnapshotsSchema = z.array(activityStrategySnapshotSchema);
-export const activitySnapshotBlockSchema = z.object({
-  id: idSchema,
-  type: z.string(),
-  title: z.string(),
-  orderIndex: z.number().int(),
-  config: z.record(z.string(), z.unknown()).nullable(),
-  markdown: z.string().nullable(),
-});
-export const activitySnapshotSlotSchema = z.object({
-  slotKey: z.string(),
-  label: z.string(),
-  groupNo: z.number().int().min(1).max(8).nullable(),
-  positionNo: z.number().int().min(1).max(5).nullable(),
-  signupId: idSchema.nullable(),
-  userName: z.string().nullable(),
-  characterName: z.string().nullable(),
-  realmName: z.string().nullable(),
-  classId: z.number().int().nullable(),
-  className: z.string().nullable(),
-  specName: z.string().nullable(),
-});
-export const activitySnapshotTaskSchema = z.object({
-  id: idSchema,
-  executorSignupId: idSchema.nullable(),
-  fallbackSignupId: idSchema.nullable(),
-  targetSignupId: idSchema.nullable(),
-  people: strategyTaskPeopleSchema.nullable(),
-  taskTypeId: z.number().int(),
-  taskTypeCode: z.string(),
-  taskTypeLabel: z.string(),
-  kind: z.enum(["SEQUENCE", "TIMELINE"]),
-  orderIndex: z.number().int(),
-  label: z.string(),
-  encounterSpellId: z.number().int().nullable(),
-  encounterSpellName: z.string().nullable(),
-  playerSpellId: z.number().int().nullable(),
-  playerSpellName: z.string().nullable(),
-  executorSlotKey: z.string().nullable(),
-  targetSlotKey: z.string().nullable(),
-  fallbackSlotKey: z.string().nullable(),
-  notes: z.string().nullable(),
-  repeatRule: z.string().nullable(),
-  offsetMs: z.number().int().nullable(),
-  windowMs: z.number().int().nullable(),
-  phaseLabel: z.string().nullable(),
-  occurrence: z.number().int().nullable(),
-  reminderMs: z.number().int().nullable(),
-});
-export const activityTacticSnapshotSchema = z.object({
-  targetId: idSchema,
-  bossId: idSchema,
-  bossName: z.string(),
-  orderIndex: z.number().int(),
-  strategyName: z.string(),
-  sourceVersionId: idSchema.nullable(),
-  snapshot: z
-    .object({
-      id: idSchema,
-      status: z.enum(["EDITING", "LOCKED"]),
-      revision: z.number().int().min(1),
-      assignmentMode: z.string(),
-      lockedAt: isoDateTimeSchema.nullable(),
-      tasks: z.array(activitySnapshotTaskSchema),
-      blocks: z.array(activitySnapshotBlockSchema),
-      slots: z.array(activitySnapshotSlotSchema),
-    })
-    .nullable(),
-});
-export const activityTacticSnapshotListSchema = z.array(activityTacticSnapshotSchema);
-export const activitySnapshotSaveResultSchema = z.object({
-  snapshotId: idSchema,
-  revision: z.number().int().positive(),
-  updated: z.literal(true).optional(),
-});
-export const activityStrategyAssignmentsSchema = z
-  .object({
-    revision: z.number().int().min(1),
-    teamAssignments: z
-      .array(
-        z.object({
-          groupNo: z.number().int().min(1).max(8),
-          positionNo: z.number().int().min(1).max(5),
-          signupId: idSchema,
-        }),
-      )
-      .max(40),
-    slotBindings: z.array(z.object({ slotKey: z.string().trim().min(1).max(64), signupId: idSchema })).max(200),
-  })
-  .superRefine((value, context) => {
-    const positions = value.teamAssignments.map(({ groupNo, positionNo }) => `${groupNo}:${positionNo}`);
-    if (new Set(positions).size !== positions.length) {
-      context.addIssue({ code: "custom", path: ["teamAssignments"], message: "团队位置不能重复" });
-    }
-    const teamSignupIds = value.teamAssignments.map(({ signupId }) => signupId);
-    if (new Set(teamSignupIds).size !== teamSignupIds.length) {
-      context.addIssue({ code: "custom", path: ["teamAssignments"], message: "同一报名不能重复占据多个团队位置" });
-    }
-    const slotKeys = value.slotBindings.map(({ slotKey }) => slotKey);
-    if (new Set(slotKeys).size !== slotKeys.length) {
-      context.addIssue({ code: "custom", path: ["slotBindings"], message: "战术槽位不能重复" });
-    }
-  });
-export type ActivityStrategyAssignmentsInput = z.infer<typeof activityStrategyAssignmentsSchema>;
-
 // Backend API contracts not yet consumed by the web client are kept in this
 // shared package so both applications continue to use a single schema source.
 export const createRaidActivitySchema = createActivitySchema;
@@ -1723,100 +1612,6 @@ export type RosterUpdateInput = z.infer<typeof rosterUpdateSchema>;
 export type WclGuildProgressSetting = z.infer<typeof wclGuildProgressSettingSchema>;
 export type RaidProgressPlanList = z.infer<typeof raidProgressPlanListSchema>;
 export type RaidProgressPlan = RaidProgressPlanList[number];
-export const raidPlanCreateSchema = z.object({
-  raidId: idSchema,
-  difficulty: raidDifficultySchema,
-  season: z.string().trim().min(1).max(32),
-  name: z.string().trim().min(2).max(128),
-});
-export const raidBossManualOverrideSchema = z.object({
-  status: z.enum(["NOT_STARTED", "PROGRESSING", "DEFEATED"]).nullable(),
-  bestPercent: z.number().min(0).max(100).nullable(),
-  firstKillAt: isoDateTimeSchema.nullable(),
-  lastKillAt: isoDateTimeSchema.nullable(),
-  reason: z.string().trim().max(255).nullable(),
-});
-export const raidTargetCreateSchema = z.object({
-  bossId: idSchema,
-  orderIndex: z.number().int().min(0).max(100),
-  targetCount: z.number().int().min(1).max(100).nullable().optional(),
-  strategyVersionId: idSchema.nullable(),
-});
-export const raidActivityInputSchema = z
-  .object({
-    progressPlanId: idSchema,
-    mode: z.enum(["PROGRESSION", "FARM"]),
-    targets: z.array(raidTargetCreateSchema).min(1).max(20),
-  })
-  .superRefine((value, context) => {
-    if (new Set(value.targets.map((target) => target.bossId)).size !== value.targets.length) {
-      context.addIssue({ code: "custom", path: ["targets"], message: "活动目标 Boss 不能重复" });
-    }
-  });
-
-export const bossStrategyCreateSchema = z.object({
-  bossId: idSchema,
-  name: z.string().trim().min(2).max(128),
-  description: z.string().trim().max(500).nullable().optional(),
-});
-export const createStrategyInputSchema = bossStrategyCreateSchema;
-export const bossStrategyUpdateSchema = z.object({
-  name: z.string().trim().min(2).max(128),
-  description: z.string().trim().max(500).nullable(),
-});
-export const bossStrategyManagementListSchema = z.array(
-  z.object({
-    id: idSchema,
-    bossId: idSchema,
-    bossName: z.string(),
-    raidId: idSchema,
-    raidName: z.string(),
-    name: z.string(),
-    description: z.string().nullable(),
-    status: z.enum(["ACTIVE", "ARCHIVED"]),
-    isDefault: z.boolean(),
-    versions: z.array(
-      z.object({
-        id: idSchema,
-        versionNo: z.number().int(),
-        status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
-        changeSummary: z.string().nullable(),
-        createdAt: isoDateTimeSchema,
-        publishedAt: isoDateTimeSchema.nullable(),
-        createdByName: z.string(),
-        publishedByName: z.string().nullable(),
-      }),
-    ),
-  }),
-);
-export const bossStrategyCreateResultSchema = z.object({
-  id: idSchema,
-  name: z.string(),
-  draftVersionId: idSchema.nullable(),
-});
-export const bossStrategyUpdateResultSchema = z.object({
-  id: idSchema,
-  name: z.string(),
-  description: z.string().nullable(),
-});
-export const bossStrategyDefaultResultSchema = z.object({
-  strategyId: idSchema,
-  bossId: idSchema,
-  defaultStrategyId: idSchema.nullable(),
-});
-export const bossStrategyVersionCreateResultSchema = z.object({ id: idSchema, versionNo: z.number().int() });
-export const bossStrategyVersionPublishResultSchema = z.object({
-  id: idSchema,
-  versionNo: z.number().int(),
-  status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
-});
-export const strategyVersionPublishSchema = z.object({ makeDefault: z.boolean().optional() });
-export const bossStrategyStatusResultSchema = z.object({ id: idSchema, status: z.enum(["ACTIVE", "ARCHIVED"]) });
-export const raidSnapshotSaveResultSchema = z.object({
-  snapshotId: idSchema,
-  revision: z.number().int().positive(),
-  updated: z.literal(true).optional(),
-});
 export const raidProgressSyncEnqueueResultSchema = z.object({ jobId: z.string(), followUpJobIds: z.array(z.string()) });
 export const raidProgressSyncStatusSchema = z.object({
   jobId: z.string(),
@@ -1825,9 +1620,6 @@ export const raidProgressSyncStatusSchema = z.object({
   result: z.unknown().nullable(),
   failedReason: z.string().nullable(),
 });
-export const strategyMutationResultSchema = z.object({ id: idSchema }).passthrough();
-export const strategyStatusResultSchema = z.object({ id: idSchema, status: z.string() });
-
 export const publicProgressSchema = z.object({
   source: z.literal("WCL"),
   region: z.literal("CN"),

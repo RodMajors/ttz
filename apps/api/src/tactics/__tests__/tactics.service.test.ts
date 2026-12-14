@@ -1,0 +1,769 @@
+import { emptyTiptapNoteDocument, tiptapNoteDocumentSchema } from "@ttz/contracts";
+import { describe, expect, it, vi } from "vitest";
+import type { AuthUser } from "../../auth/auth.types";
+import type { PrismaService } from "../../database/prisma.service";
+import { TacticsService } from "../tactics.service";
+
+describe("TacticsService", () => {
+  it("omits unclassified imported spells from the strategy-edit catalog", async () => {
+    const spellFindMany = vi.fn().mockResolvedValue([
+      {
+        id: 1,
+        spellId: 10,
+        name: "机制",
+        sourceType: "ENCOUNTER",
+        classId: null,
+        specId: null,
+        icon: null,
+        dataSource: null,
+        isActive: true,
+      },
+      {
+        id: 2,
+        spellId: 11,
+        name: "玩家技能",
+        sourceType: "PLAYER",
+        classId: 2,
+        specId: null,
+        icon: null,
+        dataSource: null,
+        isActive: true,
+      },
+    ]);
+    const prisma = {
+      strategyTaskType: { findMany: vi.fn().mockResolvedValue([]) },
+      gameSpell: { findMany: spellFindMany },
+    } as unknown as PrismaService;
+
+    const result = await new TacticsService(prisma).getTaskCatalog();
+
+    expect(result.spells.map((spell) => spell.sourceType)).toEqual(["ENCOUNTER", "PLAYER"]);
+    expect(spellFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { isActive: true, sourceType: { in: ["ENCOUNTER", "PLAYER"] } } }),
+    );
+  });
+
+  it("accepts the supported TipTap subset and rejects HTML, images and insecure links", () => {
+    expect(
+      tiptapNoteDocumentSchema.safeParse({
+        type: "doc",
+        content: [
+          {
+            type: "heading",
+            attrs: { level: 2 },
+            content: [{ type: "text", text: "阶段二", marks: [{ type: "bold" }] }],
+          },
+          { type: "paragraph", content: [{ type: "text", text: "机制说明" }] },
+          {
+            type: "bulletList",
+            content: [
+              { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "分散" }] }] },
+            ],
+          },
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "资料", marks: [{ type: "link", attrs: { href: "https://example.org" } }] },
+            ],
+          },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(
+      tiptapNoteDocumentSchema.safeParse({
+        type: "doc",
+        content: [{ type: "image", attrs: { src: "https://example.org/a.png" } }],
+      }).success,
+    ).toBe(false);
+    expect(
+      tiptapNoteDocumentSchema.safeParse({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] }],
+          },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      tiptapNoteDocumentSchema.safeParse({ type: "doc", content: [{ type: "html", attrs: { html: "<img src=x>" } }] })
+        .success,
+    ).toBe(false);
+  });
+
+  it("returns active Boss strategies with current definition items", async () => {
+    const bossStrategyFindMany = vi.fn().mockResolvedValue([
+      {
+        id: 12n,
+        bossId: 4n,
+        name: "团队打法",
+        description: null,
+        definitionItems: [
+          {
+            id: 20n,
+            strategyId: 12n,
+            kind: "ASSIGNMENT",
+            orderIndex: 1,
+            label: "打断分配",
+            description: "第一轮",
+            config: null,
+            archivedAt: null,
+            taskType: { id: 2, code: "INTERRUPT", label: "打断" },
+            encounterSection: {
+              id: 300,
+              title: "暗影爆发",
+              iconAssetKey: "Interface/Icons/Spell_Shadow.png",
+              spellId: 500,
+              spell: { name: "暗影爆发" },
+            },
+            playerSpell: {
+              spellId: 600,
+              name: "法术反制",
+              icon: null,
+              iconAssetKey: "Interface/Icons/Spell_Frost.png",
+            },
+          },
+        ],
+      },
+    ]);
+    const prisma = {
+      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n, defaultStrategyId: 12n }) },
+      bossStrategy: { findMany: bossStrategyFindMany },
+    } as unknown as PrismaService;
+    process.env.ASSET_BASE_URL = "https://assets.example.test";
+
+    const result = await new TacticsService(prisma).listStrategiesForBoss(4n);
+
+    expect(result).toMatchObject([
+      {
+        id: "12",
+        bossId: "4",
+        isDefault: true,
+        items: [
+          {
+            id: "20",
+            kind: "ASSIGNMENT",
+            taskType: { code: "INTERRUPT" },
+            encounterSection: {
+              id: 300,
+              spellName: "暗影爆发",
+              icon: "https://assets.example.test/Interface/Icons/Spell_Shadow.png",
+            },
+            playerSpell: { spellId: 600, icon: "https://assets.example.test/Interface/Icons/Spell_Frost.png" },
+          },
+        ],
+      },
+    ]);
+    expect(bossStrategyFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { bossId: 4n, status: "ACTIVE" },
+        include: { definitionItems: expect.objectContaining({ where: { archivedAt: null } }) },
+      }),
+    );
+  });
+
+  it("returns an empty mechanism list until both a mapping and applied dataset exist", async () => {
+    const sectionFindMany = vi.fn();
+    const prisma = {
+      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n }) },
+      bossGameDataMapping: { findUnique: vi.fn().mockResolvedValue({ journalEncounterId: 300 }) },
+      gameDataSyncRun: { findFirst: vi.fn().mockResolvedValue(null) },
+      gameEncounterSection: { findMany: sectionFindMany },
+    } as unknown as PrismaService;
+
+    const result = await new TacticsService(prisma).searchBossMechanics(4n, { limit: 25 });
+
+    expect(result).toEqual([]);
+    expect(sectionFindMany).not.toHaveBeenCalled();
+  });
+
+  it("preserves build, source type and text filters while searching the spell directory", async () => {
+    const spellFindMany = vi.fn().mockResolvedValue([
+      {
+        id: 7,
+        spellId: 900,
+        name: "法术反制",
+        nameSubtext: null,
+        description: "打断目标施法",
+        sourceType: "PLAYER",
+        icon: null,
+        iconAssetKey: null,
+        variants: [{ iconAssetKey: "Interface/Icons/Spell_Frost.png" }],
+      },
+    ]);
+    const prisma = {
+      gameDataSyncRun: { findFirst: vi.fn().mockResolvedValue({ sourceBuild: "12.0.1.65432", locale: "zhCN" }) },
+      gameSpell: { findMany: spellFindMany },
+    } as unknown as PrismaService;
+
+    const result = await new TacticsService(prisma).searchSpells({ search: "反制", sourceType: "PLAYER", limit: 20 });
+
+    expect(result).toMatchObject([{ id: 7, spellId: 900, name: "法术反制" }]);
+    expect(spellFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          sourceType: "PLAYER",
+          AND: expect.arrayContaining([
+            {
+              OR: [{ sourceBuild: "12.0.1.65432", locale: "zhCN" }, { sourceBuild: null }],
+            },
+            {
+              OR: [
+                { name: { contains: "反制" } },
+                { nameSubtext: { contains: "反制" } },
+                { description: { contains: "反制" } },
+              ],
+            },
+          ]),
+        }),
+        take: 20,
+      }),
+    );
+  });
+
+  it("returns globally imported spells as unclassified without guessing they are player skills", async () => {
+    const spellFindMany = vi.fn().mockResolvedValue([
+      {
+        id: 8,
+        spellId: 901,
+        name: "无职业来源资料的法术",
+        nameSubtext: null,
+        description: null,
+        sourceType: "UNCLASSIFIED",
+        icon: null,
+        iconAssetKey: null,
+        variants: [],
+      },
+    ]);
+    const prisma = {
+      gameDataSyncRun: { findFirst: vi.fn().mockResolvedValue({ sourceBuild: "12.0.1.65432", locale: "zhCN" }) },
+      gameSpell: { findMany: spellFindMany },
+    } as unknown as PrismaService;
+
+    const result = await new TacticsService(prisma).searchSpells({ sourceType: "UNCLASSIFIED", limit: 10 });
+
+    expect(result).toMatchObject([{ spellId: 901, sourceType: "UNCLASSIFIED" }]);
+    expect(spellFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ sourceType: "UNCLASSIFIED" }) }),
+    );
+  });
+
+  it("creates a direct strategy without creating a legacy version", async () => {
+    const create = vi.fn().mockResolvedValue({
+      id: 10n,
+      bossId: 4n,
+      name: "分散方案",
+      description: "说明",
+      status: "ACTIVE",
+      createdAt: new Date("2026-12-10T04:00:00.000Z"),
+    });
+    const prisma = {
+      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n }) },
+      bossStrategy: { create },
+    } as unknown as PrismaService;
+
+    const result = await new TacticsService(prisma).createStrategy(4n, { name: "分散方案", description: "说明" }, 2n);
+
+    expect(result).toEqual({
+      id: "10",
+      bossId: "4",
+      name: "分散方案",
+      description: "说明",
+      status: "ACTIVE",
+      createdAt: "2026-12-10T04:00:00.000Z",
+    });
+    expect(create).toHaveBeenCalledWith({
+      data: { bossId: 4n, name: "分散方案", description: "说明", createdBy: 2n, status: "ACTIVE" },
+      select: expect.any(Object),
+    });
+  });
+
+  it("lists every new strategy and exposes archived definition items to management", async () => {
+    const strategyFindMany = vi.fn().mockResolvedValue([
+      {
+        id: 10n,
+        bossId: 4n,
+        name: "方案",
+        description: null,
+        status: "ACTIVE",
+        boss: {
+          id: 4n,
+          name: "Boss",
+          icon: "Interface/Icons/Boss.png",
+          defaultStrategyId: 10n,
+          raids: { id: 2n, name: "团本", icon: "Interface/Icons/Raid.png" },
+        },
+        definitionItems: [
+          {
+            id: 20n,
+            strategyId: 10n,
+            kind: "ASSIGNMENT",
+            orderIndex: 0,
+            label: "已归档但保留",
+            description: null,
+            config: null,
+            archivedAt: new Date("2026-12-10T01:00:00.000Z"),
+            taskType: null,
+            encounterSection: null,
+            playerSpell: null,
+          },
+        ],
+      },
+    ]);
+    const prisma = { bossStrategy: { findMany: strategyFindMany } } as unknown as PrismaService;
+    process.env.ASSET_BASE_URL = "https://assets.example.test";
+
+    const result = await new TacticsService(prisma).listStrategiesForManagement();
+
+    expect(result).toMatchObject([
+      {
+        id: "10",
+        bossId: "4",
+        raidId: "2",
+        isDefault: true,
+        items: [{ id: "20", archivedAt: "2026-12-10T01:00:00.000Z" }],
+      },
+    ]);
+    const query = strategyFindMany.mock.calls[0]?.[0];
+    expect(query?.include?.definitionItems).toBeDefined();
+    expect(query?.include?.definitionItems).not.toHaveProperty("where");
+  });
+
+  it("loads Boss strategies for a raid in one batched catalog query", async () => {
+    const bossFindMany = vi.fn().mockResolvedValue([
+      { id: 4n, defaultStrategyId: 11n },
+      { id: 5n, defaultStrategyId: null },
+    ]);
+    const strategyFindMany = vi.fn().mockResolvedValue([
+      {
+        id: 11n,
+        bossId: 4n,
+        name: "默认方案",
+        description: null,
+        definitionItems: [],
+      },
+    ]);
+    const prisma = {
+      bosses: { findMany: bossFindMany },
+      bossStrategy: { findMany: strategyFindMany },
+    } as unknown as PrismaService;
+
+    const result = await new TacticsService(prisma).listStrategiesForRaid(2n);
+
+    expect(result).toEqual([
+      {
+        bossId: "4",
+        strategies: [{ id: "11", bossId: "4", name: "默认方案", description: null, isDefault: true, items: [] }],
+      },
+      { bossId: "5", strategies: [] },
+    ]);
+    expect(strategyFindMany).toHaveBeenCalledTimes(1);
+    expect(strategyFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { bossId: { in: [4n, 5n] }, status: "ACTIVE" } }),
+    );
+  });
+
+  it("creates typed definition items without virtual participants or activity assignments", async () => {
+    const create = vi.fn().mockResolvedValue({
+      id: 20n,
+      strategyId: 10n,
+      kind: "SEQUENCE",
+      orderIndex: 0,
+      label: "第一轮打断",
+      description: null,
+      config: null,
+      taskType: { id: 2, code: "INTERRUPT", label: "打断" },
+      encounterSection: null,
+      playerSpell: null,
+      archivedAt: null,
+    });
+    const transaction = vi.fn(async (callback: (tx: unknown) => unknown) =>
+      callback({
+        bossStrategy: { findFirst: vi.fn().mockResolvedValue({ id: 10n, status: "ACTIVE" }) },
+        bossStrategyItem: { create },
+      }),
+    );
+    const prisma = {
+      bossStrategy: { findUnique: vi.fn().mockResolvedValue({ id: 10n, status: "ACTIVE" }) },
+      strategyTaskType: { findFirst: vi.fn().mockResolvedValue({ id: 2 }) },
+      $transaction: transaction,
+    } as unknown as PrismaService;
+
+    const result = await new TacticsService(prisma).createStrategyItem(10n, {
+      kind: "SEQUENCE",
+      taskTypeId: 2,
+      orderIndex: 0,
+      label: "第一轮打断",
+    });
+
+    expect(result).toMatchObject({ id: "20", strategyId: "10", kind: "SEQUENCE", taskType: { code: "INTERRUPT" } });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          strategyId: 10n,
+          kind: "SEQUENCE",
+          taskTypeId: 2,
+          label: "第一轮打断",
+        }),
+      }),
+    );
+    const createData = create.mock.calls[0]?.[0].data;
+    expect(createData).not.toHaveProperty("executorSlotKey");
+    expect(createData).not.toHaveProperty("signupId");
+  });
+
+  it("archives a strategy referenced by activities without deleting its references", async () => {
+    const strategyUpdate = vi.fn().mockResolvedValue({ id: 10n, status: "ARCHIVED" });
+    const defaultUpdate = vi.fn().mockResolvedValue({ count: 1 });
+    const transaction = vi.fn(async (callback: (tx: unknown) => unknown) =>
+      callback({
+        bosses: { updateMany: defaultUpdate },
+        bossStrategy: { update: strategyUpdate },
+      }),
+    );
+    const prisma = {
+      bossStrategy: { findUnique: vi.fn().mockResolvedValue({ id: 10n }) },
+      $transaction: transaction,
+    } as unknown as PrismaService;
+
+    await expect(new TacticsService(prisma).setStrategyActive(10n, false)).resolves.toEqual({
+      id: "10",
+      status: "ARCHIVED",
+    });
+    expect(defaultUpdate).toHaveBeenCalledWith({
+      where: { defaultStrategyId: 10n },
+      data: { defaultStrategyId: null },
+    });
+    expect(strategyUpdate).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "ARCHIVED" } }));
+  });
+
+  it("archives a referenced strategy while retaining activity references", async () => {
+    const update = vi.fn().mockResolvedValue({ id: 10n, status: "ARCHIVED" });
+    const defaultUpdate = vi.fn();
+    const transaction = vi.fn(async (callback: (tx: unknown) => unknown) =>
+      callback({
+        bosses: { updateMany: defaultUpdate },
+        bossStrategy: { update },
+      }),
+    );
+    const prisma = {
+      bossStrategy: { findUnique: vi.fn().mockResolvedValue({ id: 10n }) },
+      $transaction: transaction,
+    } as unknown as PrismaService;
+
+    await expect(new TacticsService(prisma).setStrategyActive(10n, false)).resolves.toEqual({
+      id: "10",
+      status: "ARCHIVED",
+    });
+    expect(defaultUpdate).toHaveBeenCalledWith({
+      where: { defaultStrategyId: 10n },
+      data: { defaultStrategyId: null },
+    });
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 10n }, data: { status: "ARCHIVED" } }));
+  });
+
+  it("rejects a mechanic not mapped to the strategy Boss", async () => {
+    const create = vi.fn();
+    const sectionFindFirst = vi.fn().mockResolvedValue(null);
+    const prisma = {
+      bossStrategy: { findUnique: vi.fn().mockResolvedValue({ id: 10n, status: "ACTIVE" }) },
+      strategyTaskType: { findFirst: vi.fn().mockResolvedValue({ id: 2 }) },
+      gameEncounterSection: { findFirst: sectionFindFirst },
+      bossStrategyItem: { create },
+    } as unknown as PrismaService;
+
+    await expect(
+      new TacticsService(prisma).createStrategyItem(10n, {
+        kind: "ASSIGNMENT",
+        taskTypeId: 2,
+        encounterSectionId: 999,
+        orderIndex: 0,
+        label: "打断",
+      }),
+    ).rejects.toMatchObject({ response: { code: "STRATEGY_MECHANIC_INVALID" } });
+    expect(sectionFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 999,
+          encounter: expect.any(Object),
+        }),
+      }),
+    );
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("validates positioning JSON against the canvas schema before writing", async () => {
+    const create = vi.fn();
+    const transaction = vi.fn(async (callback: (tx: unknown) => unknown) =>
+      callback({
+        bossStrategy: { findFirst: vi.fn().mockResolvedValue({ id: 10n, status: "ACTIVE" }) },
+        bossStrategyItem: { create },
+      }),
+    );
+    const prisma = {
+      bossStrategy: { findUnique: vi.fn().mockResolvedValue({ id: 10n, status: "ACTIVE" }) },
+      $transaction: transaction,
+    } as unknown as PrismaService;
+
+    await expect(
+      new TacticsService(prisma).createStrategyItem(10n, {
+        kind: "POSITIONING",
+        orderIndex: 0,
+        label: "站位",
+        config: { arbitrary: true },
+      }),
+    ).rejects.toMatchObject({ response: { code: "STRATEGY_POSITIONING_CONFIG_INVALID" } });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("prevents changing a configured strategy item's kind", async () => {
+    const itemUpdate = vi.fn();
+    const transaction = vi.fn(async (callback: (tx: unknown) => unknown) =>
+      callback({
+        bossStrategyItem: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: 20n,
+            kind: "SEQUENCE",
+            archivedAt: null,
+            strategy: { status: "ACTIVE" },
+          }),
+          update: itemUpdate,
+        },
+        activityStrategyTaskExecution: { count: vi.fn().mockResolvedValue(1) },
+      }),
+    );
+    const prisma = {
+      strategyTaskType: { findFirst: vi.fn().mockResolvedValue({ id: 2 }) },
+      $transaction: transaction,
+    } as unknown as PrismaService;
+
+    await expect(
+      new TacticsService(prisma).updateStrategyItem(10n, 20n, {
+        kind: "ASSIGNMENT",
+        taskTypeId: 2,
+        orderIndex: 0,
+        label: "改变类型",
+      }),
+    ).rejects.toMatchObject({ response: { code: "STRATEGY_ITEM_KIND_IN_USE" } });
+    expect(itemUpdate).not.toHaveBeenCalled();
+  });
+
+  it("does not allow editing a definition item while its strategy is archived", async () => {
+    const itemUpdate = vi.fn();
+    const transaction = vi.fn(async (callback: (tx: unknown) => unknown) =>
+      callback({
+        bossStrategyItem: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: 20n,
+            kind: "ASSIGNMENT",
+            archivedAt: null,
+            strategy: { status: "ARCHIVED" },
+          }),
+          update: itemUpdate,
+        },
+      }),
+    );
+    const prisma = {
+      strategyTaskType: { findFirst: vi.fn().mockResolvedValue({ id: 2 }) },
+      $transaction: transaction,
+    } as unknown as PrismaService;
+
+    await expect(
+      new TacticsService(prisma).updateStrategyItem(10n, 20n, {
+        kind: "ASSIGNMENT",
+        taskTypeId: 2,
+        orderIndex: 0,
+        label: "更新内容",
+      }),
+    ).rejects.toMatchObject({ response: { code: "STRATEGY_ARCHIVED" } });
+    expect(itemUpdate).not.toHaveBeenCalled();
+  });
+
+  it("archives and restores items through soft state without deleting the row", async () => {
+    const row = {
+      id: 20n,
+      strategyId: 10n,
+      kind: "POSITIONING",
+      orderIndex: 0,
+      label: "站位",
+      description: null,
+      config: null,
+      taskType: null,
+      encounterSection: null,
+      playerSpell: null,
+      archivedAt: null,
+    };
+    const itemUpdate = vi.fn().mockResolvedValue(row);
+    const archiveFindFirst = vi.fn().mockResolvedValue({ id: 20n, archivedAt: null, strategy: { status: "ACTIVE" } });
+    const transaction = vi.fn(async (callback: (tx: unknown) => unknown) =>
+      callback({
+        bossStrategyItem: { findFirst: archiveFindFirst, update: itemUpdate },
+        activityStrategyTaskExecution: { count: vi.fn().mockResolvedValue(0) },
+      }),
+    );
+    const findFirst = vi.fn().mockResolvedValue({ id: 20n, archivedAt: new Date(), strategy: { status: "ACTIVE" } });
+    const prisma = {
+      bossStrategyItem: { findFirst, update: itemUpdate },
+      $transaction: transaction,
+    } as unknown as PrismaService;
+    const service = new TacticsService(prisma);
+
+    const archived = await service.archiveStrategyItem(10n, 20n);
+    const restored = await service.restoreStrategyItem(10n, 20n);
+
+    expect(archived).toMatchObject({ id: "20" });
+    expect(restored).toMatchObject({ id: "20", archivedAt: null });
+    expect(itemUpdate).toHaveBeenNthCalledWith(1, { where: { id: 20n }, data: { archivedAt: expect.any(Date) } });
+    expect(itemUpdate).toHaveBeenNthCalledWith(2, {
+      where: { id: 20n },
+      data: { archivedAt: null },
+      include: expect.any(Object),
+    });
+  });
+
+  it("only permits final roster members with a character in task assignments", async () => {
+    const activityFindFirst = vi.fn().mockResolvedValue({ id: 5n });
+    const targetFindFirst = vi.fn().mockResolvedValue({ id: 7n });
+    const itemFindFirst = vi.fn().mockResolvedValue({ id: 9n, kind: "ASSIGNMENT" });
+    const signupFindMany = vi.fn().mockResolvedValue([]);
+    const transaction = vi.fn(async (callback: (tx: unknown) => unknown) =>
+      callback({
+        activity: { findFirst: activityFindFirst },
+        bossStrategy: { findFirst: vi.fn().mockResolvedValue({ id: 8n }) },
+        activityRaidTarget: { findFirst: targetFindFirst },
+        bossStrategyItem: { findFirst: itemFindFirst },
+        activitySignup: { findMany: signupFindMany },
+      }),
+    );
+    const prisma = {
+      activity: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 5n,
+          creator: 7n,
+          status: 0,
+          endAt: new Date(Date.now() + 100000),
+          rosterLockedAt: null,
+        }),
+      },
+      activityRaidTarget: { findFirst: vi.fn().mockResolvedValue({ id: 7n, strategyId: 8n }) },
+      bossStrategyItem: { findFirst: vi.fn().mockResolvedValue({ id: 9n, kind: "ASSIGNMENT", archivedAt: null }) },
+      $transaction: transaction,
+    } as unknown as PrismaService;
+
+    await expect(
+      new TacticsService(prisma).saveActivityTaskExecution(
+        5n,
+        7n,
+        9n,
+        { revision: 0, notes: null, entries: [{ signupId: "42", orderIndex: 0, offsetMs: 0, occurrence: 0 }] },
+        admin(),
+      ),
+    ).rejects.toMatchObject({ response: { code: "STRATEGY_SIGNUP_INVALID" } });
+    expect(signupFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { activityId: 5n, id: { in: [42n] }, status: 1, characterId: { not: null } } }),
+    );
+  });
+
+  it("creates an independent per-user autosave draft without publishing it", async () => {
+    const noteUpsert = vi.fn().mockResolvedValue({ id: 11n, revision: 0 });
+    const draftCreate = vi.fn().mockResolvedValue({ draftRevision: 1 });
+    const transaction = vi.fn(async (callback: (tx: unknown) => unknown) =>
+      callback({
+        activity: { findFirst: vi.fn().mockResolvedValue({ id: 5n }) },
+        activityRaidTarget: { findFirst: vi.fn().mockResolvedValue({ id: 7n }) },
+        activityBossNote: { upsert: noteUpsert },
+        activityBossNoteDraft: { findUnique: vi.fn().mockResolvedValue(null), create: draftCreate },
+      }),
+    );
+    const prisma = {
+      activity: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 5n,
+          creator: 7n,
+          status: 0,
+          endAt: new Date(Date.now() + 100000),
+          rosterLockedAt: null,
+        }),
+      },
+      $transaction: transaction,
+    } as unknown as PrismaService;
+    const document = {
+      type: "doc" as const,
+      content: [{ type: "paragraph" as const, content: [{ type: "text" as const, text: "先分散" }] }],
+    };
+
+    const result = await new TacticsService(prisma).saveActivityBossNoteDraft(
+      5n,
+      7n,
+      { baseNoteRevision: 0, draftRevision: 0, content: document },
+      admin(),
+    );
+
+    expect(result.draftRevision).toBe(1);
+    expect(noteUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { targetId: 7n },
+        create: expect.objectContaining({ revision: 0 }),
+      }),
+    );
+    expect(draftCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ noteId: 11n, userId: 7n, draftRevision: 1, baseNoteRevision: 0 }),
+      }),
+    );
+  });
+
+  it("materializes the empty official note and includes only the requesting user's draft", async () => {
+    const prisma = {
+      activity: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 5n,
+          creator: 7n,
+          status: 1,
+          endAt: new Date(Date.now() + 100000),
+          rosterLockedAt: null,
+        }),
+      },
+      activityRaidTarget: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 7n,
+            boss: { id: 4n, name: "Boss" },
+            strategy: {
+              id: 8n,
+              name: "默认打法",
+              definitionItems: [],
+            },
+          },
+        ]),
+      },
+      activityStrategyTaskExecution: { findMany: vi.fn().mockResolvedValue([]) },
+      activityBossNote: { findMany: vi.fn().mockResolvedValue([]) },
+    } as unknown as PrismaService;
+
+    const result = await new TacticsService(prisma).getActivityExecution(5n, admin());
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        targetId: "7",
+        strategyId: "8",
+        items: [],
+        note: expect.objectContaining({ id: null, revision: 0, content: emptyTiptapNoteDocument, draft: null }),
+      }),
+    ]);
+  });
+});
+
+function admin(): AuthUser {
+  return {
+    id: 7n,
+    name: "管理员",
+    wxNickname: null,
+    guildNickname: null,
+    privilege: 1,
+    isApproved: true,
+    profileComplete: true,
+    status: 1,
+  };
+}

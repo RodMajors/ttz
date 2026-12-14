@@ -79,7 +79,6 @@ describe("API OpenAPI coverage", () => {
       const attendanceRecords = document.paths["/activities/{id}/attendance"]?.get;
       const reportDetail = document.paths["/wcl-reports/{id}"]?.get;
       const planList = document.paths["/raid-progress/plans"]?.get;
-      const snapshotList = document.paths["/raid-progress/activities/{id}/snapshots"]?.get;
       const login = document.paths["/auth/wechat/code-login"]?.post;
       const healthReady = document.paths["/health/ready"]?.get;
       const attendanceOk = attendance?.responses["200"] as {
@@ -144,24 +143,7 @@ describe("API OpenAPI coverage", () => {
           },
         },
       });
-      expect(snapshotList?.responses["200"]).toMatchObject({
-        content: {
-          "application/json": {
-            schema: {
-              properties: {
-                data: {
-                  type: "array",
-                  items: {
-                    properties: {
-                      snapshot: { properties: { tasks: { type: "array" }, assignmentMode: { type: "string" } } },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      });
+      expect(document.paths["/raid-progress/activities/{id}/snapshots"]).toBeUndefined();
       expect(login?.responses["201"]).toBeDefined();
       expect(document.paths["/auth/qr-sessions"]?.post?.responses["201"]).toBeDefined();
       expect(healthReady?.security).toBeUndefined();

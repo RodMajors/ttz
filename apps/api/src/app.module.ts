@@ -15,6 +15,7 @@ import { HealthController } from "./health.controller";
 import { MembersModule } from "./members/members.module";
 import { PublicModule } from "./public/public.module";
 import { RaidProgressModule } from "./raid-progress/raid-progress.module";
+import { TacticsModule } from "./tactics/tactics.module";
 import { WarcraftLogsModule } from "./warcraft-logs/warcraft-logs.module";
 
 @Module({
@@ -29,6 +30,7 @@ import { WarcraftLogsModule } from "./warcraft-logs/warcraft-logs.module";
     WarcraftLogsModule,
     PublicModule,
     RaidProgressModule,
+    TacticsModule,
   ],
   controllers: [HealthController],
   providers: [

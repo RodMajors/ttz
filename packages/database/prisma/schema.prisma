@@ -9,38 +9,38 @@ datasource db {
 }
 
 model User {
-  id                                                                      BigInt                         @id @default(autoincrement()) @db.UnsignedBigInt
-  name                                                                    String?                        @db.VarChar(255)
-  wxNickname                                                              String?                        @map("wx_nickname") @db.VarChar(255)
-  guildNickname                                                           String?                        @map("guild_nickname") @db.VarChar(255)
-  openid                                                                  String                         @unique(map: "uk_openid") @db.VarChar(128)
-  unionid                                                                 String?                        @db.VarChar(128)
-  avatar                                                                  String?                        @db.VarChar(255)
-  privilege                                                               Int                            @default(0) @db.TinyInt
-  isApproved                                                              Int                            @default(0) @map("is_approved") @db.TinyInt
-  reviewedBy                                                              BigInt?                        @map("reviewed_by") @db.UnsignedBigInt
-  reviewedAt                                                              DateTime?                      @map("reviewed_at") @db.DateTime(0)
-  rejectReason                                                            String?                        @map("reject_reason") @db.VarChar(255)
-  remark                                                                  String?                        @db.VarChar(255)
-  status                                                                  Int                            @default(1) @db.TinyInt
-  last_login_at                                                           DateTime?                      @db.DateTime(0)
-  createdAt                                                               DateTime                       @default(now()) @map("created_at") @db.DateTime(0)
-  updatedAt                                                               DateTime                       @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  id                                                                      BigInt                          @id @default(autoincrement()) @db.UnsignedBigInt
+  name                                                                    String?                         @db.VarChar(255)
+  wxNickname                                                              String?                         @map("wx_nickname") @db.VarChar(255)
+  guildNickname                                                           String?                         @map("guild_nickname") @db.VarChar(255)
+  openid                                                                  String                          @unique(map: "uk_openid") @db.VarChar(128)
+  unionid                                                                 String?                         @db.VarChar(128)
+  avatar                                                                  String?                         @db.VarChar(255)
+  privilege                                                               Int                             @default(0) @db.TinyInt
+  isApproved                                                              Int                             @default(0) @map("is_approved") @db.TinyInt
+  reviewedBy                                                              BigInt?                         @map("reviewed_by") @db.UnsignedBigInt
+  reviewedAt                                                              DateTime?                       @map("reviewed_at") @db.DateTime(0)
+  rejectReason                                                            String?                         @map("reject_reason") @db.VarChar(255)
+  remark                                                                  String?                         @db.VarChar(255)
+  status                                                                  Int                             @default(1) @db.TinyInt
+  last_login_at                                                           DateTime?                       @db.DateTime(0)
+  createdAt                                                               DateTime                        @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt                                                               DateTime                        @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
   activities                                                              Activity[]
-  activity_signups_activity_signups_handled_byTousers                     ActivitySignup[]               @relation("activity_signups_handled_byTousers")
-  activitySignupEvents                                                    ActivitySignupEvent[]          @relation("ActivitySignupEventActor")
+  activity_signups_activity_signups_handled_byTousers                     ActivitySignup[]                @relation("activity_signups_handled_byTousers")
+  activitySignupEvents                                                    ActivitySignupEvent[]           @relation("ActivitySignupEventActor")
   signups                                                                 ActivitySignup[]
-  announcementsCreated                                                    Announcement[]                 @relation("AnnouncementCreatedBy")
-  announcementsUpdated                                                    Announcement[]                 @relation("AnnouncementUpdatedBy")
-  attendance_records_attendance_records_recorded_byTousers                AttendanceRecord[]             @relation("attendance_records_recorded_byTousers")
+  announcementsCreated                                                    Announcement[]                  @relation("AnnouncementCreatedBy")
+  announcementsUpdated                                                    Announcement[]                  @relation("AnnouncementUpdatedBy")
+  attendance_records_attendance_records_recorded_byTousers                AttendanceRecord[]              @relation("attendance_records_recorded_byTousers")
   attendanceRecords                                                       AttendanceRecord[]
   authSessions                                                            AuthSession[]
   characters                                                              Character[]
-  guild_group_members_guild_group_members_added_byTousers                 GuildGroupMember[]             @relation("guild_group_members_added_byTousers")
+  guild_group_members_guild_group_members_added_byTousers                 GuildGroupMember[]              @relation("guild_group_members_added_byTousers")
   groupMemberships                                                        GuildGroupMember[]
-  guildGroupMembershipHistory                                             GuildGroupMembershipHistory[]  @relation("GuildGroupMembershipHistoryMember")
-  addedGuildGroupMembershipHistory                                        GuildGroupMembershipHistory[]  @relation("GuildGroupMembershipHistoryAddedBy")
-  removedGuildGroupMembershipHistory                                      GuildGroupMembershipHistory[]  @relation("GuildGroupMembershipHistoryRemovedBy")
+  guildGroupMembershipHistory                                             GuildGroupMembershipHistory[]   @relation("GuildGroupMembershipHistoryMember")
+  addedGuildGroupMembershipHistory                                        GuildGroupMembershipHistory[]   @relation("GuildGroupMembershipHistoryAddedBy")
+  removedGuildGroupMembershipHistory                                      GuildGroupMembershipHistory[]   @relation("GuildGroupMembershipHistoryRemovedBy")
   activitySignupSnapshots                                                 ActivitySignupSnapshot[]
   wclGuildAttendanceMembers                                               WclGuildAttendanceMember[]
   guild_groups                                                            GuildGroup[]
@@ -48,30 +48,29 @@ model User {
   notification_deliveries                                                 notification_deliveries[]
   notificationPreference                                                  NotificationPreference?
   site_settings                                                           SiteSetting[]
-  users                                                                   User?                          @relation("usersTousers", fields: [reviewedBy], references: [id], onUpdate: Restrict, map: "fk_users_reviewed_by")
-  other_users                                                             User[]                         @relation("usersTousers")
-  wcl_attendance_suggestions_wcl_attendance_suggestions_applied_byTousers WclAttendanceSuggestion[]      @relation("wcl_attendance_suggestions_applied_byTousers")
+  users                                                                   User?                           @relation("usersTousers", fields: [reviewedBy], references: [id], onUpdate: Restrict, map: "fk_users_reviewed_by")
+  other_users                                                             User[]                          @relation("usersTousers")
+  wcl_attendance_suggestions_wcl_attendance_suggestions_applied_byTousers WclAttendanceSuggestion[]       @relation("wcl_attendance_suggestions_applied_byTousers")
   wclAttendanceSuggestions                                                WclAttendanceSuggestion[]
   wcl_report_actors                                                       WclReportActor[]
   wcl_reports                                                             WclReport[]
   wclUserLink                                                             WclUserLink?
   wclOAuthSessions                                                        WclOAuthSession[]
-  memberManagementEvents                                                   MemberManagementEvent[]       @relation("MemberManagementEventSubject")
-  memberManagementActions                                                  MemberManagementEvent[]       @relation("MemberManagementEventActor")
-  verifiedCharacters                                                      Character[]                    @relation("CharacterVerifiedBy")
+  memberManagementEvents                                                  MemberManagementEvent[]         @relation("MemberManagementEventSubject")
+  memberManagementActions                                                 MemberManagementEvent[]         @relation("MemberManagementEventActor")
+  verifiedCharacters                                                      Character[]                     @relation("CharacterVerifiedBy")
   createdRaidProgressPlans                                                RaidProgressPlan[]
-  manuallyUpdatedRaidBossProgress                                         RaidBossProgress[]             @relation("RaidBossProgressManualUpdater")
+  manuallyUpdatedRaidBossProgress                                         RaidBossProgress[]              @relation("RaidBossProgressManualUpdater")
   raidProgressOverrides                                                   RaidBossProgressOverrideLog[]
   createdBossStrategies                                                   BossStrategy[]
-  createdBossStrategyVersions                                             BossStrategyVersion[]          @relation("BossStrategyVersionCreator")
-  publishedBossStrategyVersions                                           BossStrategyVersion[]          @relation("BossStrategyVersionPublisher")
-  createdActivityStrategySnapshots                                        ActivityStrategySnapshot[]     @relation("ActivityStrategySnapshotCreator")
-  lockedActivityStrategySnapshots                                         ActivityStrategySnapshot[]     @relation("ActivityStrategySnapshotLocker")
-  assignedActivityStrategySnapshotSlots                                   ActivityStrategySnapshotSlot[] @relation("ActivityStrategySlotAssigner")
+  updatedActivityBossNotes                                                ActivityBossNote[]              @relation("ActivityBossNoteUpdater")
+  activityBossNoteDrafts                                                  ActivityBossNoteDraft[]         @relation("ActivityBossNoteDraftUser")
+  updatedActivityStrategyExecutions                                       ActivityStrategyTaskExecution[] @relation("ActivityStrategyExecutionUpdater")
+  assignedActivityStrategyTaskEntries                                     ActivityStrategyTaskEntry[]     @relation("ActivityStrategyEntryAssigner")
   /// 用户锁定过的活动团队框架。
-  lockedActivityTeamLayouts                                               ActivityTeamLayout[]           @relation("ActivityTeamLayoutLocker")
+  lockedActivityTeamLayouts                                               ActivityTeamLayout[]            @relation("ActivityTeamLayoutLocker")
   /// 用户执行过的活动团队席位分配。
-  assignedActivityTeamSeats                                               ActivityTeamSeat[]             @relation("ActivityTeamSeatAssigner")
+  assignedActivityTeamSeats                                               ActivityTeamSeat[]              @relation("ActivityTeamSeatAssigner")
   updatedWclGuildProgressSetting                                          WclGuildProgressSetting[]
 
   @@index([isApproved, status], map: "idx_users_approval")
@@ -257,7 +256,6 @@ model Activity {
   type                      BigInt                    @db.UnsignedBigInt
   status                    Int                       @default(0) @db.SmallInt
   creator                   BigInt                    @db.UnsignedBigInt
-  template                  BigInt?                   @default(0) @db.UnsignedBigInt
   description               String?                   @db.LongText
   inviter                   BigInt?                   @db.UnsignedBigInt
   passphrase                String?                   @db.VarChar(255)
@@ -410,13 +408,10 @@ model ActivitySignup {
   specs                                    specs?                         @relation(fields: [preferredSpecId], references: [id], onUpdate: Restrict, map: "fk_signup_preferred_spec")
   user                                     User                           @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_signup_user")
   attendanceRecords                        AttendanceRecord[]
-  strategySlots                            ActivityStrategySnapshotSlot[]
   /// 该报名记录当前占用过的活动团队席位。
   teamSeats                                ActivityTeamSeat[]
 
-  strategyTasksAsExecutor ActivityStrategySnapshotTask[] @relation("StrategyTaskExecutor")
-  strategyTasksAsFallback ActivityStrategySnapshotTask[] @relation("StrategyTaskFallback")
-  strategyTasksAsTarget   ActivityStrategySnapshotTask[] @relation("StrategyTaskTarget")
+  strategyTaskEntries     ActivityStrategyTaskEntry[]
 
   @@unique([activityId, userId], map: "uk_activity_user")
   @@index([characterId], map: "fk_signup_character")
@@ -597,89 +592,287 @@ model WclReportFightEvidence {
   @@map("wcl_report_fight_evidence")
 }
 
+/// JournalInstance 的游戏资料主数据；仅保存已纳入当前导入数据集的副本。
+model GameJournalInstance {
+  /// Blizzard JournalInstance 外部主键。
+  id                 Int                       @id @map("journal_instance_id") @db.UnsignedInt
+  /// 地图 ID，用于与现有团本数据生成候选映射。
+  mapId              Int?                      @map("map_id") @db.UnsignedInt
+  /// 当前导入语言下的副本名称。
+  name               String                    @db.VarChar(128)
+  /// 当前导入语言下的副本说明。
+  description        String?                   @db.MediumText
+  /// 副本背景图 FileDataID，仅作为 ListFile 查询键保留。
+  backgroundFileId   Int?                      @map("background_file_id") @db.UnsignedInt
+  /// 从 verified-listfile 解析出的原始游戏资源路径；assetUrl 负责将 .blp 转成 COS 中的 .png 路径。
+  backgroundAssetKey String?                   @map("background_asset_key") @db.VarChar(512)
+  /// 资料来源客户端 build。
+  sourceBuild        String                    @map("source_build") @db.VarChar(32)
+  /// 名称与说明的导出语言。
+  locale             String                    @db.VarChar(16)
+  encounters         GameEncounter[]
+  raidMappings       RaidGameInstanceMapping[]
+
+  @@index([mapId], map: "idx_game_journal_instance_map")
+  @@map("game_journal_instances")
+}
+
+/// JournalEncounter 遭遇战资料；与 WCL encounter 通过经校验的 Boss 映射衔接。
+model GameEncounter {
+  /// Blizzard JournalEncounter 外部主键。
+  id                 Int                     @id @map("journal_encounter_id") @db.UnsignedInt
+  /// 所属 JournalInstance 外部主键；Blizzard 以 0 表示全局/未归属 encounter，此时存 NULL 并保留 encounter 内容。
+  journalInstanceId  Int?                    @map("journal_instance_id") @db.UnsignedInt
+  /// WCL DungeonEncounterID；只作为候选匹配键。
+  dungeonEncounterId Int?                    @map("dungeon_encounter_id") @db.UnsignedInt
+  /// 当前导入语言下的遭遇战名称。
+  name               String                  @db.VarChar(128)
+  /// 当前导入语言下的遭遇战说明。
+  description        String?                 @db.MediumText
+  /// Journal 内排序号。
+  orderIndex         Int                     @default(0) @map("order_index") @db.UnsignedSmallInt
+  /// JournalEncounter 首个章节 ID；树关系由章节表描述。
+  firstSectionId     Int?                    @map("first_section_id") @db.UnsignedInt
+  /// Blizzard 难度位掩码原值。
+  difficultyMask     BigInt?                 @map("difficulty_mask") @db.BigInt
+  /// 资料来源客户端 build。
+  sourceBuild        String                  @map("source_build") @db.VarChar(32)
+  /// 名称与说明的导出语言。
+  locale             String                  @db.VarChar(16)
+  journalInstance    GameJournalInstance?    @relation(fields: [journalInstanceId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_game_encounter_instance")
+  bossMappings       BossGameDataMapping[]
+  creatures          GameEncounterCreature[]
+  sections           GameEncounterSection[]
+
+  @@index([journalInstanceId, orderIndex], map: "idx_game_encounter_instance_order")
+  @@index([dungeonEncounterId], map: "idx_game_encounter_dungeon_id")
+  @@map("game_encounters")
+}
+
+/// CreatureModelData 模型索引；只存本项目需要验证/追踪的模型资料，不保存完整 DB2 行集。
+model GameCreatureModel {
+  /// CreatureModelData.ID；作为模型稳定外部主键。
+  id                 Int                     @id @map("model_id") @db.UnsignedInt
+  /// CreatureModelData.FileDataID；仅用于 ListFile 查找，不假定该模型文件已在 COS。
+  modelFileDataId    Int?                    @map("model_file_data_id") @db.UnsignedInt
+  /// CreatureModelData.ModelScale，用于后续离线渲染参考。
+  modelScale         Float?                  @map("model_scale")
+  /// CreatureModelData.CollisionWidth，用于后续离线渲染参考。
+  collisionWidth     Float?                  @map("collision_width")
+  /// CreatureModelData.CollisionHeight，用于后续离线渲染参考。
+  collisionHeight    Float?                  @map("collision_height")
+  /// 资料来源客户端 build。
+  sourceBuild        String                  @map("source_build") @db.VarChar(32)
+  encounterCreatures GameEncounterCreature[]
+
+  @@map("game_creature_models")
+}
+
+/// TTZ Raid 与 Blizzard JournalInstance 的显式映射；不依赖名称猜测。
+model RaidGameInstanceMapping {
+  /// TTZ 团本主键；每个团本只关联一个 JournalInstance。
+  raidId            BigInt              @id @map("raid_id") @db.UnsignedBigInt
+  /// Blizzard JournalInstance 外部主键。
+  journalInstanceId Int                 @map("journal_instance_id") @db.UnsignedInt
+  /// 人工/导入审定该映射的来源说明。
+  mappingSource     String              @default("MANUAL") @map("mapping_source") @db.VarChar(16)
+  /// 映射记录创建时间。
+  createdAt         DateTime            @default(now()) @map("created_at") @db.DateTime(0)
+  raid              raids               @relation(fields: [raidId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_raid_game_instance_raid")
+  journalInstance   GameJournalInstance @relation(fields: [journalInstanceId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_game_instance_journal")
+
+  @@unique([journalInstanceId], map: "uk_raid_game_instance_journal")
+  @@map("raid_game_instance_mappings")
+}
+
+/// TTZ Boss 与 JournalEncounter 的显式映射；Journal/WCL ID 不视为同一主键空间。
+model BossGameDataMapping {
+  /// TTZ Boss 主键；每个 Boss 只映射一个当前 JournalEncounter。
+  bossId             BigInt        @id @map("boss_id") @db.UnsignedBigInt
+  /// Blizzard JournalEncounter 外部主键。
+  journalEncounterId Int           @unique(map: "uk_boss_game_encounter") @map("journal_encounter_id") @db.UnsignedInt
+  /// 映射来源，例如经过管理员确认的 WCL encounter ID 精确匹配。
+  mappingSource      String        @default("MANUAL") @map("mapping_source") @db.VarChar(16)
+  /// 映射记录创建时间。
+  createdAt          DateTime      @default(now()) @map("created_at") @db.DateTime(0)
+  boss               bosses        @relation(fields: [bossId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_boss_game_mapping_boss")
+  encounter          GameEncounter @relation(fields: [journalEncounterId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_game_mapping_encounter")
+
+  @@map("boss_game_data_mappings")
+}
+
+/// JournalEncounterCreature 生物展示条目；每条记录可绑定模型并人工/自动补录 GIF。
+model GameEncounterCreature {
+  /// Blizzard JournalEncounterCreature 外部主键。
+  id                    Int                @id @map("journal_encounter_creature_id") @db.UnsignedInt
+  /// 所属 JournalEncounter 外部主键。
+  journalEncounterId    Int                @map("journal_encounter_id") @db.UnsignedInt
+  /// 当前导入语言下的生物名称。
+  name                  String             @db.VarChar(128)
+  /// 当前导入语言下的生物说明。
+  description           String?            @db.MediumText
+  /// JournalEncounterCreature 顺序。
+  orderIndex            Int                @default(0) @map("order_index") @db.UnsignedSmallInt
+  /// 用于追溯外观变体并解析模型 ID 的 CreatureDisplayInfo 外键值。
+  creatureDisplayInfoId Int?               @map("creature_display_info_id") @db.UnsignedInt
+  /// CreatureDisplayInfo.ModelID，且应能在 CreatureModelData.ID 中校验。
+  modelId               Int?               @map("model_id") @db.UnsignedInt
+  /// Journal UI 模型场景 ID。
+  uiModelSceneId        Int?               @map("ui_model_scene_id") @db.UnsignedInt
+  /// 已上传到 COS 的模型渲染 GIF object key；未制作时为空。
+  gifAssetKey           String?            @map("gif_asset_key") @db.VarChar(512)
+  /// 资料来源客户端 build。
+  sourceBuild           String             @map("source_build") @db.VarChar(32)
+  /// 名称与说明的导出语言。
+  locale                String             @db.VarChar(16)
+  encounter             GameEncounter      @relation(fields: [journalEncounterId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_game_encounter_creature_encounter")
+  model                 GameCreatureModel? @relation(fields: [modelId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_game_encounter_creature_model")
+
+  @@index([journalEncounterId, orderIndex], map: "idx_game_encounter_creature_order")
+  @@index([modelId], map: "idx_game_encounter_creature_model")
+  @@map("game_encounter_creatures")
+}
+
+/// JournalEncounterSection 机制与章节树；原始 Type/层级值不丢失。
+model GameEncounterSection {
+  /// Blizzard JournalEncounterSection 外部主键。
+  id                   Int                @id @map("journal_encounter_section_id") @db.UnsignedInt
+  /// 所属 JournalEncounter 外部主键。
+  journalEncounterId   Int                @map("journal_encounter_id") @db.UnsignedInt
+  /// 父章节 ID；0 表示根章节。
+  parentSectionId      Int                @default(0) @map("parent_section_id") @db.UnsignedInt
+  /// 首个子章节 ID；0 表示无子项。
+  firstChildSectionId  Int                @default(0) @map("first_child_section_id") @db.UnsignedInt
+  /// 下一个同级章节 ID；0 表示无后续兄弟。
+  nextSiblingSectionId Int                @default(0) @map("next_sibling_section_id") @db.UnsignedInt
+  /// 同级排序。
+  orderIndex           Int                @default(0) @map("order_index") @db.UnsignedSmallInt
+  /// Blizzard 原始章节类型码；不在导入时自行重解释。
+  sourceType           Int                @map("source_type") @db.UnsignedTinyInt
+  /// 当前导入语言下的章节标题。
+  title                String?            @db.VarChar(255)
+  /// 当前导入语言下的机制说明原文。
+  bodyText             String?            @map("body_text") @db.MediumText
+  /// 关联 Spell 外部主键；0/null 表示无关联。
+  spellId              Int?               @map("spell_id") @db.UnsignedInt
+  /// 机制图标 FileDataID，仅用于 verified-listfile 查找。
+  iconFileDataId       Int?               @map("icon_file_data_id") @db.UnsignedInt
+  /// 从 verified-listfile 解析出的原始游戏资源路径；assetUrl 负责将 .blp 转成 COS 中的 .png 路径。
+  iconAssetKey         String?            @map("icon_asset_key") @db.VarChar(512)
+  /// Blizzard 难度掩码原值。
+  difficultyMask       BigInt?            @map("difficulty_mask") @db.BigInt
+  /// 资料来源客户端 build。
+  sourceBuild          String             @map("source_build") @db.VarChar(32)
+  /// 名称与说明的导出语言。
+  locale               String             @db.VarChar(16)
+  encounter            GameEncounter      @relation(fields: [journalEncounterId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_game_encounter_section_encounter")
+  spell                GameSpell?         @relation(fields: [spellId], references: [spellId], onDelete: SetNull, onUpdate: Restrict, map: "fk_game_encounter_section_spell")
+  definitionItems      BossStrategyItem[]
+
+  @@index([journalEncounterId, parentSectionId, orderIndex], map: "idx_game_encounter_section_tree")
+  @@index([spellId], map: "idx_game_encounter_section_spell")
+  @@map("game_encounter_sections")
+}
+
+/// 一次游戏资料预检/导入运行记录；用于追溯 build、文件 hash 与应用结果。
+model GameDataSyncRun {
+  /// 同步运行主键。
+  id                 BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  /// 本批游戏客户端 build。
+  sourceBuild        String    @map("source_build") @db.VarChar(32)
+  /// 本批数据语言。
+  locale             String    @db.VarChar(16)
+  /// 输入 manifest 的 SHA-256。
+  manifestSha256     String    @map("manifest_sha256") @db.Char(64)
+  /// 运行状态：DRY_RUN、APPLIED、FAILED。
+  status             String    @db.VarChar(16)
+  /// 文件、行数、校验与应用统计 JSON。
+  summary            Json?
+  /// 错误摘要；不存放凭据。
+  errorMessage       String?   @map("error_message") @db.MediumText
+  /// 是否为当前资料版本。
+  isCurrent          Boolean   @default(false) @map("is_current")
+  /// 当前资料集互斥槽位；当前行固定为 1，其余历史行为 NULL，依唯一键保证至多一份 current。
+  currentDatasetSlot Int?      @unique(map: "uk_game_data_current_slot") @map("current_dataset_slot") @db.UnsignedTinyInt
+  /// 运行开始时间。
+  startedAt          DateTime  @default(now()) @map("started_at") @db.DateTime(0)
+  /// 运行结束时间。
+  finishedAt         DateTime? @map("finished_at") @db.DateTime(0)
+
+  @@index([sourceBuild, locale, status], map: "idx_game_data_sync_build")
+  @@map("game_data_sync_runs")
+}
+
+/// 单次 WoW 导入事务内的确定性行暂存；事务提交后会清理，不保存第二份当前数据集。
+model GameDataImportStage {
+  /// 暂存记录主键。
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  /// 与导入 plan 的行内容摘要绑定的批次键。
+  runKey       String   @map("run_key") @db.Char(64)
+  /// 规范化实体类别。
+  entityType   String   @map("entity_type") @db.VarChar(32)
+  /// 该实体在导入计划中的稳定复合键。
+  entityKey    String   @map("entity_key") @db.VarChar(512)
+  /// 待校验的归一化行 JSON。
+  payload      Json
+  /// 暂存 payload 的 SHA-256。
+  payloadSha256 String  @map("payload_sha256") @db.Char(64)
+  /// 暂存时间。
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(0)
+
+  @@unique([runKey, entityType, entityKey], map: "uk_game_data_import_stage_key")
+  @@index([runKey, entityType], map: "idx_game_data_import_stage_run")
+  @@map("game_data_import_staging_rows")
+}
+
+/// 已核验并在仓库外归档的旧战术历史；用迁移回执阻止未归档时删除来源表。
+model TacticsHistoryArchiveReceipt {
+  id                    BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  archiveSha256         String   @unique(map: "uk_tactics_archive_sha256") @map("archive_sha256") @db.Char(64)
+  reviewSha256          String   @map("review_sha256") @db.Char(64)
+  sourceStrategyCount   Int      @map("source_strategy_count") @db.UnsignedInt
+  sourceStrategyItemCount Int    @map("source_strategy_item_count") @db.UnsignedInt
+  sourceVersionCount    Int      @map("source_version_count") @db.UnsignedInt
+  sourceSnapshotCount   Int      @map("source_snapshot_count") @db.UnsignedInt
+  sourceSnapshotBlockCount Int   @map("source_snapshot_block_count") @db.UnsignedInt
+  sourceSnapshotTaskCount  Int   @map("source_snapshot_task_count") @db.UnsignedInt
+  sourceSnapshotSlotCount  Int   @map("source_snapshot_slot_count") @db.UnsignedInt
+  sourceTargetCount    Int      @map("source_target_count") @db.UnsignedInt
+  sourceReviewItemCount Int     @map("source_review_item_count") @db.UnsignedInt
+  sourceMappingIssueCount Int   @map("source_mapping_issue_count") @db.UnsignedInt
+  createdAt            DateTime @default(now()) @map("created_at") @db.DateTime(0)
+
+  @@map("tactics_history_archive_receipts")
+}
+
+/// 历史活动的旧版本引用无法安全映射到直接 Boss 预案时的迁移审计记录。
 model BossStrategy {
-  id             BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
-  bossId         BigInt                @map("boss_id") @db.UnsignedBigInt
-  name           String                @db.VarChar(128)
-  description    String?               @db.VarChar(500)
-  status         String                @default("ACTIVE") @db.VarChar(16)
-  createdBy      BigInt                @map("created_by") @db.UnsignedBigInt
-  createdAt      DateTime              @default(now()) @map("created_at") @db.DateTime(0)
-  updatedAt      DateTime              @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
-  boss           bosses                @relation(fields: [bossId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_strategy_boss")
-  creator        User                  @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_strategy_creator")
-  versions       BossStrategyVersion[]
-  defaultForBoss bosses?               @relation("BossDefaultStrategy")
+  id                BigInt                            @id @default(autoincrement()) @db.UnsignedBigInt
+  bossId            BigInt                            @map("boss_id") @db.UnsignedBigInt
+  name              String                            @db.VarChar(128)
+  description       String?                           @db.MediumText
+  status            String                            @default("ACTIVE") @db.VarChar(16)
+  createdBy         BigInt                            @map("created_by") @db.UnsignedBigInt
+  createdAt         DateTime                          @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt         DateTime                          @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  boss              bosses                            @relation(fields: [bossId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_strategy_boss")
+  creator           User                              @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_strategy_creator")
+  definitionItems   BossStrategyItem[]
+  defaultForBoss    bosses?                           @relation("BossDefaultStrategy")
+  activityTargets   ActivityRaidTarget[]
 
   @@index([bossId, status], map: "idx_boss_strategy_boss")
   @@map("boss_strategies")
 }
 
-model BossStrategyVersion {
-  id              BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
-  strategyId      BigInt                     @map("strategy_id") @db.UnsignedBigInt
-  versionNo       Int                        @map("version_no") @db.UnsignedInt
-  status          String                     @default("DRAFT") @db.VarChar(16)
-  contentMode     String                     @default("LEGACY") @map("content_mode") @db.VarChar(16)
-  changeSummary   String?                    @map("change_summary") @db.VarChar(500)
-  createdBy       BigInt                     @map("created_by") @db.UnsignedBigInt
-  publishedBy     BigInt?                    @map("published_by") @db.UnsignedBigInt
-  createdAt       DateTime                   @default(now()) @map("created_at") @db.DateTime(0)
-  publishedAt     DateTime?                  @map("published_at") @db.DateTime(0)
-  strategy        BossStrategy               @relation(fields: [strategyId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_boss_strategy_version_strategy")
-  creator         User                       @relation("BossStrategyVersionCreator", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_strategy_version_creator")
-  publisher       User?                      @relation("BossStrategyVersionPublisher", fields: [publishedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_strategy_version_publisher")
-  blocks          BossStrategyBlock[]
-  slots           BossStrategySlot[]
-  tasks           BossStrategyTask[]
-  snapshots       ActivityStrategySnapshot[]
-  activityTargets ActivityRaidTarget[]
-
-  @@unique([strategyId, versionNo], map: "uk_boss_strategy_version")
-  @@index([strategyId, status], map: "idx_boss_strategy_version_status")
-  @@map("boss_strategy_versions")
-}
-
-model BossStrategyBlock {
-  id            BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
-  versionId     BigInt              @map("version_id") @db.UnsignedBigInt
-  type          String              @db.VarChar(24)
-  title         String              @db.VarChar(128)
-  orderIndex    Int                 @default(0) @map("order_index") @db.SmallInt
-  schemaVersion Int                 @default(1) @map("schema_version") @db.UnsignedSmallInt
-  config        Json?
-  markdown      String?             @db.MediumText
-  createdAt     DateTime            @default(now()) @map("created_at") @db.DateTime(0)
-  version       BossStrategyVersion @relation(fields: [versionId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_boss_strategy_block_version")
-
-  @@index([versionId, orderIndex], map: "idx_boss_strategy_block_order")
-  @@map("boss_strategy_blocks")
-}
-
-model BossStrategySlot {
-  id             BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
-  versionId      BigInt              @map("version_id") @db.UnsignedBigInt
-  slotKey        String              @map("slot_key") @db.VarChar(64)
-  label          String              @db.VarChar(128)
-  roleConstraint Int?                @map("role_constraint") @db.TinyInt
-  isRequired     Boolean             @default(false) @map("is_required")
-  orderIndex     Int                 @default(0) @map("order_index") @db.SmallInt
-  version        BossStrategyVersion @relation(fields: [versionId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_boss_strategy_slot_version")
-
-  @@unique([versionId, slotKey], map: "uk_boss_strategy_slot_key")
-  @@index([versionId, orderIndex], map: "idx_boss_strategy_slot_order")
-  @@map("boss_strategy_slots")
-}
-
 model StrategyTaskType {
-  id            Int                            @id @default(autoincrement())
-  code          String                         @unique(map: "uk_strategy_task_type_code") @db.VarChar(32)
-  label         String                         @db.VarChar(64)
-  isBuiltIn     Boolean                        @default(false) @map("is_built_in")
-  isActive      Boolean                        @default(true) @map("is_active")
-  createdAt     DateTime                       @default(now()) @map("created_at") @db.DateTime(0)
-  tasks         BossStrategyTask[]
-  snapshotTasks ActivityStrategySnapshotTask[]
+  id              Int                            @id @default(autoincrement())
+  code            String                         @unique(map: "uk_strategy_task_type_code") @db.VarChar(32)
+  label           String                         @db.VarChar(64)
+  isBuiltIn       Boolean                        @default(false) @map("is_built_in")
+  isActive        Boolean                        @default(true) @map("is_active")
+  createdAt       DateTime                       @default(now()) @map("created_at") @db.DateTime(0)
+  definitionItems BossStrategyItem[]
 
   @@index([isActive, isBuiltIn], map: "idx_strategy_task_type_active")
   @@map("strategy_task_types")
@@ -689,6 +882,14 @@ model GameSpell {
   id                     Int                            @id @default(autoincrement())
   spellId                Int?                           @unique(map: "uk_game_spell_spell_id") @map("spell_id") @db.UnsignedInt
   name                   String                         @db.VarChar(128)
+  nameSubtext            String?                        @map("name_subtext") @db.VarChar(255)
+  description            String?                        @db.MediumText
+  auraDescription        String?                        @map("aura_description") @db.MediumText
+  spellIconFileDataId    Int?                           @map("spell_icon_file_data_id") @db.UnsignedInt
+  iconAssetKey           String?                        @map("icon_asset_key") @db.VarChar(512)
+  sourceBuild            String?                        @map("source_build") @db.VarChar(32)
+  locale                 String?                        @db.VarChar(16)
+  isSearchable           Boolean                        @default(true) @map("is_searchable")
   sourceType             String                         @map("source_type") @db.VarChar(16)
   classId                Int?                           @map("class_id")
   specId                 Int?                           @map("spec_id")
@@ -697,178 +898,203 @@ model GameSpell {
   isActive               Boolean                        @default(true) @map("is_active")
   createdAt              DateTime                       @default(now()) @map("created_at") @db.DateTime(0)
   updatedAt              DateTime                       @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
-  encounterTasks         BossStrategyTask[]             @relation("BossStrategyEncounterSpell")
-  playerTasks            BossStrategyTask[]             @relation("BossStrategyPlayerSpell")
-  snapshotEncounterTasks ActivityStrategySnapshotTask[] @relation("SnapshotEncounterSpell")
-  snapshotPlayerTasks    ActivityStrategySnapshotTask[] @relation("SnapshotPlayerSpell")
+  encounterSections      GameEncounterSection[]
+  definitionItems        BossStrategyItem[]
+  variants               GameSpellVariant[]
 
   @@index([sourceType, isActive, name], map: "idx_game_spell_catalog")
   @@map("game_spells")
 }
 
-model BossStrategyTask {
-  id               BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
-  versionId        BigInt              @map("version_id") @db.UnsignedBigInt
-  taskTypeId       Int                 @map("task_type_id")
-  kind             String              @db.VarChar(16)
-  orderIndex       Int                 @default(0) @map("order_index") @db.SmallInt
-  label            String              @db.VarChar(128)
-  encounterSpellId Int?                @map("encounter_spell_id")
-  playerSpellId    Int?                @map("player_spell_id")
-  executorSlotKey  String?             @map("executor_slot_key") @db.VarChar(64)
-  targetSlotKey    String?             @map("target_slot_key") @db.VarChar(64)
-  fallbackSlotKey  String?             @map("fallback_slot_key") @db.VarChar(64)
-  notes            String?             @db.VarChar(1000)
-  repeatRule       String?             @map("repeat_rule") @db.VarChar(64)
-  offsetMs         Int?                @map("offset_ms") @db.UnsignedInt
-  windowMs         Int?                @map("window_ms") @db.UnsignedInt
-  phaseLabel       String?             @map("phase_label") @db.VarChar(64)
-  occurrence       Int?                @db.UnsignedSmallInt
-  reminderMs       Int?                @map("reminder_ms") @db.UnsignedInt
-  version          BossStrategyVersion @relation(fields: [versionId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_boss_strategy_task_version")
-  taskType         StrategyTaskType    @relation(fields: [taskTypeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_strategy_task_type")
-  encounterSpell   GameSpell?          @relation("BossStrategyEncounterSpell", fields: [encounterSpellId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_strategy_task_encounter_spell")
-  playerSpell      GameSpell?          @relation("BossStrategyPlayerSpell", fields: [playerSpellId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_strategy_task_player_spell")
+/// SpellMisc 难度变体；一个 Spell 可在多个 DifficultyID 下提供不同图标资源。
+model GameSpellVariant {
+  /// 关联的 SpellID。
+  spellId             Int       @map("spell_id") @db.UnsignedInt
+  /// SpellMisc.DifficultyID 原始值，0 表示通用默认版本。
+  difficultyId        Int       @map("difficulty_id") @db.UnsignedInt
+  /// SpellIconFileDataID，仅用于 verified-listfile 查找。
+  spellIconFileDataId Int?      @map("spell_icon_file_data_id") @db.UnsignedInt
+  /// 经 verified-listfile 验证的游戏原始路径；assetUrl 负责将 .blp 转成 COS 中的 .png 路径。
+  iconAssetKey        String?   @map("icon_asset_key") @db.VarChar(512)
+  /// 资料来源客户端 build。
+  sourceBuild         String    @map("source_build") @db.VarChar(32)
+  spell               GameSpell @relation(fields: [spellId], references: [spellId], onDelete: Cascade, onUpdate: Restrict, map: "fk_game_spell_variant_spell")
 
-  @@index([versionId, kind, orderIndex], map: "idx_boss_strategy_task_order")
-  @@index([taskTypeId], map: "idx_boss_strategy_task_type")
-  @@index([encounterSpellId], map: "idx_boss_strategy_task_encounter_spell")
-  @@index([playerSpellId], map: "idx_boss_strategy_task_player_spell")
-  @@map("boss_strategy_tasks")
+  @@id([spellId, difficultyId])
+  @@map("game_spell_variants")
 }
 
-model ActivityStrategySnapshotTask {
-  id                         BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
-  snapshotId                 BigInt                   @map("snapshot_id") @db.UnsignedBigInt
-  sourceTaskId               BigInt?                  @map("source_task_id") @db.UnsignedBigInt
-  taskTypeId                 Int                      @map("task_type_id")
-  taskTypeLabelSnapshot      String                   @map("task_type_label_snapshot") @db.VarChar(64)
-  kind                       String                   @db.VarChar(16)
-  orderIndex                 Int                      @default(0) @map("order_index") @db.SmallInt
-  label                      String                   @db.VarChar(128)
-  encounterSpellId           Int?                     @map("encounter_spell_id")
-  encounterSpellNameSnapshot String?                  @map("encounter_spell_name_snapshot") @db.VarChar(128)
-  playerSpellId              Int?                     @map("player_spell_id")
-  playerSpellNameSnapshot    String?                  @map("player_spell_name_snapshot") @db.VarChar(128)
-  executorSlotKey            String?                  @map("executor_slot_key") @db.VarChar(64)
-  targetSlotKey              String?                  @map("target_slot_key") @db.VarChar(64)
-  fallbackSlotKey            String?                  @map("fallback_slot_key") @db.VarChar(64)
-  executorSignupId           BigInt?                  @map("executor_signup_id") @db.UnsignedBigInt
-  fallbackSignupId           BigInt?                  @map("fallback_signup_id") @db.UnsignedBigInt
-  targetSignupId             BigInt?                  @map("target_signup_id") @db.UnsignedBigInt
-  peopleSnapshot             Json?                    @map("people_snapshot")
-  notes                      String?                  @db.VarChar(1000)
-  repeatRule                 String?                  @map("repeat_rule") @db.VarChar(64)
-  offsetMs                   Int?                     @map("offset_ms") @db.UnsignedInt
-  windowMs                   Int?                     @map("window_ms") @db.UnsignedInt
-  phaseLabel                 String?                  @map("phase_label") @db.VarChar(64)
-  occurrence                 Int?                     @db.UnsignedSmallInt
-  reminderMs                 Int?                     @map("reminder_ms") @db.UnsignedInt
-  snapshot                   ActivityStrategySnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_strategy_task_snapshot")
-  taskType                   StrategyTaskType         @relation(fields: [taskTypeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_activity_strategy_task_type")
-  encounterSpell             GameSpell?               @relation("SnapshotEncounterSpell", fields: [encounterSpellId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_task_encounter_spell")
-  playerSpell                GameSpell?               @relation("SnapshotPlayerSpell", fields: [playerSpellId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_task_player_spell")
+/// 新版 Boss 预案内容项；预案定义通过 strategyId 直接关联。
+model BossStrategyItem {
+  /// 预案内容项主键。
+  id                    BigInt                          @id @default(autoincrement()) @db.UnsignedBigInt
+  /// 所属 Boss 战术预案。
+  strategyId            BigInt                          @map("strategy_id") @db.UnsignedBigInt
+  /// 初始化该内容项的旧版来源版本；兼容完成并对账后可退役。
+  /// 初始化该内容项的旧版来源区块 ID；为空表示人工新建或来自旧任务。
+  /// 初始化该内容项的旧版来源任务 ID；为空表示人工新建或来自旧区块。
+  /// 项目类型：POSITIONING、ASSIGNMENT、SEQUENCE 或 TIMELINE。
+  kind                  String                          @db.VarChar(16)
+  /// 同一预案内的展示顺序。
+  orderIndex            Int                             @default(0) @map("order_index") @db.UnsignedSmallInt
+  /// 内容项标题/任务名称。
+  label                 String                          @db.VarChar(128)
+  /// 分配类任务的分类；POSITIONING 可为空。
+  taskTypeId            Int?                            @map("task_type_id")
+  /// 关联的 JournalEncounterSection 机制。
+  encounterSectionId    Int?                            @map("encounter_section_id") @db.UnsignedInt
+  /// 关联的玩家技能 SpellID。
+  playerSpellId         Int?                            @map("player_spell_id") @db.UnsignedInt
+  /// 预案中的简要说明。
+  description           String?                         @db.MediumText
+  /// POSITIONING 画布或未来扩展配置；分配人员不存入 JSON。
+  config                Json?
+  /// config JSON 的 schema 版本。
+  schemaVersion         Int                             @default(1) @map("schema_version") @db.UnsignedSmallInt
+  /// 软归档时间；归档后不供新活动选择。
+  archivedAt            DateTime?                       @map("archived_at") @db.DateTime(0)
+  /// 内容项创建时间。
+  createdAt             DateTime                        @default(now()) @map("created_at") @db.DateTime(0)
+  /// 内容项最近修改时间。
+  updatedAt             DateTime                        @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  strategy              BossStrategy                    @relation(fields: [strategyId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_boss_strategy_item_strategy")
+  taskType              StrategyTaskType?               @relation(fields: [taskTypeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_strategy_item_type")
+  encounterSection      GameEncounterSection?           @relation(fields: [encounterSectionId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_strategy_item_section")
+  playerSpell           GameSpell?                      @relation(fields: [playerSpellId], references: [spellId], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_strategy_item_spell")
+  executions            ActivityStrategyTaskExecution[]
 
-  executorSignup ActivitySignup? @relation("StrategyTaskExecutor", fields: [executorSignupId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_strategy_task_executor_signup")
-  fallbackSignup ActivitySignup? @relation("StrategyTaskFallback", fields: [fallbackSignupId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_strategy_task_fallback_signup")
-  targetSignup   ActivitySignup? @relation("StrategyTaskTarget", fields: [targetSignupId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_strategy_task_target_signup")
-
-  @@index([executorSignupId], map: "idx_strategy_task_executor_signup")
-  @@index([fallbackSignupId], map: "idx_strategy_task_fallback_signup")
-  @@index([targetSignupId], map: "idx_strategy_task_target_signup")
-  @@index([snapshotId, kind, orderIndex], map: "idx_activity_strategy_task_order")
-  @@index([taskTypeId], map: "idx_activity_strategy_task_type")
-  @@index([sourceTaskId], map: "idx_activity_strategy_task_source")
-  @@map("activity_strategy_snapshot_tasks")
+  @@index([strategyId, archivedAt, orderIndex], map: "idx_boss_strategy_item_order")
+  @@index([taskTypeId], map: "idx_boss_strategy_item_type")
+  @@index([encounterSectionId], map: "idx_boss_strategy_item_section")
+  @@index([playerSpellId], map: "idx_boss_strategy_item_spell")
+  @@map("boss_strategy_items")
 }
 
 model ActivityRaidTarget {
-  id                BigInt                    @id @default(autoincrement()) @db.UnsignedBigInt
-  activityId        BigInt                    @map("activity_id") @db.UnsignedBigInt
-  bossId            BigInt                    @map("boss_id") @db.UnsignedBigInt
-  orderIndex        Int                       @default(0) @map("order_index") @db.SmallInt
-  targetCount       Int?                      @map("target_count") @db.UnsignedSmallInt
-  strategyVersionId BigInt?                   @map("strategy_version_id") @db.UnsignedBigInt
-  status            String                    @default("PLANNED") @db.VarChar(16)
-  createdAt         DateTime                  @default(now()) @map("created_at") @db.DateTime(0)
-  activity          Activity                  @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_raid_target_activity")
-  boss              bosses                    @relation(fields: [bossId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_activity_raid_target_boss")
-  strategyVersion   BossStrategyVersion?      @relation(fields: [strategyVersionId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_raid_target_strategy_version")
-  strategySnapshot  ActivityStrategySnapshot?
+  id                BigInt                          @id @default(autoincrement()) @db.UnsignedBigInt
+  activityId        BigInt                          @map("activity_id") @db.UnsignedBigInt
+  bossId            BigInt                          @map("boss_id") @db.UnsignedBigInt
+  orderIndex        Int                             @default(0) @map("order_index") @db.SmallInt
+  targetCount       Int?                            @map("target_count") @db.UnsignedSmallInt
+  strategyId        BigInt?                         @map("strategy_id") @db.UnsignedBigInt
+  status            String                          @default("PLANNED") @db.VarChar(16)
+  createdAt         DateTime                        @default(now()) @map("created_at") @db.DateTime(0)
+  activity          Activity                        @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_raid_target_activity")
+  boss              bosses                          @relation(fields: [bossId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_activity_raid_target_boss")
+  strategy          BossStrategy?                   @relation(fields: [strategyId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_raid_target_strategy")
+  taskExecutions    ActivityStrategyTaskExecution[]
+  bossNote          ActivityBossNote?
 
   @@unique([activityId, bossId], map: "uk_activity_raid_target_boss")
   @@index([activityId, orderIndex], map: "idx_activity_raid_target_order")
+  @@index([strategyId], map: "idx_activity_raid_target_strategy")
   @@map("activity_raid_targets")
 }
 
-model ActivityStrategySnapshot {
-  id              BigInt                          @id @default(autoincrement()) @db.UnsignedBigInt
-  targetId        BigInt                          @unique(map: "uk_activity_strategy_snapshot_target") @map("target_id") @db.UnsignedBigInt
-  sourceVersionId BigInt?                         @map("source_version_id") @db.UnsignedBigInt
-  status          String                          @default("EDITING") @db.VarChar(16)
-  assignmentMode  String                          @default("LEGACY") @map("assignment_mode") @db.VarChar(16)
-  revision        Int                             @default(1) @db.UnsignedInt
-  createdBy       BigInt                          @map("created_by") @db.UnsignedBigInt
-  lockedBy        BigInt?                         @map("locked_by") @db.UnsignedBigInt
-  createdAt       DateTime                        @default(now()) @map("created_at") @db.DateTime(0)
-  lockedAt        DateTime?                       @map("locked_at") @db.DateTime(0)
-  target          ActivityRaidTarget              @relation(fields: [targetId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_strategy_snapshot_target")
-  sourceVersion   BossStrategyVersion?            @relation(fields: [sourceVersionId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_snapshot_source")
-  creator         User                            @relation("ActivityStrategySnapshotCreator", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_activity_strategy_snapshot_creator")
-  locker          User?                           @relation("ActivityStrategySnapshotLocker", fields: [lockedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_snapshot_locker")
-  blocks          ActivityStrategySnapshotBlock[]
-  slots           ActivityStrategySnapshotSlot[]
-  tasks           ActivityStrategySnapshotTask[]
+/// 活动 Boss 目标引用的预案任务本场执行配置；不复制预案定义字段。
+model ActivityStrategyTaskExecution {
+  /// 执行配置主键。
+  id             BigInt                      @id @default(autoincrement()) @db.UnsignedBigInt
+  /// 所属活动 Boss 目标。
+  targetId       BigInt                      @map("target_id") @db.UnsignedBigInt
+  /// 被执行的预案任务。
+  strategyItemId BigInt                      @map("strategy_item_id") @db.UnsignedBigInt
+  /// 本场执行备注或确有需要的覆盖信息。
+  notes          String?                     @db.MediumText
+  /// 乐观锁修订号。
+  revision       Int                         @default(1) @db.UnsignedInt
+  /// 最后编辑人。
+  updatedBy      BigInt?                     @map("updated_by") @db.UnsignedBigInt
+  /// 最后编辑时间。
+  updatedAt      DateTime                    @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  target         ActivityRaidTarget          @relation(fields: [targetId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_strategy_execution_target")
+  definitionItem BossStrategyItem            @relation(fields: [strategyItemId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_activity_strategy_execution_item")
+  updater        User?                       @relation("ActivityStrategyExecutionUpdater", fields: [updatedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_execution_updater")
+  entries        ActivityStrategyTaskEntry[]
 
-  @@index([sourceVersionId], map: "idx_activity_strategy_snapshot_source")
-  @@map("activity_strategy_snapshots")
+  @@unique([targetId, strategyItemId], map: "uk_activity_strategy_execution_item")
+  @@index([strategyItemId], map: "idx_activity_strategy_execution_source")
+  @@map("activity_strategy_task_executions")
 }
 
-model ActivityStrategySnapshotBlock {
-  id            BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
-  snapshotId    BigInt                   @map("snapshot_id") @db.UnsignedBigInt
-  sourceBlockId BigInt?                  @map("source_block_id") @db.UnsignedBigInt
-  type          String                   @db.VarChar(24)
-  title         String                   @db.VarChar(128)
-  orderIndex    Int                      @default(0) @map("order_index") @db.SmallInt
-  schemaVersion Int                      @default(1) @map("schema_version") @db.UnsignedSmallInt
-  config        Json?
-  markdown      String?                  @db.MediumText
-  snapshot      ActivityStrategySnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_strategy_block_snapshot")
+/// 活动任务的人员集合、顺序或时序条目；所有成员必须是该活动有效报名。
+model ActivityStrategyTaskEntry {
+  /// 人员执行条目主键。
+  id          BigInt                        @id @default(autoincrement()) @db.UnsignedBigInt
+  /// 所属本场任务执行配置。
+  executionId BigInt                        @map("execution_id") @db.UnsignedBigInt
+  /// 被安排的同活动报名。
+  signupId    BigInt                        @map("signup_id") @db.UnsignedBigInt
+  /// 顺序/时间轴显示顺序；ASSIGNMENT 下仅稳定排序。
+  orderIndex  Int                           @default(0) @map("order_index") @db.UnsignedSmallInt
+  /// 时序偏移毫秒；仅 TIMELINE 使用，其他类型为 0。
+  offsetMs    Int                           @default(0) @map("offset_ms") @db.UnsignedInt
+  /// 时序时间窗毫秒；仅 TIMELINE 使用。
+  windowMs    Int?                          @map("window_ms") @db.UnsignedInt
+  /// 时序阶段名；仅 TIMELINE 使用。
+  phaseLabel  String?                       @map("phase_label") @db.VarChar(64)
+  /// 成员在同一任务内的重复位置键：ASSIGNMENT 固定 0、SEQUENCE 采用顺序位、TIMELINE 采用施法序号。
+  occurrence  Int                           @default(0) @db.UnsignedSmallInt
+  /// 提前提醒时长毫秒；仅 TIMELINE 使用。
+  reminderMs  Int?                          @map("reminder_ms") @db.UnsignedInt
+  /// 最近分配人。
+  assignedBy  BigInt?                       @map("assigned_by") @db.UnsignedBigInt
+  /// 分配时间。
+  assignedAt  DateTime                      @default(now()) @map("assigned_at") @db.DateTime(0)
+  execution   ActivityStrategyTaskExecution @relation(fields: [executionId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_strategy_entry_execution")
+  signup      ActivitySignup                @relation(fields: [signupId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_strategy_entry_signup")
+  assigner    User?                         @relation("ActivityStrategyEntryAssigner", fields: [assignedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_entry_assigner")
 
-  @@index([snapshotId, orderIndex], map: "idx_activity_strategy_snapshot_block_order")
-  @@map("activity_strategy_snapshot_blocks")
+  @@unique([executionId, signupId, occurrence], map: "uk_activity_strategy_entry_member_occurrence")
+  @@index([signupId], map: "idx_activity_strategy_entry_signup")
+  @@index([executionId, orderIndex], map: "idx_activity_strategy_entry_order")
+  @@index([assignedBy], map: "idx_activity_strategy_entry_assigner")
+  @@map("activity_strategy_task_entries")
 }
 
-model ActivityStrategySnapshotSlot {
-  id                  BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
-  snapshotId          BigInt                   @map("snapshot_id") @db.UnsignedBigInt
-  slotKey             String                   @map("slot_key") @db.VarChar(64)
-  label               String                   @db.VarChar(128)
-  signupId            BigInt?                  @map("signup_id") @db.UnsignedBigInt
-  userIdSnapshot      BigInt?                  @map("user_id_snapshot") @db.UnsignedBigInt
-  userNameSnapshot    String?                  @map("user_name_snapshot") @db.VarChar(255)
-  characterIdSnapshot BigInt?                  @map("character_id_snapshot") @db.UnsignedBigInt
-  characterName       String?                  @map("character_name_snapshot") @db.VarChar(64)
-  realmName           String?                  @map("realm_name_snapshot") @db.VarChar(64)
-  className           String?                  @map("class_name_snapshot") @db.VarChar(25)
-  specIdSnapshot      Int?                     @map("spec_id_snapshot")
-  specName            String?                  @map("spec_name_snapshot") @db.VarChar(25)
-  classIdSnapshot     Int?                     @map("class_id_snapshot")
-  groupNo             Int?                     @map("group_no") @db.UnsignedTinyInt
-  positionNo          Int?                     @map("position_no") @db.UnsignedTinyInt
-  assignedBy          BigInt?                  @map("assigned_by") @db.UnsignedBigInt
-  assignedAt          DateTime?                @map("assigned_at") @db.DateTime(0)
-  orderIndex          Int                      @default(0) @map("order_index") @db.SmallInt
-  snapshot            ActivityStrategySnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_strategy_slot_snapshot")
-  signup              ActivitySignup?          @relation(fields: [signupId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_slot_signup")
-  assigner            User?                    @relation("ActivityStrategySlotAssigner", fields: [assignedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_slot_assigner")
+/// 每个活动 Boss 目标固定一条 TipTap 富文本笔记。
+model ActivityBossNote {
+  /// 笔记主键。
+  id          BigInt                  @id @default(autoincrement()) @db.UnsignedBigInt
+  /// 所属活动 Boss 目标；唯一确保一 Boss 一条本场笔记。
+  targetId    BigInt                  @unique(map: "uk_activity_boss_note_target") @map("target_id") @db.UnsignedBigInt
+  /// TipTap JSON 文档；不允许 HTML、图片或附件内容。
+  contentJson Json                    @map("content_json")
+  /// 正式内容 revision，用于 compare-and-swap 保存。
+  revision    Int                     @default(0) @db.UnsignedInt
+  /// 最后保存正式笔记的用户。
+  updatedBy   BigInt?                 @map("updated_by") @db.UnsignedBigInt
+  /// 正式笔记最近保存时间。
+  updatedAt   DateTime                @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  target      ActivityRaidTarget      @relation(fields: [targetId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_boss_note_target")
+  updater     User?                   @relation("ActivityBossNoteUpdater", fields: [updatedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_boss_note_updater")
+  drafts      ActivityBossNoteDraft[]
 
-  @@unique([snapshotId, slotKey], map: "uk_activity_strategy_slot_key")
-  @@unique([snapshotId, groupNo, positionNo], map: "uk_activity_strategy_slot_group_position")
-  @@index([signupId], map: "idx_activity_strategy_slot_signup")
-  @@index([assignedBy], map: "idx_activity_strategy_slot_assigned_by")
-  @@map("activity_strategy_snapshot_slots")
+  @@map("activity_boss_notes")
+}
+
+/// 每位编辑者独立保存的自动草稿；正式笔记只在显式提交后更新。
+model ActivityBossNoteDraft {
+  /// 草稿主键。
+  id               BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  /// 所属本场 Boss 笔记。
+  noteId           BigInt           @map("note_id") @db.UnsignedBigInt
+  /// 草稿所有者。
+  userId           BigInt           @map("user_id") @db.UnsignedBigInt
+  /// TipTap JSON 草稿；不含图片或附件。
+  contentJson      Json             @map("content_json")
+  /// 草稿自身乐观锁修订号。
+  draftRevision    Int              @default(1) @map("draft_revision") @db.UnsignedInt
+  /// 开始编辑时读取的正式笔记修订号。
+  baseNoteRevision Int              @map("base_note_revision") @db.UnsignedInt
+  /// 最近一次自动保存草稿时间。
+  updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  note             ActivityBossNote @relation(fields: [noteId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_boss_note_draft_note")
+  user             User             @relation("ActivityBossNoteDraftUser", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_boss_note_draft_user")
+
+  @@unique([noteId, userId], map: "uk_activity_boss_note_draft_user")
+  @@index([userId, updatedAt], map: "idx_activity_boss_note_draft_user")
+  @@map("activity_boss_note_drafts")
 }
 
 model AttendanceRecord {
@@ -1276,12 +1502,12 @@ model bosses {
   excludeFromProgress Boolean              @default(false) @map("exclude_from_progress")
   defaultStrategyId   BigInt?              @unique(map: "uk_boss_default_strategy") @map("default_strategy_id") @db.UnsignedBigInt
   is_final            Int                  @default(0) @db.TinyInt
-  progress            Int                  @default(0) @db.SmallInt
   created_at          DateTime             @default(now()) @db.DateTime(0)
   updated_at          DateTime             @default(now()) @db.DateTime(0)
   activity_raid_ext   activity_raid_ext[]
   raidProgress        RaidBossProgress[]
   bossStrategies      BossStrategy[]
+  gameDataMapping     BossGameDataMapping?
   defaultStrategy     BossStrategy?        @relation("BossDefaultStrategy", fields: [defaultStrategyId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_default_strategy")
   activityTargets     ActivityRaidTarget[]
   raids               raids                @relation(fields: [raid_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_boss_raid")
@@ -1347,23 +1573,24 @@ model notification_deliveries {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model raids {
-  id                BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
-  name              String              @unique(map: "uk_raid_name") @db.VarChar(64)
-  wcl_id            Int
-  wclZoneId         Int?                @unique(map: "uk_raid_wcl_zone_id") @map("wcl_zone_id")
-  short_name        String?             @db.VarChar(32)
-  expansion         String?             @db.VarChar(32)
-  season            String?             @db.VarChar(32)
-  instance_id       Int?
-  icon              String?             @db.VarChar(255)
-  background        String?             @db.VarChar(255)
-  sort              Int?                @default(0)
-  is_active         Int                 @default(1) @db.TinyInt
-  created_at        DateTime            @default(now()) @db.DateTime(0)
-  updated_at        DateTime            @default(now()) @db.DateTime(0)
-  activity_raid_ext activity_raid_ext[]
-  bosses            bosses[]
-  progressPlans     RaidProgressPlan[]
+  id                  BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
+  name                String                   @unique(map: "uk_raid_name") @db.VarChar(64)
+  wcl_id              Int
+  wclZoneId           Int?                     @unique(map: "uk_raid_wcl_zone_id") @map("wcl_zone_id")
+  short_name          String?                  @db.VarChar(32)
+  expansion           String?                  @db.VarChar(32)
+  season              String?                  @db.VarChar(32)
+  instance_id         Int?
+  icon                String?                  @db.VarChar(255)
+  background          String?                  @db.VarChar(255)
+  sort                Int?                     @default(0)
+  is_active           Int                      @default(1) @db.TinyInt
+  created_at          DateTime                 @default(now()) @db.DateTime(0)
+  updated_at          DateTime                 @default(now()) @db.DateTime(0)
+  activity_raid_ext   activity_raid_ext[]
+  bosses              bosses[]
+  progressPlans       RaidProgressPlan[]
+  gameInstanceMapping RaidGameInstanceMapping?
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments

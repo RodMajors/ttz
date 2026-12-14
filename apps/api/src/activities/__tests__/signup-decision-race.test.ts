@@ -12,6 +12,7 @@ describe("signup decision serialization", () => {
           return { status: 1, rosterLockedAt: null };
         }),
       },
+      activityStrategyTaskEntry: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
       activitySignup: {
         findFirst: vi.fn().mockImplementation(async () => {
           calls.push("find");
@@ -40,7 +41,7 @@ describe("signup decision serialization", () => {
     });
   });
 
-  it("clears team and tactical assignments when a confirmed signup is returned to pending", async () => {
+  it("clears team seats and new execution entries when a confirmed signup is returned to pending", async () => {
     const transaction = {
       activity: {
         update: vi.fn().mockResolvedValue({ status: 1, rosterLockedAt: null }),
@@ -50,17 +51,13 @@ describe("signup decision serialization", () => {
         update: vi.fn().mockResolvedValue({ id: 8n }),
       },
       activitySignupEvent: { create: vi.fn().mockResolvedValue({ id: 20n }) },
+      activityStrategyTaskExecution: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      activityStrategyTaskEntry: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
       activityTeamLayout: {
         findUnique: vi.fn().mockResolvedValue({ id: 5n }),
         update: vi.fn().mockResolvedValue({}),
       },
       activityTeamSeat: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-      activityStrategySnapshot: {
-        findMany: vi.fn().mockResolvedValue([{ id: 6n }]),
-        update: vi.fn().mockResolvedValue({}),
-      },
-      activityStrategySnapshotSlot: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-      activityStrategySnapshotTask: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     };
     const prisma = {
       activity: { findFirst: vi.fn().mockResolvedValue({ id: 1n, creator: 3n, status: 1 }) },
@@ -80,13 +77,12 @@ describe("signup decision serialization", () => {
       where: { id: 5n },
       data: { revision: { increment: 1 } },
     });
-    expect(transaction.activityStrategySnapshotSlot.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { snapshotId: 6n, signupId: 8n } }),
-    );
-    expect(transaction.activityStrategySnapshotTask.updateMany).toHaveBeenCalledTimes(3);
-    expect(transaction.activityStrategySnapshot.update).toHaveBeenCalledWith({
-      where: { id: 6n },
+    expect(transaction.activityStrategyTaskExecution.updateMany).toHaveBeenCalledWith({
+      where: { target: { activityId: 1n }, entries: { some: { signupId: 8n } } },
       data: { revision: { increment: 1 } },
+    });
+    expect(transaction.activityStrategyTaskEntry.deleteMany).toHaveBeenCalledWith({
+      where: { signupId: 8n, execution: { target: { activityId: 1n } } },
     });
   });
 });

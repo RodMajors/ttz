@@ -152,13 +152,14 @@ function SelectItem({
   className,
   children,
   value,
+  textValue,
   ...props
 }: React.ComponentProps<typeof AriaListBoxItem> & { value?: string }) {
   return (
     <AriaListBoxItem
       data-slot="select-item"
       id={value ?? props.id}
-      textValue={typeof children === "string" ? children : undefined}
+      textValue={textValue ?? (typeof children === "string" ? children : undefined)}
       className={cn(
         "relative flex w-full items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none select-none data-focused:bg-accent data-focused:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 data-selected:bg-accent data-selected:text-accent-foreground cursor-pointer",
         className,

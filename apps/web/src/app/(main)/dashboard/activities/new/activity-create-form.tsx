@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type ActivityTypeCode,
   activityIdResultSchema,
+  bossStrategiesByRaidSchema,
   createActivitySchema,
-  publishedRaidStrategySchema,
   raidCatalogSchema,
   raidProgressPlanListSchema,
 } from "@ttz/contracts";
@@ -57,9 +57,15 @@ export function ActivityCreateForm() {
   const availableBosses =
     selectedPlan?.bosses ?? selectedRaid?.bosses.filter((boss) => !boss.excludeFromProgress) ?? [];
   const strategies = useQuery({
-    queryKey: ["raid-progress", "strategies", selectedRaidId],
-    queryFn: () => apiRequest(`/raid-progress/raids/${selectedRaidId}/strategies`, publishedRaidStrategySchema),
-    enabled: Boolean(selectedRaidId),
+    queryKey: ["tactics", "activity-create", selectedRaidId],
+    queryFn: async () =>
+      Object.fromEntries(
+        (await apiRequest(`/tactics/raids/${selectedRaidId}/strategies`, bossStrategiesByRaidSchema)).map((entry) => [
+          entry.bossId,
+          entry.strategies,
+        ]),
+      ),
+    enabled: Boolean(selectedRaidId && availableBosses.length),
   });
   const mutation = useMutation({
     mutationFn: (input: z.infer<typeof createActivitySchema>) =>
@@ -75,7 +81,7 @@ export function ActivityCreateForm() {
   });
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (mutation.isPending) return;
+    if (mutation.isPending || (selectedRaidId && availableBosses.length > 0 && strategies.isPending)) return;
     const form = new FormData(event.currentTarget);
     const beginAt = localDateTimeToIso(String(form.get("beginAt") ?? ""));
     const signupDeadline = localDateTimeToIso(String(form.get("signupDeadline") ?? ""));
@@ -106,7 +112,9 @@ export function ActivityCreateForm() {
                 bossId,
                 orderIndex,
                 targetCount: null,
-                strategyVersionId: strategyByBoss[bossId] ?? null,
+                strategyId: Object.hasOwn(strategyByBoss, bossId)
+                  ? (strategyByBoss[bossId] ?? null)
+                  : (strategies.data?.[bossId]?.find((strategy) => strategy.isDefault)?.id ?? null),
               })),
             },
           }
@@ -252,7 +260,7 @@ export function ActivityCreateForm() {
                     {selectedRaidId ? (
                       <div className="flex flex-col gap-3">
                         <div className="flex items-center justify-between">
-                          <FieldLabel>选择本次活动的 Boss 与战术快照（可选）</FieldLabel>
+                          <FieldLabel>选择本次活动的 Boss 与战术预案（可选）</FieldLabel>
                           <div className="flex gap-2">
                             <Button
                               type="button"
@@ -269,7 +277,10 @@ export function ActivityCreateForm() {
                         </div>
                         {availableBosses.map((boss) => {
                           const checked = selectedBosses.includes(boss.id);
-                          const options = strategies.data?.filter((strategy) => strategy.bossId === boss.id) ?? [];
+                          const options = strategies.data?.[boss.id] ?? [];
+                          const selectedStrategyId = Object.hasOwn(strategyByBoss, boss.id)
+                            ? (strategyByBoss[boss.id] ?? "blank")
+                            : (options.find((strategy) => strategy.isDefault)?.id ?? "blank");
                           return (
                             <Field key={boss.id} orientation="horizontal">
                               <Checkbox
@@ -292,7 +303,7 @@ export function ActivityCreateForm() {
                               </FieldLabel>
                               {checked ? (
                                 <Select
-                                  value={strategyByBoss[boss.id] ?? "blank"}
+                                  value={selectedStrategyId}
                                   onValueChange={(value) =>
                                     setStrategyByBoss({
                                       ...strategyByBoss,
@@ -307,14 +318,12 @@ export function ActivityCreateForm() {
                                   <SelectContent>
                                     <SelectGroup>
                                       <SelectItem value="blank">无需战术</SelectItem>
-                                      {options.flatMap((strategy) =>
-                                        strategy.versions.map((version) => (
-                                          <SelectItem key={version.id} value={version.id}>
-                                            {strategy.name} v{version.versionNo}
-                                            {strategy.isDefault ? "（默认）" : ""}
-                                          </SelectItem>
-                                        )),
-                                      )}
+                                      {options.map((strategy) => (
+                                        <SelectItem key={strategy.id} value={strategy.id}>
+                                          {strategy.name}
+                                          {strategy.isDefault ? "（默认）" : ""}
+                                        </SelectItem>
+                                      ))}
                                     </SelectGroup>
                                   </SelectContent>
                                 </Select>
@@ -361,9 +370,20 @@ export function ActivityCreateForm() {
             </FieldGroup>
           </CardContent>
           <CardFooter className="mt-5 justify-end">
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? <Spinner data-icon="inline-start" /> : <CalendarPlus data-icon="inline-start" />}
-              {mutation.isPending ? "正在创建并打开草稿…" : "保存草稿"}
+            <Button
+              type="submit"
+              disabled={mutation.isPending || Boolean(selectedRaidId && availableBosses.length && strategies.isPending)}
+            >
+              {mutation.isPending || (selectedRaidId && availableBosses.length && strategies.isPending) ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <CalendarPlus data-icon="inline-start" />
+              )}
+              {mutation.isPending
+                ? "正在创建并打开草稿…"
+                : strategies.isPending && selectedRaidId
+                  ? "正在加载 Boss 预案…"
+                  : "保存草稿"}
             </Button>
           </CardFooter>
         </form>

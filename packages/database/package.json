@@ -12,10 +12,18 @@
     "generate": "prisma generate",
     "migrate:dev": "prisma migrate dev",
     "migrate:status": "prisma migrate status",
+    "wowdata:manifest": "node --env-file=.env scripts/wowdata-manifest.mjs",
+    "wowdata:preflight": "node --env-file=.env scripts/wowdata-preflight.mjs",
+    "wowdata:plan": "node --env-file=.env scripts/wowdata-import-plan-cli.mjs",
+    "wowdata:apply": "node --env-file=.env scripts/wowdata-import-plan-cli.mjs",
+    "tactics:migration-audit": "node --env-file=.env scripts/audit-tactics-migration.mjs",
+    "tactics:convert-history": "node --env-file=.env scripts/tactics-convert-history.mjs",
+    "test": "node --test scripts/*.test.mjs",
     "migrate:baseline": "prisma migrate resolve --applied 20261101000000_local_schema_baseline"
   },
   "dependencies": {
-    "@prisma/client": "^6.16.2"
+    "@prisma/client": "^6.16.2",
+    "@ttz/contracts": "workspace:*"
   },
   "devDependencies": {
     "prisma": "^6.16.2"

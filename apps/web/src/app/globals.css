@@ -286,6 +286,90 @@ html:has([data-landing-page]) {
   display: none;
 }
 
+.tiptap-note-editor > .tiptap {
+  min-height: 16rem;
+  outline: none;
+  line-height: 1.75;
+}
+
+.tiptap-note-readonly > * + * {
+  margin-top: 0.75rem;
+}
+
+.tiptap-note-editor .tiptap > * + * {
+  margin-top: 0.75rem;
+}
+
+.tiptap-note-editor .tiptap h1,
+.tiptap-note-editor .tiptap h2,
+.tiptap-note-editor .tiptap h3,
+.tiptap-note-readonly h1,
+.tiptap-note-readonly h2,
+.tiptap-note-readonly h3 {
+  margin-top: 1rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.tiptap-note-editor .tiptap h1,
+.tiptap-note-readonly h1 {
+  font-size: 1.5rem;
+}
+
+.tiptap-note-editor .tiptap h2,
+.tiptap-note-readonly h2 {
+  font-size: 1.25rem;
+}
+
+.tiptap-note-editor .tiptap h3,
+.tiptap-note-readonly h3 {
+  font-size: 1.1rem;
+}
+
+.tiptap-note-editor .tiptap ul,
+.tiptap-note-editor .tiptap ol,
+.tiptap-note-readonly ul,
+.tiptap-note-readonly ol {
+  padding-left: 1.5rem;
+}
+
+.tiptap-note-editor .tiptap ul,
+.tiptap-note-readonly ul {
+  list-style: disc;
+}
+
+.tiptap-note-editor .tiptap ol,
+.tiptap-note-readonly ol {
+  list-style: decimal;
+}
+
+.tiptap-note-editor .tiptap blockquote,
+.tiptap-note-readonly blockquote {
+  border-left: 3px solid var(--primary);
+  padding-left: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.tiptap-note-editor .tiptap code,
+.tiptap-note-readonly code {
+  border-radius: 0.25rem;
+  background: var(--muted);
+  padding: 0.1rem 0.25rem;
+  font-family: var(--font-mono), monospace;
+}
+
+.tiptap-note-editor .tiptap a,
+.tiptap-note-readonly a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tiptap-note-editor .tiptap hr,
+.tiptap-note-readonly hr {
+  border-color: var(--border);
+}
+
 @media print {
   @page {
     size: Letter;

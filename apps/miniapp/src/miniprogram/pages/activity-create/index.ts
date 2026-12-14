@@ -17,14 +17,13 @@ type ProgressPlan = {
   difficulty: string;
   bosses: RaidBoss[];
 };
-type PublishedStrategy = {
+type BossStrategies = {
   bossId: string;
-  name: string;
-  versions: { id: string; versionNo: number }[];
+  strategies: { id: string; name: string; isDefault: boolean }[];
 };
 type SelectableBoss = RaidBoss & {
   strategyLabels: string[];
-  strategyVersionIds: string[];
+  strategyIds: string[];
   strategyIndex: number;
 };
 
@@ -115,32 +114,33 @@ Page({
   },
   async loadBosses(raid: Raid, includedBosses?: RaidBoss[]) {
     try {
-      const strategies = await apiRequest<PublishedStrategy[]>(`/raid-progress/raids/${raid.id}/strategies`);
+      const strategies = await apiRequest<BossStrategies[]>(`/tactics/raids/${raid.id}/strategies`);
+      if (this.data.selectedRaidId !== raid.id) return;
       const selectableBosses = (includedBosses ?? raid.bosses.filter((boss) => !boss.excludeFromProgress)).map(
         (boss) => {
-          const options = strategies
-            .filter((strategy) => strategy.bossId === boss.id)
-            .flatMap((strategy) =>
-              strategy.versions.map((version) => ({
-                label: `${strategy.name} v${version.versionNo}`,
-                id: version.id,
-              })),
-            );
+          const options = strategies.find((entry) => entry.bossId === boss.id)?.strategies ?? [];
           return {
             ...boss,
-            strategyLabels: ["无需战术", ...options.map((option) => option.label)],
-            strategyVersionIds: options.map((option) => option.id),
-            strategyIndex: 0,
+            strategyLabels: ["无需战术", ...options.map((option) => option.name)],
+            strategyIds: options.map((option) => option.id),
+            strategyIndex: options.findIndex((option) => option.isDefault) + 1,
           };
         },
       );
-      this.setData({ availableBosses: selectableBosses, error: "" });
+      this.setData({
+        availableBosses: selectableBosses,
+        strategyByBoss: Object.fromEntries(
+          selectableBosses.map((boss) => [boss.id, boss.strategyIds[boss.strategyIndex - 1] ?? null]),
+        ),
+        error: "",
+      });
     } catch (error) {
+      if (this.data.selectedRaidId !== raid.id) return;
       this.setData({
         availableBosses: (includedBosses ?? raid.bosses.filter((boss) => !boss.excludeFromProgress)).map((boss) => ({
           ...boss,
           strategyLabels: ["无需战术"],
-          strategyVersionIds: [],
+          strategyIds: [],
           strategyIndex: 0,
         })),
         error: error instanceof Error ? `战术方案加载失败：${error.message}` : "战术方案加载失败",
@@ -154,7 +154,7 @@ Page({
     if (!boss) return;
     const strategyByBoss = {
       ...this.data.strategyByBoss,
-      [bossId]: strategyIndex > 0 ? (boss.strategyVersionIds[strategyIndex - 1] ?? null) : null,
+      [bossId]: strategyIndex > 0 ? (boss.strategyIds[strategyIndex - 1] ?? null) : null,
     };
     this.setData({
       strategyByBoss,
@@ -261,7 +261,7 @@ Page({
                   targets: this.data.selectedBosses.map((bossId, orderIndex) => ({
                     bossId,
                     orderIndex,
-                    strategyVersionId: this.data.strategyByBoss[bossId] ?? null,
+                    strategyId: this.data.strategyByBoss[bossId] ?? null,
                   })),
                 },
               }

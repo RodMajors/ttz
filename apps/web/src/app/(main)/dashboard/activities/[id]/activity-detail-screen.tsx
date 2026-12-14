@@ -30,20 +30,14 @@ import {
   ClipboardList,
   Clock3,
   Copy,
-  FileText,
-  ListOrdered,
-  MapPinned,
-  NotebookPen,
   Pencil,
   Send,
   UserRoundPlus,
-  Users,
   UsersRound,
   X,
 } from "lucide-react";
-import { motion } from "motion/react";
 import Link from "next/link";
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { z } from "zod";
 import {
@@ -73,7 +67,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Input } from "@/components/ui/input";
@@ -87,9 +80,8 @@ import { useActivitySignupViewStore } from "@/stores/activity-signup-view-store"
 import { ActivityRosterGuidance } from "../../_components/activity-roster-guidance";
 import { ActivityScheduleFields } from "../../_components/activity-schedule-fields";
 import { CharacterPicker, type CharacterPickerSelection } from "../../_components/character-picker";
-import { ActivityTactics } from "./_components/activity-tactics";
+import { ActivityTacticWorkspace } from "./_components/activity-tactic-workspace";
 import { FinalRosterGrid } from "./_components/final-roster-grid";
-import { PositioningBoardLoader } from "./_components/positioning-board-loader";
 import { SignupActions } from "./_components/signup-actions";
 import { StrategyTeamWorkspace } from "./_components/strategy-team-workspace";
 
@@ -150,7 +142,6 @@ const activityTypeLabels: Record<ActivityDetail["type"], string> = {
   mythic_plus_vault: "大秘境低保",
   casual: "休闲活动",
 };
-type ActivityRaidTarget = NonNullable<NonNullable<ActivityDetail["raid"]>["targets"][number]>;
 type SignupTableRow = {
   key: string;
   signup: ActivitySignup | null;
@@ -183,22 +174,6 @@ function toSignupTableRow(signup: ActivitySignup): SignupTableRow {
   };
 }
 
-type RaidStrategyTabItem =
-  | {
-      key: string;
-      label: string;
-      kind: "block";
-      blockId: string | undefined;
-      orderIndex: number;
-    }
-  | {
-      key: string;
-      label: string;
-      kind: "task";
-      taskId: string;
-      orderIndex: number;
-    };
-
 export function ActivityDetailScreen({ activityId }: { activityId: string }) {
   const client = useQueryClient();
   const queryKey = ["activity", activityId];
@@ -207,7 +182,11 @@ export function ActivityDetailScreen({ activityId }: { activityId: string }) {
     queryFn: () => apiRequest(`/activities/${encodeURIComponent(activityId)}`, activityDetailSchema),
   });
   const refresh = async () => {
-    await Promise.all([client.invalidateQueries({ queryKey }), client.invalidateQueries({ queryKey: ["activities"] })]);
+    await Promise.all([
+      client.invalidateQueries({ queryKey }),
+      client.invalidateQueries({ queryKey: ["activities"] }),
+      client.invalidateQueries({ queryKey: ["tactics", "activity-execution", activityId] }),
+    ]);
   };
   if (query.isPending) {
     return (
@@ -248,15 +227,12 @@ function ActivityDetailTabs({ activity, onChanged }: { activity: ActivityDetail;
   const isSignupViewHydrated = useActivitySignupViewStore((state) => state.hasHydrated);
   const setFinalRosterOnly = useActivitySignupViewStore((state) => state.setFinalRosterOnly);
   useEffect(() => {
-    if (!useActivitySignupViewStore.persist.hasHydrated()) {
-      void useActivitySignupViewStore.persist.rehydrate();
-    }
+    if (!useActivitySignupViewStore.persist.hasHydrated()) void useActivitySignupViewStore.persist.rehydrate();
   }, []);
   const targets = activity.raid?.targets ?? [];
-  const bosses = targets.reduce<ActivityRaidTarget[]>((groups, target) => {
-    if (!groups.some((entry) => entry.bossId === target.bossId)) groups.push(target);
-    return groups;
-  }, []);
+  const bosses = targets.filter(
+    (target, index) => targets.findIndex((entry) => entry.bossId === target.bossId) === index,
+  );
   return (
     <Tabs defaultValue="roster" className="min-w-0">
       <div className="sticky top-0 z-40 -mx-4 w-[calc(100%+2rem)] overflow-x-auto border-b bg-background/90 px-4 py-4 shadow-sm backdrop-blur-md md:-mx-6 md:w-[calc(100%+3rem)] md:px-6 [html[data-navbar-style=sticky]_&]:top-12">
@@ -265,7 +241,7 @@ function ActivityDetailTabs({ activity, onChanged }: { activity: ActivityDetail;
             value="roster"
             className="h-10 flex-none gap-2 rounded-lg border border-transparent px-4 text-sm shadow-none aria-selected:border-primary/30 aria-selected:bg-primary aria-selected:text-primary-foreground aria-selected:shadow-sm"
           >
-            <ClipboardList data-icon="inline-start w-20" />
+            <ClipboardList data-icon="inline-start" />
             报名列表
           </TabsTrigger>
           {activity.raid ? (
@@ -273,7 +249,7 @@ function ActivityDetailTabs({ activity, onChanged }: { activity: ActivityDetail;
               value="team-layout"
               className="h-10 flex-none gap-2 rounded-lg border border-transparent px-4 text-sm shadow-none aria-selected:border-primary/30 aria-selected:bg-primary aria-selected:text-primary-foreground aria-selected:shadow-sm"
             >
-              <UsersRound data-icon="inline-start w-20" />
+              <UsersRound data-icon="inline-start" />
               团队分组
             </TabsTrigger>
           ) : null}
@@ -283,7 +259,7 @@ function ActivityDetailTabs({ activity, onChanged }: { activity: ActivityDetail;
               value={`boss-${boss.bossId}`}
               className="h-10 flex-none gap-2 rounded-lg border border-transparent px-3 text-sm shadow-none aria-selected:border-primary/30 aria-selected:bg-primary aria-selected:text-primary-foreground aria-selected:shadow-sm"
             >
-              <GameIcon src={boss.bossIcon} className="w-20 rounded-sm object-cover" />
+              <GameIcon src={boss.bossIcon} className="size-6 rounded-sm object-cover" />
               <span>{boss.bossName}战术</span>
             </TabsTrigger>
           ))}
@@ -303,346 +279,13 @@ function ActivityDetailTabs({ activity, onChanged }: { activity: ActivityDetail;
           <StrategyTeamWorkspace activity={activity} onChanged={onChanged} />
         </TabsContent>
       ) : null}
-      {bosses.map((boss) => {
-        const bossTargets = targets.filter((target) => target.bossId === boss.bossId);
-        const items = bossTargets.flatMap(raidStrategyTabItems);
-        return (
-          <TabsContent key={boss.bossId} value={`boss-${boss.bossId}`} className="min-w-0">
-            {items.length ? (
-              <BossStrategyTabs
-                bossName={boss.bossName}
-                items={items}
-                renderContent={(item) => {
-                  const target = bossTargets.find(
-                    (entry) => item.key.startsWith(`block-${entry.id}-`) || item.key.startsWith(`task-${entry.id}-`),
-                  );
-                  return target ? (
-                    <RaidStrategyItem activity={activity} target={target} item={item} onChanged={onChanged} />
-                  ) : null;
-                }}
-              />
-            ) : (
-              <Empty className="min-h-48 border">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <Users />
-                  </EmptyMedia>
-                  <EmptyTitle>{boss.bossName} 暂无战术内容</EmptyTitle>
-                  <EmptyDescription>该 Boss 尚未关联已发布的战术预设内容。</EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            )}
-          </TabsContent>
-        );
-      })}
+      {bosses.map((boss) => (
+        <TabsContent key={boss.bossId} value={`boss-${boss.bossId}`} className="min-w-0">
+          <ActivityTacticWorkspace activity={activity} target={boss} onChanged={onChanged} />
+        </TabsContent>
+      ))}
     </Tabs>
   );
-}
-
-function BossStrategyTabs({
-  bossName,
-  items,
-  renderContent,
-}: {
-  bossName: string;
-  items: RaidStrategyTabItem[];
-  renderContent: (item: RaidStrategyTabItem) => ReactNode;
-}) {
-  const id = useId();
-  const [activeKey, setActiveKey] = useState(items[0]?.key ?? "");
-  const triggerRefs = useRef(new Map<string, HTMLButtonElement>());
-  const activeItem = items.find((item) => item.key === activeKey) ?? items[0];
-  if (!activeItem) return null;
-
-  function selectItem(item: RaidStrategyTabItem, moveFocus = false) {
-    setActiveKey(item.key);
-    if (moveFocus) triggerRefs.current.get(item.key)?.focus();
-  }
-
-  return (
-    <section className="flex min-w-0 flex-col gap-4" aria-label={`${bossName} 战术内容`}>
-      <div className="flex flex-wrap items-end justify-between gap-2 pb-3">
-        <div>
-          <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">Encounter playbook</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-tight">{`${bossName} 战术板`}</h2>
-        </div>
-        <Badge variant="secondary">{items.length} 项</Badge>
-      </div>
-      <motion.div layoutScroll className="min-w-0 overflow-x-auto px-0.5 pt-0.5 pb-3">
-        <div
-          role="tablist"
-          aria-label={`${bossName} 战术内容`}
-          className="mx-auto flex w-max min-w-full justify-center gap-2"
-        >
-          {items.map((item, index) => {
-            const selected = item.key === activeItem.key;
-            const Icon = strategyItemIcon(item);
-            const triggerId = `${id}-trigger-${index}`;
-            return (
-              <button
-                key={item.key}
-                ref={(element) => {
-                  if (element) triggerRefs.current.set(item.key, element);
-                  else triggerRefs.current.delete(item.key);
-                }}
-                id={triggerId}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls={`${id}-panel`}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => selectItem(item)}
-                onKeyDown={(event) => {
-                  const currentIndex = items.findIndex((entry) => entry.key === item.key);
-                  const nextIndex =
-                    event.key === "ArrowRight"
-                      ? (currentIndex + 1) % items.length
-                      : event.key === "ArrowLeft"
-                        ? (currentIndex - 1 + items.length) % items.length
-                        : event.key === "Home"
-                          ? 0
-                          : event.key === "End"
-                            ? items.length - 1
-                            : -1;
-                  if (nextIndex >= 0) {
-                    event.preventDefault();
-                    const nextItem = items[nextIndex];
-                    if (nextItem) selectItem(nextItem, true);
-                  }
-                }}
-                className="group relative inline-flex h-15 min-w-40 shrink-0 items-center gap-3 rounded border bg-card px-3 text-left shadow-sm transition-colors hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-selected:border-primary aria-selected:bg-primary/5 aria-selected:shadow-md"
-              >
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground transition-colors group-aria-selected:bg-primary group-aria-selected:text-primary-foreground">
-                  <Icon className="size-5" aria-hidden="true" />
-                </span>
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="truncate text-sm font-semibold">{item.label}</span>
-                  <span className="text-xs text-muted-foreground group-aria-selected:text-primary">
-                    {strategyItemKind(item)}
-                  </span>
-                </span>
-                {selected ? (
-                  <motion.span
-                    aria-hidden="true"
-                    layoutId={`${id}-indicator`}
-                    transition={{ duration: 0.18, ease: "easeOut" }}
-                    className="pointer-events-none absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-primary"
-                  />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      </motion.div>
-      <div
-        id={`${id}-panel`}
-        role="tabpanel"
-        aria-labelledby={`${id}-trigger-${items.findIndex((item) => item.key === activeItem.key)}`}
-        tabIndex={-1}
-        className="min-w-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
-        {renderContent(activeItem)}
-      </div>
-    </section>
-  );
-}
-
-function strategyItemIcon(item: RaidStrategyTabItem) {
-  if (item.kind === "task") return ListOrdered;
-  if (item.label.toLocaleLowerCase().includes("站位")) return MapPinned;
-  if (item.label.toLocaleLowerCase().includes("笔记")) return NotebookPen;
-  return FileText;
-}
-
-function strategyItemKind(item: RaidStrategyTabItem) {
-  if (item.kind === "task") return "本场任务安排";
-  if (item.label.toLocaleLowerCase().includes("站位")) return "站位预设";
-  if (item.label.toLocaleLowerCase().includes("笔记")) return "战术笔记";
-  return "战术预设内容";
-}
-
-function raidStrategyTabItems(target: ActivityRaidTarget): RaidStrategyTabItem[] {
-  const blocks: RaidStrategyTabItem[] = target.blocks.map((block) => ({
-    key: `block-${target.id}-${block.id ?? block.orderIndex}`,
-    label: block.title,
-    kind: "block",
-    blockId: block.id,
-    orderIndex: block.orderIndex,
-  }));
-  const tasks: RaidStrategyTabItem[] = target.tasks.map((task) => ({
-    key: `task-${target.id}-${task.id}`,
-    label: task.label,
-    kind: "task",
-    taskId: task.id,
-    orderIndex: task.orderIndex,
-  }));
-  return [...blocks, ...tasks].sort((left, right) => left.orderIndex - right.orderIndex);
-}
-
-function RaidStrategyItem({
-  activity,
-  target,
-  item,
-  onChanged,
-}: {
-  activity: ActivityDetail;
-  target: ActivityRaidTarget;
-  item: RaidStrategyTabItem;
-  onChanged: () => Promise<void>;
-}) {
-  if (item.kind === "task") {
-    return target.snapshot?.assignmentMode === "DIRECT" ? (
-      <ActivityTactics activity={activity} target={target} focusTaskId={item.taskId} onChanged={onChanged} />
-    ) : (
-      <ActivityTaskPlan key={item.key} activity={activity} target={target} taskId={item.taskId} />
-    );
-  }
-  const block = target.blocks.find((entry) => entry.id === item.blockId);
-  if (block?.type === "POSITIONING") {
-    return (
-      <PositioningBoardLoader
-        activity={activity}
-        target={target}
-        blockId={block.id}
-        title={block.title}
-        onChanged={onChanged}
-      />
-    );
-  }
-  if (target.snapshot?.assignmentMode === "DIRECT" && block?.type === "NOTES") {
-    return <ActivityTactics activity={activity} target={target} focusNoteId={block.id} onChanged={onChanged} />;
-  }
-  return (
-    <Card key={item.key} className="motion-safe:animate-in motion-safe:fade-in-80 motion-safe:duration-200">
-      <CardHeader>
-        <CardTitle>{item.label}</CardTitle>
-        <CardDescription>{target.bossName}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {block?.markdown ? (
-          <pre className="whitespace-pre-wrap font-sans text-sm leading-6">{block.markdown}</pre>
-        ) : (
-          <p className="text-sm text-muted-foreground">暂无内容。</p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-function ActivityTaskPlan({
-  activity,
-  target,
-  taskId,
-}: {
-  activity: ActivityDetail;
-  target: NonNullable<NonNullable<ActivityDetail["raid"]>["targets"][number]>;
-  taskId?: string;
-}) {
-  const sequence = target.tasks
-    .filter((task) => task.kind === "SEQUENCE" && (!taskId || task.id === taskId))
-    .sort((left, right) => left.orderIndex - right.orderIndex);
-  const timeline = target.tasks
-    .filter((task) => task.kind === "TIMELINE" && (!taskId || task.id === taskId))
-    .sort((left, right) => (left.offsetMs ?? 0) - (right.offsetMs ?? 0));
-  if (!sequence.length && !timeline.length) return null;
-  const slots = target.snapshot?.slots ?? [];
-  const renderPerson = (slotKey: string | null) => {
-    if (!slotKey) return null;
-    const slot = slots.find((entry) => entry.slotKey === slotKey);
-    if (!slot) return slotKey;
-    const signup = slot.signupId ? activity.signups.find((entry) => entry.id === slot.signupId) : undefined;
-    const name = signup?.memberName ?? slot.userName;
-    const character = signup?.character?.name ?? slot.characterName;
-    return (
-      <span>
-        {slot.label}：{name ?? "未分配"}
-        {character ? ` · ${character}` : ""}
-      </span>
-    );
-  };
-  return (
-    <div className="grid gap-3 motion-safe:animate-in motion-safe:fade-in-80 motion-safe:duration-200 xl:grid-cols-2">
-      {sequence.length ? (
-        <Card className="border-dashed">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ListOrdered className="size-4" />
-              顺序任务
-            </CardTitle>
-            <CardDescription>按步骤编号执行；槽位绑定跟随本场快照名单。</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {sequence.map((task) => (
-              <div key={task.id} className="rounded-md border p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="secondary">{task.orderIndex + 1}</Badge>
-                  <Badge variant="outline">{task.taskTypeLabel}</Badge>
-                  <span className="font-medium">{task.label}</span>
-                </div>
-                {task.playerSpellName ? (
-                  <p className="mt-1 text-sm text-muted-foreground">执行技能：{task.playerSpellName}</p>
-                ) : null}
-                <p className="mt-1 text-sm">主执行者：{renderPerson(task.executorSlotKey)}</p>
-                {task.fallbackSlotKey ? (
-                  <p className="mt-1 text-sm text-muted-foreground">后备：{renderPerson(task.fallbackSlotKey)}</p>
-                ) : null}
-                {task.targetSlotKey ? (
-                  <p className="mt-1 text-sm text-muted-foreground">目标：{renderPerson(task.targetSlotKey)}</p>
-                ) : null}
-                {task.notes ? (
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{task.notes}</p>
-                ) : null}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      ) : null}
-      {timeline.length ? (
-        <Card className="border-dashed">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Clock3 className="size-4" />
-              战斗时间轴
-            </CardTitle>
-            <CardDescription>固定相对战斗开始时间；重叠任务会在保存模板时由服务端检查。</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {timeline.map((task) => (
-              <div key={task.id} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-3 rounded-md border p-3">
-                <Badge className="h-fit justify-center">{formatTaskOffset(task.offsetMs ?? 0)}</Badge>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="secondary">{task.phaseLabel || task.taskTypeLabel}</Badge>
-                    <span className="font-medium">{task.label}</span>
-                    {task.occurrence ? (
-                      <span className="text-xs text-muted-foreground">第 {task.occurrence} 次</span>
-                    ) : null}
-                  </div>
-                  {task.encounterSpellName ? (
-                    <p className="mt-1 text-sm text-muted-foreground">机制：{task.encounterSpellName}</p>
-                  ) : null}
-                  {task.playerSpellName ? (
-                    <p className="mt-1 text-sm text-muted-foreground">技能：{task.playerSpellName}</p>
-                  ) : null}
-                  <p className="mt-1 text-sm">执行者：{renderPerson(task.executorSlotKey)}</p>
-                  {task.fallbackSlotKey ? (
-                    <p className="mt-1 text-sm text-muted-foreground">后备：{renderPerson(task.fallbackSlotKey)}</p>
-                  ) : null}
-                  {task.notes ? (
-                    <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{task.notes}</p>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      ) : null}
-    </div>
-  );
-}
-
-function formatTaskOffset(offsetMs: number) {
-  const seconds = Math.floor(offsetMs / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 function RoleIcon({ role }: { role: Role }) {
