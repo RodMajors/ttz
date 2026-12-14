@@ -1,0 +1,40 @@
+apps/worker/src/raid-progress-sync.test.ts
+  s_d0b0c16abfe273::t_4adf4ed0b30c7a 3-61
+apps/worker/src/activity-maintenance.test.ts
+  s_d0b0c16abfe273::t_be04f2e2088931 185-226
+  s_d0b0c16abfe273::t_caa853b979e2c1 29-30,44,47,62,65,80,90,130,179-181,184,227-228
+  s_d0b0c16abfe273::t_1b80470c109b7a 122-124,163-164,182-183,233,251-264
+packages/warcraft-logs/src/index.test.ts
+  s_d0b0c16abfe273::t_3fc4031908017c 37,45-48
+apps/worker/src/raid-progress-sync.ts
+  s_d0b0c16abfe273::t_be04f2e2088931 209-212
+  s_d0b0c16abfe273::t_3f7895ac6a6bc9 197,201-204
+  s_d0b0c16abfe273::t_8f1cebd096f2ca 16-17,77,116,177,194,198-200,205-207,214-216,257-264,290-296
+  s_d0b0c16abfe273::t_03c97940f9044f 91-92,195-196,208,213
+apps/worker/src/main.ts
+  s_d0b0c16abfe273::t_5665721c293d83 199-202
+packages/warcraft-logs/src/index.ts
+  s_d0b0c16abfe273::t_9b1cb3282c9ad0 606,620
+apps/worker/src/activity-maintenance.ts
+  s_d0b0c16abfe273::t_0421a35cef42f4 261-265
+  s_d0b0c16abfe273::t_95a5eb6caacbe1 170,173,266-268,270-271
+  s_d0b0c16abfe273::t_38880c42ed5c1e 18,22,26,101-106,129-130,174
+  s_d0b0c16abfe273::t_0ef5d9dbcedddb 240,244,269,272-279
+  s_d0b0c16abfe273::t_b0fdf9436d23fc 280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0528c8353484eabf035069d0f3730d6d88e39fa6",
+  "prompts": {},
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
