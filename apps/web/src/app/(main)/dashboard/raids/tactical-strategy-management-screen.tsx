@@ -17,7 +17,8 @@ import {
   raidCatalogSchema,
   strategyTaskCatalogSchema,
 } from "@ttz/contracts";
-import { Archive, Check, CircleAlert, Pencil, Plus, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, Check, CircleAlert, Pencil, Plus, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { type FormEvent, useDeferredValue, useState } from "react";
 import { toast } from "sonner";
 import type { z } from "zod";
@@ -55,15 +56,16 @@ const strategyItemKindLabels = {
 } as const;
 
 /** 管理直接绑定 Boss 的战术预案与内容项。 */
-export function TacticalStrategyManagementScreen() {
+export function TacticalStrategyManagementScreen({ raidId, strategyId }: { raidId: string; strategyId?: string }) {
   const client = useQueryClient();
   const me = useQuery({ queryKey: ["auth", "me"], queryFn: () => apiRequest("/auth/me", authUserSchema) });
   const catalog = useQuery({
     queryKey: ["raid-progress", "catalog"],
     queryFn: () => apiRequest("/raid-progress/catalog", raidCatalogSchema),
   });
+  const raid = catalog.data?.find((entry) => entry.id === raidId);
   const strategies = useQuery({
-    queryKey: ["tactics", "management"],
+    queryKey: ["tactics", "management", raidId],
     queryFn: () => apiRequest("/tactics/strategies/manage", bossStrategyManagementSchema),
     enabled: (me.data?.privilege ?? 0) >= 1,
   });
@@ -102,19 +104,59 @@ export function TacticalStrategyManagementScreen() {
     );
   }
 
-  const list = strategies.data ?? [];
+  if (!raid) {
+    return (
+      <Alert variant="destructive">
+        <CircleAlert />
+        <AlertTitle>未找到团本</AlertTitle>
+        <AlertDescription>
+          <Link className="underline underline-offset-4" href="/dashboard/raids">
+            返回团本目录
+          </Link>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  const list = (strategies.data ?? []).filter((strategy) => strategy.raidId === raidId);
+  const selectedStrategy = strategyId ? list.find((strategy) => strategy.id === strategyId) : undefined;
+  const selectedBoss = selectedStrategy ? raid?.bosses.find((boss) => boss.id === selectedStrategy.bossId) : undefined;
   const grouped = new Map<string, ManagedStrategy[]>();
   for (const strategy of list) grouped.set(strategy.bossId, [...(grouped.get(strategy.bossId) ?? []), strategy]);
 
+  if (strategyId) {
+    if (!raid || !selectedStrategy || !selectedBoss) {
+      return (
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertTitle>未找到战术预案</AlertTitle>
+          <AlertDescription>该预案不存在，或不属于当前团本。</AlertDescription>
+        </Alert>
+      );
+    }
+
+    return <StrategyDetail raid={raid} boss={selectedBoss} strategy={selectedStrategy} onChanged={refresh} />;
+  }
+
   return (
     <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button asChild variant="ghost" size="sm">
+          <Link href="/dashboard/raids">
+            <ArrowLeft data-icon="inline-start" />
+            返回团本目录
+          </Link>
+        </Button>
+        <div>
+          <p className="text-sm text-muted-foreground">{raid?.name ?? "团本"}</p>
+          <h1 className="text-3xl font-semibold tracking-tight">战术预案管理</h1>
+        </div>
+      </div>
       <Alert>
         <ShieldCheck />
         <AlertTitle>Boss 级战术预案</AlertTitle>
         <AlertDescription>
-          预案直接归属于 Boss，不再创建或发布版本。内容项使用稳定
-          ID；归档不会破坏既有活动安排，只会阻止新活动选择和新增执行配置。 新活动关联 Boss
-          预案，本场安排与笔记独立保存；历史旧版本仅用于迁移归档，不再作为运行时数据源。
+          预案直接归属于 Boss；内容项使用稳定 ID。本场人员安排与笔记由活动独立保存。归档预案不会破坏既有活动执行记录。
         </AlertDescription>
       </Alert>
       {list.length === 0 ? (
@@ -125,9 +167,7 @@ export function TacticalStrategyManagementScreen() {
           </EmptyHeader>
         </Empty>
       ) : null}
-      {(catalog.data ?? []).map((raid) => (
-        <RaidSection key={raid.id} raid={raid} strategies={grouped} onChanged={refresh} />
-      ))}
+      {raid ? <RaidSection raid={raid} strategies={grouped} onChanged={refresh} /> : null}
     </div>
   );
 }
@@ -164,7 +204,7 @@ function RaidSection({
               <CreateStrategyDialog bossId={boss.id} onChanged={onChanged} />
             </div>
             {(strategies.get(boss.id) ?? []).map((strategy) => (
-              <StrategyCard key={strategy.id} strategy={strategy} onChanged={onChanged} />
+              <StrategyCard key={strategy.id} raidId={raid.id} strategy={strategy} onChanged={onChanged} />
             ))}
           </section>
         ))}
@@ -173,7 +213,15 @@ function RaidSection({
   );
 }
 
-function StrategyCard({ strategy, onChanged }: { strategy: ManagedStrategy; onChanged: () => Promise<void> }) {
+function StrategyCard({
+  raidId,
+  strategy,
+  onChanged,
+}: {
+  raidId: string;
+  strategy: ManagedStrategy;
+  onChanged: () => Promise<void>;
+}) {
   const [error, setError] = useState<string>();
   const changeStatus = useMutation({
     mutationFn: (status: "ACTIVE" | "ARCHIVED") =>
@@ -262,19 +310,106 @@ function StrategyCard({ strategy, onChanged }: { strategy: ManagedStrategy; onCh
           {error}
         </p>
       ) : null}
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium">预案内容 · {strategy.items.filter((item) => !item.archivedAt).length}</p>
-        {strategy.status === "ACTIVE" ? <StrategyItemDialog strategy={strategy} onChanged={onChanged} /> : null}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+        <p className="text-sm text-muted-foreground">
+          {strategy.items.filter((item) => !item.archivedAt).length} 个有效内容项
+        </p>
+        <Button asChild size="sm" variant="outline">
+          <Link href={`/dashboard/raids/${encodeURIComponent(raidId)}/strategies/${encodeURIComponent(strategy.id)}`}>
+            管理预案内容
+          </Link>
+        </Button>
       </div>
-      {strategy.items.length ? (
-        <div className="flex flex-col gap-2">
-          {strategy.items.map((item) => (
-            <StrategyItemRow key={item.id} strategy={strategy} item={item} onChanged={onChanged} />
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">尚无预案内容项。</p>
-      )}
+    </div>
+  );
+}
+
+function StrategyDetail({
+  raid,
+  boss,
+  strategy,
+  onChanged,
+}: {
+  raid: Raid;
+  boss: Raid["bosses"][number];
+  strategy: ManagedStrategy;
+  onChanged: () => Promise<void>;
+}) {
+  const activeItems = strategy.items.filter((item) => !item.archivedAt);
+  const archivedItems = strategy.items.length - activeItems.length;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button asChild size="sm" variant="ghost">
+          <Link href="/dashboard/raids">
+            <ArrowLeft data-icon="inline-start" />
+            团本目录
+          </Link>
+        </Button>
+        <Button asChild size="sm" variant="ghost">
+          <Link href={`/dashboard/raids/${encodeURIComponent(raid.id)}/strategies`}>返回 {raid.name} 预案列表</Link>
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <GameIcon src={boss.icon} alt="" className="w-24 object-contain" />
+            <div className="min-w-0">
+              <p className="text-sm text-muted-foreground">
+                {raid.name} <span aria-hidden="true">/</span> {boss.name}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-semibold tracking-tight">{strategy.name}</h1>
+                <Badge variant={strategy.status === "ACTIVE" ? "outline" : "secondary"}>
+                  {strategy.status === "ACTIVE" ? "启用" : "已归档"}
+                </Badge>
+                {strategy.isDefault ? <Badge>默认预案</Badge> : null}
+              </div>
+              {strategy.description ? (
+                <p className="mt-1 text-sm text-muted-foreground">{strategy.description}</p>
+              ) : null}
+            </div>
+          </div>
+          {strategy.status === "ACTIVE" ? <StrategyItemDialog strategy={strategy} onChanged={onChanged} /> : null}
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">{activeItems.length} 个有效内容项</Badge>
+          {archivedItems ? <Badge variant="secondary">{archivedItems} 个已归档</Badge> : null}
+        </CardContent>
+      </Card>
+
+      {strategy.status === "ARCHIVED" ? (
+        <Alert>
+          <Archive />
+          <AlertTitle>此预案已归档</AlertTitle>
+          <AlertDescription>内容仅供查看。需要修改时，请返回预案列表并先恢复该预案。</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <h2 className="text-lg font-semibold">预案内容项</h2>
+          <CardDescription>内容项按排序值排列；站位、分配与任务配置在此维护，活动会使用独立快照。</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {strategy.items.length ? (
+            <div className="flex flex-col gap-2">
+              {strategy.items.map((item) => (
+                <StrategyItemRow key={item.id} strategy={strategy} item={item} onChanged={onChanged} />
+              ))}
+            </div>
+          ) : (
+            <Empty className="min-h-40 border">
+              <EmptyHeader>
+                <EmptyTitle>尚无预案内容项</EmptyTitle>
+                <EmptyDescription>添加站位预设、普通分配、顺序任务或时序任务。</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
