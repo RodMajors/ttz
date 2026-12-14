@@ -26,6 +26,8 @@ describe("activity attendance snapshot helpers", () => {
 });
 
 describe("plan difficulty eligibility for WCL attendance", () => {
+  const encounterIds = new Set([3420]);
+
   it("only admits actors in fights matching the plan difficulty", () => {
     const evidence = getPlanDifficultyEvidence(
       [
@@ -39,8 +41,10 @@ describe("plan difficulty eligibility for WCL attendance", () => {
           endTime: 300,
           kill: false,
         },
+        { id: 3, encounterID: 3513, difficulty: 0, friendlyPlayers: [13], startTime: 300, endTime: 400, kill: true },
       ],
       3,
+      encounterIds,
     );
 
     assert.deepEqual(evidence, {
@@ -55,8 +59,10 @@ describe("plan difficulty eligibility for WCL attendance", () => {
         [
           { id: 1, encounterID: 3420, difficulty: 4, friendlyPlayers: [10], startTime: 0, endTime: 100, kill: false },
           { id: 2, encounterID: 0, difficulty: 5, friendlyPlayers: [10], startTime: 100, endTime: 200, kill: false },
+          { id: 3, encounterID: 3513, difficulty: 0, startTime: 200, endTime: 300, kill: true },
         ],
         3,
+        encounterIds,
       ),
       null,
     );
@@ -71,6 +77,7 @@ describe("plan difficulty eligibility for WCL attendance", () => {
             { id: 2, encounterID: 3420, difficulty: 4, startTime: 100, endTime: 200, kill: false },
           ],
           3,
+          encounterIds,
         ),
       /player lists/,
     );
@@ -80,6 +87,7 @@ describe("plan difficulty eligibility for WCL attendance", () => {
     const evidence = getPlanDifficultyEvidence(
       [{ id: 1, encounterID: 3420, difficulty: 5, friendlyPlayers: [10], startTime: 0, endTime: 100, kill: false }],
       3,
+      encounterIds,
     );
     assert.deepEqual(evidence, {
       mixedDifficulty: false,
@@ -111,12 +119,15 @@ describe("independent Guild Attendance polling", () => {
       wclGuildAttendanceReport: { update: async () => ({}) },
       savedMembers: [] as Array<Record<string, unknown>>,
     };
+    const refreshUpdates: Array<{ status?: number; errorMessage?: string }> = [];
+    let detailsAttempts = 0;
+    let detailsUnavailable = false;
     const prisma = {
       raidProgressPlan: {
         findMany: async () => [
           {
             id: 2n,
-            raid: { wclZoneId: 53 },
+            raid: { wclZoneId: 53, bosses: [{ wcl_id: 3420 }] },
             difficulty: 3,
             guildGroups: [
               {
@@ -149,7 +160,8 @@ describe("independent Guild Attendance polling", () => {
         ],
       },
       wclGuildAttendanceReport: {
-        upsert: async () => ({ id: 101n }),
+        upsert: async () => ({ id: 101n, status: detailsUnavailable ? 1 : 0 }),
+        update: async ({ data }: { data: (typeof refreshUpdates)[number] }) => refreshUpdates.push(data),
       },
       $transaction: async (callback: (tx: typeof transaction) => Promise<unknown>) => callback(transaction),
     } as unknown as PrismaClient;
@@ -164,55 +176,61 @@ describe("independent Guild Attendance polling", () => {
         hasMorePages: false,
         reports: [report],
       }),
-      getReport: async () => ({
-        code: "report-old",
-        title: "Progress",
-        startTime: startedAt.valueOf(),
-        endTime: startedAt.valueOf() + 60_000,
-        fights: [
-          {
-            id: 11,
-            encounterID: 3420,
-            difficulty: 4,
-            friendlyPlayers: [2],
-            startTime: 0,
-            endTime: 30_000,
-            kill: false,
-          },
-          {
-            id: 12,
-            encounterID: 3420,
-            difficulty: 5,
-            friendlyPlayers: [1],
-            startTime: 30_000,
-            endTime: 60_000,
-            kill: true,
-          },
-        ],
-        actors: [
-          {
-            id: 1,
-            name: "Veliotha",
-            type: "Player",
-            subType: "Warlock",
-            server: "安苏",
-            gameID: 137_760_612,
-          },
-          {
-            id: 2,
-            name: "HeroicOnly",
-            type: "Player",
-            subType: "Warlock",
-            server: "安苏",
-            gameID: 137_760_613,
-          },
-        ],
-      }),
+      getReport: async (code: string, region?: string) => {
+        assert.equal(code, report.code);
+        assert.equal(region, "cn");
+        detailsAttempts += 1;
+        if (detailsUnavailable) throw new DOMException("WCL timed out", "TimeoutError");
+        return {
+          code: "report-old",
+          title: "Progress",
+          startTime: startedAt.valueOf(),
+          endTime: startedAt.valueOf() + 60_000,
+          fights: [
+            {
+              id: 11,
+              encounterID: 3420,
+              difficulty: 4,
+              friendlyPlayers: [2],
+              startTime: 0,
+              endTime: 30_000,
+              kill: false,
+            },
+            {
+              id: 12,
+              encounterID: 3420,
+              difficulty: 5,
+              friendlyPlayers: [1],
+              startTime: 30_000,
+              endTime: 60_000,
+              kill: true,
+            },
+          ],
+          actors: [
+            {
+              id: 1,
+              name: "Veliotha",
+              type: "Player",
+              subType: "Warlock",
+              server: "安苏",
+              gameID: 137_760_612,
+            },
+            {
+              id: 2,
+              name: "HeroicOnly",
+              type: "Player",
+              subType: "Warlock",
+              server: "安苏",
+              gameID: 137_760_613,
+            },
+          ],
+        };
+      },
     };
 
     const result = await syncGuildAttendanceForPlans(
       prisma,
-      wcl as never,
+      wcl,
       { WCL_GUILD_ID: 820881, WCL_REGION: "cn" } as never,
       new Date("2026-12-04T14:00:00.000Z"),
       2n,
@@ -230,6 +248,20 @@ describe("independent Guild Attendance polling", () => {
         status: 1,
       },
     ]);
+
+    detailsUnavailable = true;
+    assert.equal(
+      await syncGuildAttendanceForPlans(
+        prisma,
+        wcl,
+        { WCL_GUILD_ID: 820881, WCL_REGION: "cn" } as never,
+        new Date("2026-12-05T14:00:00.000Z"),
+        2n,
+      ),
+      0,
+    );
+    assert.equal(detailsAttempts, 3);
+    assert.deepEqual(refreshUpdates, [{ errorMessage: "WCL timed out" }]);
   });
 });
 

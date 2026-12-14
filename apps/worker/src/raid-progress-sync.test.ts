@@ -1,6 +1,64 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { findMatchingAttempt } from "./raid-progress-sync";
+import type { AppEnv } from "@ttz/config";
+import type { Prisma, PrismaClient } from "@ttz/database";
+import { findMatchingAttempt, syncGuildRaidProgress } from "./raid-progress-sync";
+
+describe("raid progress backfill", () => {
+  it("retries the historical window after a zero-report run and preserves an established watermark", async () => {
+    const lastSyncedAt = new Date(Date.now() - 10_000);
+    let hasPriorReports = false;
+    const updates: Prisma.RaidProgressPlanUpdateArgs[] = [];
+    const transaction = {
+      raidProgressPlan: {
+        update: async (args: Prisma.RaidProgressPlanUpdateArgs) => {
+          updates.push(args);
+        },
+      },
+    };
+    const prisma = {
+      raidProgressPlan: {
+        findMany: async () => [
+          {
+            id: 1n,
+            status: "ACTIVE",
+            name: "史诗-团本",
+            difficulty: 3,
+            lastSyncedAt,
+            syncCursorAt: null,
+            syncCursorEndAt: null,
+            syncCursorPage: 1,
+          },
+        ],
+      },
+      raidProgressSyncRun: {
+        create: async () => ({ id: 2n }),
+        findFirst: async () => (hasPriorReports ? { id: 1n } : null),
+        update: async () => ({}),
+      },
+      raidBossProgress: { findMany: async () => [] },
+      $transaction: async (operation: (tx: typeof transaction) => Promise<unknown>) => operation(transaction),
+    } as unknown as PrismaClient;
+    const windows: Array<{ startTime?: number; endTime?: number }> = [];
+    const wcl = {
+      getRaidZoneInfo: async () => [{ id: 53, name: "团本", encounters: [{ id: 1, name: "Boss" }] }],
+      getGuildReportPage: async (input: { startTime?: number; endTime?: number }) => {
+        windows.push(input);
+        return { reports: [], hasMorePages: false };
+      },
+    };
+    const env = { WCL_REGION: "cn", WCL_GUILD_ID: 1, WCL_RAID_ZONE_ID: 53 } as AppEnv;
+
+    await syncGuildRaidProgress(prisma, wcl, env, 1n);
+    assert.equal(windows[0]!.endTime! - windows[0]!.startTime!, 180 * 86_400_000);
+    assert.equal(updates[0]!.data.lastSyncedAt, undefined);
+
+    hasPriorReports = true;
+    await syncGuildRaidProgress(prisma, wcl, env, 1n);
+    assert.equal(windows[1]!.startTime, lastSyncedAt.getTime() - 48 * 60 * 60_000);
+    assert.deepEqual(updates[1]!.data.lastSyncedAt, new Date(windows[1]!.endTime!));
+  });
+});
 
 const start = Date.parse("2026-10-29T12:00:00.000Z");
 function fight(code: string, offset: number, players: string[]) {

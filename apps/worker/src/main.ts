@@ -196,13 +196,10 @@ const activityMaintenanceWorker = new Worker(
       }
       return runActivityAttendancePoll(prisma, wcl, env, targetedWclActivityId);
     }
-    return runActivityMaintenance(
-      prisma,
-      wcl,
-      env,
-      new Date(),
-      job.data.activityId ? BigInt(job.data.activityId as string) : undefined,
-    );
+    if (job.data.activityId) {
+      return runActivityAttendancePoll(prisma, wcl, env, BigInt(job.data.activityId as string));
+    }
+    return runActivityMaintenance(prisma, wcl, env);
   },
   { connection, concurrency: 1 },
 );

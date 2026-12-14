@@ -34,7 +34,7 @@ describe("WarcraftLogsClient", () => {
     });
     const client = new WarcraftLogsClient("client-id", "client-secret", request);
 
-    const [first, second] = await Promise.all([client.getReport("REPORT123"), client.getReport("REPORT123")]);
+    const [first, second] = await Promise.all([client.getReport("REPORT123"), client.getReport("REPORT123", "cn")]);
 
     expect(first).toEqual(second);
     expect(first.actors[0]?.name).toBe("Player");
@@ -42,6 +42,10 @@ describe("WarcraftLogsClient", () => {
     expect(request.mock.calls[1]?.[1]?.body).toContain("difficulty friendlyPlayers");
     expect(request).toHaveBeenCalledTimes(3);
     expect(request.mock.calls[0]?.[0]).toBe("https://www.warcraftlogs.com/oauth/token");
+    expect(request.mock.calls.slice(1).map(([url]) => url)).toEqual([
+      "https://www.warcraftlogs.com/api/v2/client",
+      "https://cn.warcraftlogs.com/api/v2/client",
+    ]);
     expect(request.mock.calls[1]?.[1]).toMatchObject({
       headers: expect.objectContaining({ authorization: "Bearer secret-token" }),
     });

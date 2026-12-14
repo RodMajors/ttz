@@ -13,6 +13,8 @@ const modes = [
   { difficulty: 2, wcl: 4, label: "英雄" },
   { difficulty: 3, wcl: 5, label: "史诗" },
 ] as const;
+const initialLookbackMs = 180 * 86_400_000;
+const incrementalOverlapMs = 48 * 60 * 60_000;
 type Fight = WclGuildReportsPage["reports"][number]["fights"][number] & {
   code: string;
   startedAt: number;
@@ -72,6 +74,7 @@ export async function syncGuildRaidProgress(
   onProgress?: (progress: RaidProgressSyncProgress) => Promise<void> | void,
 ) {
   const zones = await wcl.getRaidZoneInfo(env.WCL_REGION);
+  const syncEnd = Math.floor(Date.now() / 1000) * 1000;
   const results = [];
   for (const zoneId of env.WCL_RAID_ZONE_IDS ?? [env.WCL_RAID_ZONE_ID]) {
     const zone = zones.find((item) => item.id === zoneId);
@@ -85,7 +88,8 @@ export async function syncGuildRaidProgress(
     const pages = new Map<string, WclGuildReportsPage>();
     const getPage = async (startTime: number, endTime: number, page: number) => {
       const key = [startTime, endTime, page].join(":");
-      if (pages.has(key)) return pages.get(key)!;
+      const cached = pages.get(key);
+      if (cached) return cached;
       const result = await wcl.getGuildReportPage({
         guildId: env.WCL_GUILD_ID,
         zoneId,
@@ -99,7 +103,6 @@ export async function syncGuildRaidProgress(
     };
     const activePlans = plans.filter((plan) => plan.status === "ACTIVE" || plan.status === "COMPLETED");
     for (const [index, plan] of activePlans.entries()) {
-      if (plan.status !== "ACTIVE" && plan.status !== "COMPLETED") continue;
       await onProgress?.({
         phase: "preparing",
         planId: String(plan.id),
@@ -110,7 +113,7 @@ export async function syncGuildRaidProgress(
         fightsRead: 0,
       });
       results.push(
-        await syncPlan(prisma, plan, zoneId, getPage, env.WCL_SEASON_START_AT, async (progress) => {
+        await syncPlan(prisma, plan, zoneId, getPage, syncEnd, env.WCL_SEASON_START_AT, async (progress) => {
           await onProgress?.({ ...progress, planName: plan.name, planIndex: index + 1, planCount: activePlans.length });
         }),
       );
@@ -171,6 +174,7 @@ async function syncPlan(
   plan: Prisma.RaidProgressPlanGetPayload<Record<string, never>>,
   zoneId: number,
   getPage: (start: number, end: number, page: number) => Promise<WclGuildReportsPage>,
+  syncEnd: number,
   seasonStart?: string,
   onProgress?: (
     progress: Omit<RaidProgressSyncProgress, "planName"> & {
@@ -183,20 +187,33 @@ async function syncPlan(
   const mode = modes.find((item) => item.difficulty === plan.difficulty);
   if (!mode) throw new Error("Unsupported raid difficulty " + plan.difficulty);
   const run = await prisma.raidProgressSyncRun.create({ data: { progressPlanId: plan.id, zoneId } });
-  // A cursor without its original upper bound cannot safely resume on a changed report set.
-  const hasCursor = plan.syncCursorAt !== null && plan.syncCursorEndAt !== null;
   const lowerBound = seasonStart ? Date.parse(seasonStart) : 0;
-  const now = Math.floor(Date.now() / 1000) * 1000;
-  const start = hasCursor
-    ? plan.syncCursorAt!.valueOf()
-    : Math.max(lowerBound, plan.lastSyncedAt ? plan.lastSyncedAt.valueOf() - 48 * 60 * 60_000 : now - 180 * 86_400_000);
-  const end = hasCursor ? plan.syncCursorEndAt!.valueOf() : now;
-  let page = hasCursor ? plan.syncCursorPage : 1;
-  let more = start < end;
-  let pagesRead = 0;
   let reportsRead = 0;
   let fightsRead = 0;
   try {
+    // Preserve both window bounds when resuming a paginated scan.
+    const { syncCursorAt, syncCursorEndAt } = plan;
+    const hasCursor = syncCursorAt !== null && syncCursorEndAt !== null;
+    // Earlier versions advanced the watermark even when WCL returned no reports.
+    const lastSyncedAt =
+      !hasCursor &&
+      plan.lastSyncedAt &&
+      (await prisma.raidProgressSyncRun.findFirst({
+        where: { progressPlanId: plan.id, status: "SUCCEEDED", reportsRead: { gt: 0 } },
+        select: { id: true },
+      }))
+        ? plan.lastSyncedAt
+        : null;
+    const start = hasCursor
+      ? syncCursorAt.valueOf()
+      : Math.max(
+          lowerBound,
+          lastSyncedAt ? lastSyncedAt.valueOf() - incrementalOverlapMs : syncEnd - initialLookbackMs,
+        );
+    const end = hasCursor ? syncCursorEndAt.valueOf() : syncEnd;
+    let page = hasCursor ? plan.syncCursorPage : 1;
+    let more = start < end;
+    let pagesRead = 0;
     const progress = await prisma.raidBossProgress.findMany({
       where: { progressPlanId: plan.id, boss: { excludeFromProgress: false } },
       include: { boss: { select: { wcl_id: true } } },
@@ -237,7 +254,14 @@ async function syncPlan(
             where: { id: plan.id },
             data: result.hasMorePages
               ? { syncCursorAt: new Date(start), syncCursorEndAt: new Date(end), syncCursorPage: page + 1 }
-              : { syncCursorAt: null, syncCursorEndAt: null, syncCursorPage: 1, lastSyncedAt: new Date(end) },
+              : {
+                  syncCursorAt: null,
+                  syncCursorEndAt: null,
+                  syncCursorPage: 1,
+                  ...(hasCursor || lastSyncedAt || reportsRead > 0 || result.reports.length
+                    ? { lastSyncedAt: new Date(end) }
+                    : {}),
+                },
           });
         },
         { timeout: 60_000 },
@@ -263,7 +287,13 @@ async function syncPlan(
         reportsRead,
         fightsRead,
         finishedAt: new Date(),
-        summary: { pagesRead, hasMorePages: more, nextPage: page },
+        summary: {
+          pagesRead,
+          hasMorePages: more,
+          nextPage: page,
+          windowStart: new Date(start).toISOString(),
+          windowEnd: new Date(end).toISOString(),
+        },
       },
     });
     return { planId: String(plan.id), reportsRead, fightsRead, hasMorePages: more };

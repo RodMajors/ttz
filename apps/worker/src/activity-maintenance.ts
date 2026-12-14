@@ -15,14 +15,15 @@ interface PlanDifficultyEvidence {
   mixedDifficulty: boolean;
 }
 
-/** 提取匹配难度的 Boss 战斗证据；没有这类战斗的报告不计入计划。 */
+/** 从纳入团本进度的 Boss 战斗中提取难度及参与者证据。 */
 export function getPlanDifficultyEvidence(
   fights: readonly WclFight[],
   planDifficulty: number,
+  encounterIds: ReadonlySet<number>,
 ): PlanDifficultyEvidence | null {
   const wclDifficulty = planDifficulty === 2 ? 4 : planDifficulty === 3 ? 5 : null;
   if (wclDifficulty === null) throw new Error(`Unsupported raid plan difficulty ${planDifficulty}`);
-  const bossFights = fights.filter((fight) => fight.encounterID > 0);
+  const bossFights = fights.filter((fight) => encounterIds.has(fight.encounterID));
   if (bossFights.some((fight) => !fight.difficulty)) {
     throw new Error("WCL report did not return difficulty for all boss fights");
   }
@@ -97,7 +98,12 @@ export async function syncGuildAttendanceForPlans(
       },
     },
     include: {
-      raid: { select: { wclZoneId: true } },
+      raid: {
+        select: {
+          wclZoneId: true,
+          bosses: { where: { excludeFromProgress: false }, select: { wcl_id: true } },
+        },
+      },
       guildGroups: {
         where: { inactiveAt: null, group: { isActive: 1, wclGuildTagId: { not: null } } },
         include: { group: { select: { wclGuildTagId: true } } },
@@ -120,7 +126,8 @@ export async function syncGuildAttendanceForPlans(
 
   for (const plan of plans) {
     const zoneId = plan.raid.wclZoneId;
-    if (zoneId === null) continue;
+    const encounterIds = new Set(plan.raid.bosses.map((boss) => boss.wcl_id));
+    if (zoneId === null || !encounterIds.size) continue;
     const tags = [...new Set(plan.guildGroups.flatMap(({ group }) => group.wclGuildTagId ?? []))];
     const reports = new Map<string, { report: WclGuildAttendanceReport; guildTagId: number }>();
     let pageLimitReached = false;
@@ -160,11 +167,11 @@ export async function syncGuildAttendanceForPlans(
           startedAt: new Date(toEpochMilliseconds(report.startTime)),
           lastSeenAt: now,
         },
-        select: { id: true },
+        select: { id: true, status: true },
       });
       try {
-        const reportDetails = await wcl.getReport(report.code);
-        const difficultyEvidence = getPlanDifficultyEvidence(reportDetails.fights, plan.difficulty);
+        const reportDetails = await getAttendanceReportDetails(wcl, report.code, env.WCL_REGION);
+        const difficultyEvidence = getPlanDifficultyEvidence(reportDetails.fights, plan.difficulty, encounterIds);
         if (!difficultyEvidence) {
           await prisma.$transaction(async (transaction) => {
             await transaction.wclGuildAttendanceMember.deleteMany({ where: { reportId: existing.id } });
@@ -230,10 +237,11 @@ export async function syncGuildAttendanceForPlans(
         processedCount += 1;
       } catch (error) {
         allReportsProcessed = false;
+        const keepPreviousStatus = isTransientWclError(error) && (existing.status === 1 || existing.status === 3);
         await prisma.wclGuildAttendanceReport.update({
           where: { id: existing.id },
           data: {
-            status: 2,
+            ...(keepPreviousStatus ? {} : { status: 2 }),
             errorMessage: error instanceof Error ? error.message.slice(0, 1000) : "WCL 报告出勤同步失败",
           },
         });
@@ -248,6 +256,26 @@ export async function syncGuildAttendanceForPlans(
   }
 
   return processedCount;
+}
+
+async function getAttendanceReportDetails(
+  wcl: GuildAttendanceClient,
+  reportCode: string,
+  region: AppEnv["WCL_REGION"],
+) {
+  try {
+    return await wcl.getReport(reportCode, region);
+  } catch (error) {
+    if (!isTransientWclError(error)) throw error;
+    return wcl.getReport(reportCode, region);
+  }
+}
+
+function isTransientWclError(error: unknown) {
+  return (
+    (error instanceof TypeError && error.message === "fetch failed") ||
+    (error instanceof Error && error.name === "TimeoutError")
+  );
 }
 
 /** 报名率成员分母按截止时有效的身份组成员关系去重，并冻结其报名意图。 */

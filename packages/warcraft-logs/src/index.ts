@@ -603,7 +603,7 @@ export class WarcraftLogsClient {
     return { durationMs, points: [...points.values()].sort((a, b) => a.timeMs - b.timeMs) };
   }
 
-  async getReport(code: string): Promise<WclReportData> {
+  async getReport(code: string, region: WclRegion = "global"): Promise<WclReportData> {
     const query = [
       "query TTZReport($code: String!) {",
       " reportData { report(code: $code) {",
@@ -617,7 +617,7 @@ export class WarcraftLogsClient {
       reportData: {
         report: (Omit<WclReportData, "actors"> & { masterData: { actors: WclActor[] } }) | null;
       };
-    }>("global", query, { code });
+    }>(region, query, { code });
     const report = data.reportData.report;
     if (!report) throw new Error("WCL report was not found or is not public");
     return {
