@@ -1,0 +1,113 @@
+apps/api/src/tactics/tactics.controller.ts
+  s_d0b0c16abfe273::t_a4c6ec17fa10d3 31,360-369
+  s_d0b0c16abfe273::t_c4b47bff2be85e 370-371
+packages/database/prisma/schema.prisma
+  s_d0b0c16abfe273::t_d719ae81585fc1 607,760,889,918
+packages/database/scripts/wowdata-apply.test.mjs
+  s_d0b0c16abfe273::t_3a7935a6a3258f 4,62-84,94,96-102,104-107,109-110,112-129,137-152,154,158-171,173
+  s_d0b0c16abfe273::t_f45d5eea8c49d6 108,111
+  s_d0b0c16abfe273::t_acc246e3e67737 85-93,95,103,130-136,153,155-157,172
+  s_d0b0c16abfe273::t_2eae7b0e84e2da 174-178
+apps/web/src/app/(main)/dashboard/raids/_components/encounter-mechanic-picker.tsx
+  s_d0b0c16abfe273::t_4eb377f4b78a04 29,40-41,221
+  s_d0b0c16abfe273::t_5a4b955e686381 58-63,89-93,175,207,216,231,243,246,296
+  s_d0b0c16abfe273::t_3397067ca3b98d 20-25,27,54
+  s_d0b0c16abfe273::t_16679d9179af19 208,217,281-286,297
+  s_d0b0c16abfe273::t_e74261ad1a62c2 100-104,107,114,120-121,127,130-134,136-138,140-151,167
+  s_d0b0c16abfe273::t_c377f6517a1ac6 52
+  s_d0b0c16abfe273::t_7957027200b742 66-74,179,211,220,300
+  s_d0b0c16abfe273::t_bc53762f1fd145 99
+  s_d0b0c16abfe273::t_16f593a9a50735 135,139
+  s_d0b0c16abfe273::t_9f5c6c2609ece6 1-7,9-18,28,30-39,42-44,46-51,57,64-65,75-88,94-98,105-106,108-112,115-119,122-126,128-129,152-166,168-174,177-178,180-186,190-206,209-210,212-215,218-219,222-230,232-242,244-245,247-280,287-295,298-299,301-310
+  s_d0b0c16abfe273::t_7a8fce0f6d3286 8,45,53,55-56,113,176,187-189
+  s_d0b0c16abfe273::t_a0f9a9cf7c3b0e 19
+  s_d0b0c16abfe273::t_ce2ca00d098fa3 26
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_811dbd2b8bc357 1495
+  s_d0b0c16abfe273::t_c2de16632ffa91 1481-1494,1496-1497
+apps/web/src/app/(main)/dashboard/raids/tactical-strategy-management-screen.tsx
+  s_d0b0c16abfe273::t_e308a47d5c504f 641-651,709,812-816
+  s_d0b0c16abfe273::t_2ac5c38d95c7f3 45
+apps/api/src/tactics/tactics.service.ts
+  s_d0b0c16abfe273::t_6d6412beedaf43 34-40,133-137,1241-1244,1369-1373
+  s_d0b0c16abfe273::t_652f99c9e7ac7c 14,1179-1240,1246-1247
+  s_d0b0c16abfe273::t_58620ab56390a9 1347-1349
+  s_d0b0c16abfe273::t_29a29ccb6368b2 1245,1343-1346,1350-1351
+  s_d0b0c16abfe273::t_ad3746607e15ef 1248-1249
+  s_d0b0c16abfe273::t_62002d9115e234 1352-1353
+packages/database/scripts/wowdata-import-plan.mjs
+  s_d0b0c16abfe273::t_73729b185e2f50 2,20,24-26,79,95-98,245-250
+  s_d0b0c16abfe273::t_030e92c538d502 3,6-13,19,21-23,27-36,78,93-94,99-101,242-244,251-253,267,278,286
+  s_d0b0c16abfe273::t_01a78bb019e9a3 88
+packages/database/scripts/wowdata-import-plan-cli.mjs
+  s_d0b0c16abfe273::t_c29299e9a61e05 6-11,37-42,85,99,117-118,122,139,141-154,285,327,369
+  s_d0b0c16abfe273::t_dc40fa3cf14c67 43-53,55-57,77-78,225,331,344,379
+  s_d0b0c16abfe273::t_307c8751309889 119-121,377
+  s_d0b0c16abfe273::t_c6146337ae17c1 363,365
+  s_d0b0c16abfe273::t_a0901ceb24621a 54
+apps/web/src/app/(main)/dashboard/raids/_components/mechanic-tree.ts
+  s_d0b0c16abfe273::t_1edec280697e5b 2-58,63-86
+  s_d0b0c16abfe273::t_e1f7961b46a1df 59-62
+  s_d0b0c16abfe273::t_212a3fa68959a4 1
+packages/database/scripts/wowdata-preflight.test.mjs
+  s_d0b0c16abfe273::t_2cccb9cdc012b1 345,456-467,481-488,535-536,560-561,587
+  s_d0b0c16abfe273::t_d3e6214660ccc9 495
+  s_d0b0c16abfe273::t_bb4ffc83876bb1 493,499,506-527,586
+  s_d0b0c16abfe273::t_f6cd26b540b055 502-504
+  s_d0b0c16abfe273::t_ea53ffd3c5c48e 505
+packages/database/scripts/wowdata-apply.mjs
+  s_d0b0c16abfe273::t_ae590b6f8464a5 258,302
+  s_d0b0c16abfe273::t_c728aeebcce7bc 396
+  s_d0b0c16abfe273::t_b285216a0ff062 335-395,397-480,483-490
+  s_d0b0c16abfe273::t_dc9965a66d2fba 493-495
+apps/web/src/app/(main)/dashboard/raids/_components/encounter-description.tsx
+  s_d0b0c16abfe273::t_e21b0db66fab21 2,13,31,36,48,85-88,90,175-178,180,253-261
+  s_d0b0c16abfe273::t_4810c12efd13bd 4,32,37,39-41,49,76,79-83,89,106,123-129,151,179,270-271
+  s_d0b0c16abfe273::t_5fda7ab35304f4 12,45-47,50-51,143-150,152-157,219-252,262-269,273-278
+  s_d0b0c16abfe273::t_8ded9ce86d9582 42,102,104-105,107,170-174,217,272
+  s_d0b0c16abfe273::t_8672a73d370c48 1,218,279
+  s_d0b0c16abfe273::t_2a6f54e26ae3c4 3,5-6,15-30,33-35,38,43-44,52-54,56-63,65-75,77-78,91-100,108-117,119,121-122,130-137,139-142,158-169,181-199,201-216,280
+  s_d0b0c16abfe273::t_d20fbe18c6ce5b 7-11,14,55,64,84,101,103,118,120,138,200
+  s_d0b0c16abfe273::t_378fdd571b3ed2 281-284
+apps/api/src/tactics/__tests__/tactics.service.test.ts
+  s_d0b0c16abfe273::t_f7ed5740c033d6 204,233-235
+  s_d0b0c16abfe273::t_98851e3f6aca3b 181-203,205-232,236-250
+packages/database/scripts/wowdata-cos-key-manifest.mjs
+  s_d0b0c16abfe273::t_5d8ec4f19d3293 1-5,7-11,13,17-23,60,63,83
+  s_d0b0c16abfe273::t_92a529e0297c0d 6,12,14-16,24-56,61-62,64-82
+  s_d0b0c16abfe273::t_b0ee0e90872c67 57-59
+apps/web/src/app/(main)/dashboard/raids/_components/mechanic-difficulty.ts
+  s_d0b0c16abfe273::t_cf98b923ce33fa 14,17
+  s_d0b0c16abfe273::t_72ba15d19e522e 1-13,15-16,18-23
+apps/api/src/tactics/__tests__/tactics.openapi.test.ts
+  s_d0b0c16abfe273::t_5920dfea6864a8 29,32,47-48
+packages/database/scripts/wowdata-import-plan.test.mjs
+  s_d0b0c16abfe273::t_923e158a04122e 10-17,102,108-109,130-132,141-142,148,154-155,162,174,179,181-182,212-221,232-233,280-281
+  s_d0b0c16abfe273::t_59420f0262279d 170-173
+  s_d0b0c16abfe273::t_c8adf6a4c8366d 183,185-211
+  s_d0b0c16abfe273::t_1fe343713ef3c2 184
+apps/api/src/common/asset-url.test.ts
+  s_d0b0c16abfe273::t_0e1815cf842967 17-28
+packages/database/scripts/wowdata-cos-key-manifest.test.mjs
+  s_d0b0c16abfe273::t_10606a9c837ddf 1-2,4-17,19-40,42-48,50-51,85-86
+  s_d0b0c16abfe273::t_b0ee0e90872c67 73-83
+  s_d0b0c16abfe273::t_8d7cfa601c3802 3,52-72
+  s_d0b0c16abfe273::t_9f8630c579303f 84
+  s_d0b0c16abfe273::t_f61772964cdd29 18,41,49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4ec090ff5ee54f5f497dabb42619cabfceb8bd60",
+  "prompts": {},
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
