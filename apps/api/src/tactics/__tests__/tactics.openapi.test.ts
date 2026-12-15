@@ -26,9 +26,10 @@ describe("tactics OpenAPI contract", () => {
       );
       const strategies = document.paths["/tactics/bosses/{bossId}/strategies"]?.get;
       const mechanics = document.paths["/tactics/bosses/{bossId}/mechanics"]?.get;
+      const mechanicTree = document.paths["/tactics/bosses/{bossId}/mechanic-tree"]?.get;
       const spells = document.paths["/tactics/spells"]?.get;
 
-      expect(Object.keys(document.paths)).toHaveLength(16);
+      expect(Object.keys(document.paths)).toHaveLength(17);
       expect(strategies?.summary).toBe("按 Boss 查询战术预案");
       expect(strategies?.security).toEqual([{ sessionCookie: [] }, { sessionBearer: [] }]);
       expect(strategies?.responses["200"]).toBeDefined();
@@ -43,6 +44,8 @@ describe("tactics OpenAPI contract", () => {
         expect.arrayContaining(["bossId", "search", "limit"]),
       );
       expect(mechanics?.responses["200"]).toBeDefined();
+      expect(mechanicTree?.summary).toBe("获取 Boss 技能手册树");
+      expect(mechanicTree?.responses["200"]).toBeDefined();
       expect(spells?.parameters?.map((parameter) => ("name" in parameter ? parameter.name : ""))).toEqual(
         expect.arrayContaining(["search", "sourceType", "limit"]),
       );

@@ -604,7 +604,7 @@ model GameJournalInstance {
   description        String?                   @db.MediumText
   /// 副本背景图 FileDataID，仅作为 ListFile 查询键保留。
   backgroundFileId   Int?                      @map("background_file_id") @db.UnsignedInt
-  /// 从 verified-listfile 解析出的原始游戏资源路径；assetUrl 负责将 .blp 转成 COS 中的 .png 路径。
+  /// 经 verified-listfile 与当前 COS key manifest 对齐的原始大小写 PNG object key。
   backgroundAssetKey String?                   @map("background_asset_key") @db.VarChar(512)
   /// 资料来源客户端 build。
   sourceBuild        String                    @map("source_build") @db.VarChar(32)
@@ -757,7 +757,7 @@ model GameEncounterSection {
   spellId              Int?               @map("spell_id") @db.UnsignedInt
   /// 机制图标 FileDataID，仅用于 verified-listfile 查找。
   iconFileDataId       Int?               @map("icon_file_data_id") @db.UnsignedInt
-  /// 从 verified-listfile 解析出的原始游戏资源路径；assetUrl 负责将 .blp 转成 COS 中的 .png 路径。
+  /// 经 verified-listfile 与当前 COS key manifest 对齐的原始大小写 PNG object key。
   iconAssetKey         String?            @map("icon_asset_key") @db.VarChar(512)
   /// Blizzard 难度掩码原值。
   difficultyMask       BigInt?            @map("difficulty_mask") @db.BigInt
@@ -886,6 +886,7 @@ model GameSpell {
   description            String?                        @db.MediumText
   auraDescription        String?                        @map("aura_description") @db.MediumText
   spellIconFileDataId    Int?                           @map("spell_icon_file_data_id") @db.UnsignedInt
+  /// 经 verified-listfile 与当前 COS key manifest 对齐的原始大小写 PNG object key。
   iconAssetKey           String?                        @map("icon_asset_key") @db.VarChar(512)
   sourceBuild            String?                        @map("source_build") @db.VarChar(32)
   locale                 String?                        @db.VarChar(16)
@@ -914,7 +915,7 @@ model GameSpellVariant {
   difficultyId        Int       @map("difficulty_id") @db.UnsignedInt
   /// SpellIconFileDataID，仅用于 verified-listfile 查找。
   spellIconFileDataId Int?      @map("spell_icon_file_data_id") @db.UnsignedInt
-  /// 经 verified-listfile 验证的游戏原始路径；assetUrl 负责将 .blp 转成 COS 中的 .png 路径。
+  /// 经 verified-listfile 与当前 COS key manifest 对齐的原始大小写 PNG object key。
   iconAssetKey        String?   @map("icon_asset_key") @db.VarChar(512)
   /// 资料来源客户端 build。
   sourceBuild         String    @map("source_build") @db.VarChar(32)

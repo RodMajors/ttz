@@ -28,6 +28,7 @@ import {
   type BossStrategyStatusInput,
   bossMechanicSearchQuerySchema,
   bossMechanicSearchResultSchema,
+  bossMechanicTreeSchema,
   bossStrategiesByRaidSchema,
   bossStrategyCreateInputSchema,
   bossStrategyDefaultDtoSchema,
@@ -354,6 +355,18 @@ export class TacticsController {
     @Query(new ZodValidationPipe(bossMechanicSearchQuerySchema)) query: BossMechanicSearchQuery,
   ) {
     return this.service.searchBossMechanics(BigInt(bossId), query);
+  }
+
+  /** 获取指定 Boss 的树形战斗阶段与技能手册。 */
+  @Get("bosses/:bossId/mechanic-tree")
+  @ApiOperation({
+    summary: "获取 Boss 技能手册树",
+    description: "返回当前资料版本的阶段、实体和技能节点；职责提示章节不返回。",
+  })
+  @ApiParam({ name: "bossId", description: "TTZ Boss 主键" })
+  @apiSuccessResponse(200, toOpenApiSchema(bossMechanicTreeSchema), "Boss 战斗阶段与技能树")
+  mechanicTreeForBoss(@Param("bossId", new ZodValidationPipe(idSchema)) bossId: string) {
+    return this.service.getBossMechanicTree(BigInt(bossId));
   }
 
   /**

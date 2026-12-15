@@ -178,6 +178,76 @@ describe("TacticsService", () => {
     expect(sectionFindMany).not.toHaveBeenCalled();
   });
 
+  it("returns the current Boss mechanic tree without responsibility tips and resolves skill icons", async () => {
+    const sections = [
+      {
+        id: 10,
+        parentSectionId: 0,
+        firstChildSectionId: 11,
+        nextSiblingSectionId: 0,
+        orderIndex: 0,
+        sourceType: 0,
+        title: "第一阶段",
+        bodyText: null,
+        spellId: null,
+        iconAssetKey: null,
+        spell: null,
+      },
+      {
+        id: 11,
+        parentSectionId: 10,
+        firstChildSectionId: 0,
+        nextSiblingSectionId: 0,
+        orderIndex: 1,
+        sourceType: 2,
+        title: "原始标题",
+        bodyText: "造成 $123s1 点伤害 |TInterface/Icons/Warning.blp:16|t",
+        spellId: 123,
+        iconAssetKey: "Interface/Icons/EncounterIcon.blp",
+        spell: {
+          name: "烈焰冲击",
+          iconAssetKey: "Interface/Icons/Spell_Fire.png",
+          variants: [{ iconAssetKey: "Interface/Icons/Spell_Fire_Variant.blp" }],
+        },
+      },
+    ];
+    const sectionFindMany = vi.fn().mockResolvedValue(sections);
+    const prisma = {
+      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n }) },
+      bossGameDataMapping: { findUnique: vi.fn().mockResolvedValue({ journalEncounterId: 300 }) },
+      gameDataSyncRun: { findFirst: vi.fn().mockResolvedValue({ sourceBuild: "12.1.71401", locale: "zhCN" }) },
+      gameEncounterSection: { findMany: sectionFindMany },
+    } as unknown as PrismaService;
+    process.env.ASSET_BASE_URL = "https://assets.example.test";
+
+    const result = await new TacticsService(prisma).getBossMechanicTree(4n);
+
+    expect(result).toMatchObject([
+      { id: 10, sourceType: 0, title: "第一阶段", icon: null },
+      {
+        id: 11,
+        sourceType: 2,
+        title: "原始标题",
+        spellName: "烈焰冲击",
+        icon: "https://assets.example.test/Interface/Icons/Spell_Fire_Variant.png",
+        inlineTextures: [
+          { path: "Interface/Icons/Warning.blp", url: "https://assets.example.test/Interface/Icons/Warning.png" },
+        ],
+      },
+    ]);
+    expect(sectionFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          journalEncounterId: 300,
+          sourceBuild: "12.1.71401",
+          locale: "zhCN",
+          sourceType: { not: 3 },
+        }),
+        orderBy: [{ orderIndex: "asc" }, { id: "asc" }],
+      }),
+    );
+  });
+
   it("preserves build, source type and text filters while searching the spell directory", async () => {
     const spellFindMany = vi.fn().mockResolvedValue([
       {

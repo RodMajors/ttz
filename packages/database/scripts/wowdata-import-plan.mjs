@@ -1,12 +1,39 @@
 import { createHash } from "node:crypto";
+import { createCosKeyIndex } from "./wowdata-cos-key-manifest.mjs";
+import { normalizeAssetPath } from "./wowdata-preflight-core.mjs";
 
 /** Build a deterministic DB row projection without connecting to MySQL or COS. */
-export function buildWowDataImportPlan({ manifest, datasets, auditReport, manifestSha256 }) {
+export function buildWowDataImportPlan({
+  manifest,
+  datasets,
+  auditReport,
+  manifestSha256,
+  cosKeyManifest,
+  cosKeyManifestSha256,
+}) {
   const blockedReasons = [];
   const projectionErrors = [];
   if (!auditReport) blockedReasons.push("PREFLIGHT_REPORT_REQUIRED");
   if (auditReport?.errors?.length) blockedReasons.push("PREFLIGHT_ERRORS_PRESENT");
   if (!manifestSha256) blockedReasons.push("MANIFEST_HASH_REQUIRED");
+  let cosKeyMap = null;
+  let ambiguousCosPaths = new Set();
+  if (cosKeyManifest) {
+    if (!cosKeyManifestSha256) blockedReasons.push("COS_KEY_MANIFEST_HASH_REQUIRED");
+    try {
+      const cosKeyIndex = createCosKeyIndex(cosKeyManifest);
+      cosKeyMap = cosKeyIndex.mapping;
+      ambiguousCosPaths = cosKeyIndex.ambiguousPaths;
+    } catch (error) {
+      blockedReasons.push("COS_KEY_MANIFEST_INVALID");
+      projectionErrors.push({
+        code: "COS_KEY_MANIFEST_INVALID",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  } else {
+    blockedReasons.push("COS_KEY_MANIFEST_REQUIRED");
+  }
 
   const build = manifest?.clientBuild;
   const locale = manifest?.locale;
@@ -48,6 +75,8 @@ export function buildWowDataImportPlan({ manifest, datasets, auditReport, manife
   const spellNames = byId("spellname.csv");
 
   const listfile = new Map();
+  const missingCosPaths = new Set();
+  const ambiguousReferencedCosPaths = new Set();
   for (const [index, row] of (datasets["verified-listfile.csv"]?.rows ?? []).entries()) {
     const fileDataId = toNullableId(row[0]);
     const sourcePath = row[1]?.trim();
@@ -56,12 +85,20 @@ export function buildWowDataImportPlan({ manifest, datasets, auditReport, manife
   }
   if (listfile.size) {
     warnings.push(
-      "Asset paths are stored as verified game paths; COS presence is not checked during import and .blp is converted to .png by the API assetUrl helper",
+      "Asset references are resolved to exact, case-preserving COS PNG keys from the reviewed object-list manifest",
     );
   }
   const assetKey = (value) => {
     const fileDataId = toNullableId(value, true);
-    return fileDataId == null ? null : listfile.has(fileDataId) ? normalizeSourcePath(listfile.get(fileDataId)) : null;
+    if (fileDataId == null || !listfile.has(fileDataId) || !cosKeyMap) return null;
+    const sourcePath = normalizeAssetPath(listfile.get(fileDataId));
+    if (ambiguousCosPaths.has(sourcePath)) {
+      ambiguousReferencedCosPaths.add(sourcePath);
+      return null;
+    }
+    const cosKey = cosKeyMap.get(sourcePath);
+    if (!cosKey) missingCosPaths.add(sourcePath);
+    return cosKey ?? null;
   };
   for (const row of instances.values()) {
     rows.journalInstances.push({
@@ -202,6 +239,18 @@ export function buildWowDataImportPlan({ manifest, datasets, auditReport, manife
     });
   }
 
+  if (missingCosPaths.size) {
+    warnings.push(
+      `${missingCosPaths.size} verified ListFile asset path(s) have no matching current COS object; those asset references will be stored as NULL`,
+    );
+  }
+  if (ambiguousReferencedCosPaths.size) {
+    const sample = [...ambiguousReferencedCosPaths].sort().slice(0, 10).join(", ");
+    warnings.push(
+      `${ambiguousReferencedCosPaths.size} verified ListFile asset path(s) have multiple case-variant COS objects with different or incomplete ETag/size metadata; those asset references will be stored as NULL. Resolve them by reviewing the manifest candidates${sample ? ` (sample: ${sample})` : ""}`,
+    );
+  }
+
   const rowCounts = Object.fromEntries(Object.entries(rows).map(([name, values]) => [name, values.length]));
   validateProjectedRows(rows, projectionErrors);
   if (projectionErrors.length) blockedReasons.push("ROW_PROJECTION_VALIDATION_FAILED");
@@ -215,6 +264,7 @@ export function buildWowDataImportPlan({ manifest, datasets, auditReport, manife
   const planIdentity = {
     projectionSchemaVersion: 1,
     manifestSha256: manifestSha256 ?? null,
+    cosKeyManifestSha256: cosKeyManifestSha256 ?? null,
     clientBuild: build ?? null,
     locale: locale ?? null,
     rowCounts,
@@ -225,7 +275,7 @@ export function buildWowDataImportPlan({ manifest, datasets, auditReport, manife
       encounterReferencedSpells: encounterReferencedSpellIds.size,
       unclassifiedSpellsIncluded: unclassifiedSpellCount,
     },
-    assetPathSource: "verified-listfile",
+    assetPathSource: "verified-listfile+cos-key-manifest",
   };
   const planSha256 = sha256(JSON.stringify(planIdentity));
   return {
@@ -233,6 +283,7 @@ export function buildWowDataImportPlan({ manifest, datasets, auditReport, manife
     clientBuild: build ?? null,
     locale: locale ?? null,
     manifestSha256: manifestSha256 ?? null,
+    cosKeyManifestSha256: cosKeyManifestSha256 ?? null,
     planSha256,
     importRowsSha256,
     planIdentity,
@@ -273,10 +324,6 @@ function toNullableId(value, zeroIsNull = false) {
   if (id <= 0n && zeroIsNull) return null;
   if (id < 0n || id > 4_294_967_295n) return null;
   return id.toString();
-}
-
-function normalizeSourcePath(value) {
-  return String(value).trim().replaceAll("\\", "/").replace(/^\/+/, "");
 }
 
 function numberOrNull(value, zeroIsNull = false) {

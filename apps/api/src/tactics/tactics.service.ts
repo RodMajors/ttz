@@ -11,6 +11,7 @@ import {
   type BossStrategyCreateInput,
   type BossStrategyItemInput,
   type BossStrategyUpdateInput,
+  bossMechanicTreeSchema,
   bossStrategiesByRaidSchema,
   emptyTiptapNoteDocument,
   positioningCanvasSchema,
@@ -30,7 +31,13 @@ const strategyItemInclude = {
       title: true,
       iconAssetKey: true,
       spellId: true,
-      spell: { select: { name: true } },
+      spell: {
+        select: {
+          name: true,
+          iconAssetKey: true,
+          variants: { orderBy: { difficultyId: "asc" }, take: 1, select: { iconAssetKey: true } },
+        },
+      },
     },
   },
   playerSpell: {
@@ -123,7 +130,11 @@ export class TacticsService {
           ? {
               id: item.encounterSection.id,
               title: item.encounterSection.title,
-              icon: assetUrl(item.encounterSection.iconAssetKey),
+              icon: assetUrl(
+                item.encounterSection.spell?.variants?.[0]?.iconAssetKey ??
+                  item.encounterSection.spell?.iconAssetKey ??
+                  item.encounterSection.iconAssetKey,
+              ),
               spellId: item.encounterSection.spellId,
               spellName: item.encounterSection.spell?.name ?? null,
             }
@@ -1166,6 +1177,77 @@ export class TacticsService {
   }
 
   /**
+   * 获取指定 Boss 当前资料版本的技能手册章节树。
+   *
+   * @param bossId TTZ Boss 主键。
+   * @returns 按来源排序的阶段、实体与技能节点；职责提示及其节点不包含在结果中。
+   * @throws NotFoundException Boss 不存在。
+   * @remarks 标题、说明和技能图标均来自当前已应用 build/locale，不根据名称推断资料映射。
+   */
+  async getBossMechanicTree(bossId: bigint) {
+    const [boss, mapping, currentDataset] = await Promise.all([
+      this.prisma.bosses.findUnique({ where: { id: bossId }, select: { id: true } }),
+      this.prisma.bossGameDataMapping.findUnique({ where: { bossId }, select: { journalEncounterId: true } }),
+      this.getCurrentDataset(),
+    ]);
+    if (!boss) throw new NotFoundException({ code: "RAID_BOSS_NOT_FOUND", message: "Boss 不存在" });
+    if (!mapping || !currentDataset) return [];
+
+    const sections = await this.prisma.gameEncounterSection.findMany({
+      where: {
+        journalEncounterId: mapping.journalEncounterId,
+        sourceBuild: currentDataset.sourceBuild,
+        locale: currentDataset.locale,
+        sourceType: { not: 3 },
+      },
+      orderBy: [{ orderIndex: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        parentSectionId: true,
+        firstChildSectionId: true,
+        nextSiblingSectionId: true,
+        orderIndex: true,
+        sourceType: true,
+        title: true,
+        bodyText: true,
+        spellId: true,
+        iconAssetKey: true,
+        spell: {
+          select: {
+            name: true,
+            iconAssetKey: true,
+            variants: {
+              orderBy: { difficultyId: "asc" },
+              take: 1,
+              select: { iconAssetKey: true },
+            },
+          },
+        },
+      },
+    });
+
+    return bossMechanicTreeSchema.parse(
+      sections.map((section) => ({
+        id: section.id,
+        parentSectionId: section.parentSectionId,
+        firstChildSectionId: section.firstChildSectionId,
+        nextSiblingSectionId: section.nextSiblingSectionId,
+        orderIndex: section.orderIndex,
+        sourceType: section.sourceType,
+        title: section.title,
+        bodyText: section.bodyText,
+        spellId: section.spellId,
+        spellName: section.spell?.name ?? null,
+        icon:
+          section.sourceType === 2
+            ? assetUrl(section.spell?.variants[0]?.iconAssetKey ?? section.spell?.iconAssetKey ?? section.iconAssetKey)
+            : null,
+        inlineTextures: getInlineTexturePaths(section.bodyText).map((path) => ({ path, url: assetUrl(path) })),
+      })),
+    );
+  }
+
+  /**
    * 按名称搜索当前 build 的技能，并兼容已有手工目录条目。
    *
    * @param query 已校验的名称、副标题/说明搜索词、来源类别与结果上限。
@@ -1258,6 +1340,17 @@ function isJsonObject(value: Prisma.JsonValue | null): value is Prisma.JsonObjec
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** 提取说明中可映射到游戏资源 CDN 的内嵌纹理路径。 */
+function getInlineTexturePaths(bodyText: string | null): string[] {
+  return [
+    ...new Set(
+      [...(bodyText ?? "").matchAll(/\|T([^:|]+)(?::[^|]*)?\|t/gu)].flatMap((match) =>
+        match[1]?.trim() ? [match[1].trim()] : [],
+      ),
+    ),
+  ];
+}
+
 /** 将 Prisma 预案项及目录关系序列化为共享 API DTO。 */
 function serializeStrategyItem(item: StrategyItemWithRelations) {
   return {
@@ -1273,7 +1366,11 @@ function serializeStrategyItem(item: StrategyItemWithRelations) {
       ? {
           id: item.encounterSection.id,
           title: item.encounterSection.title,
-          icon: assetUrl(item.encounterSection.iconAssetKey),
+          icon: assetUrl(
+            item.encounterSection.spell?.variants?.[0]?.iconAssetKey ??
+              item.encounterSection.spell?.iconAssetKey ??
+              item.encounterSection.iconAssetKey,
+          ),
           spellId: item.encounterSection.spellId,
           spellName: item.encounterSection.spell?.name ?? null,
         }

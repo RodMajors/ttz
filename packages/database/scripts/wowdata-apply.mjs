@@ -255,6 +255,7 @@ export async function applyWowDataPlan(
               summary: {
                 planSha256: plan.planSha256,
                 importRowsSha256: plan.importRowsSha256,
+                cosKeyManifestSha256: plan.cosKeyManifestSha256 ?? null,
                 rowCounts: plan.rowCounts,
                 tableCounts,
                 prunedRows,
@@ -298,6 +299,7 @@ export async function applyWowDataPlan(
             summary: {
               planSha256: plan.planSha256,
               importRowsSha256: plan.importRowsSha256,
+              cosKeyManifestSha256: plan.cosKeyManifestSha256 ?? null,
               rowCounts: plan.rowCounts,
               sourceCounts: plan.sourceCounts,
               phase: "ATOMIC_APPLY_ROLLED_BACK",
@@ -330,12 +332,167 @@ export function validateLocalApplyTarget(databaseUrl, expectedDatabase) {
   return { host, databaseName };
 }
 
+const assetRefreshDefinitions = [
+  {
+    entityType: "journalInstances",
+    table: "game_journal_instances",
+    keyFields: [
+      { column: "journal_instance_id", field: "journalInstanceId" },
+      { column: "background_file_id", field: "backgroundFileId" },
+    ],
+    assetColumn: "background_asset_key",
+    rowsField: "journalInstances",
+    localeScoped: true,
+  },
+  {
+    entityType: "encounterSections",
+    table: "game_encounter_sections",
+    keyFields: [
+      { column: "journal_encounter_section_id", field: "journalEncounterSectionId" },
+      { column: "icon_file_data_id", field: "iconFileDataId" },
+    ],
+    assetColumn: "icon_asset_key",
+    rowsField: "encounterSections",
+    localeScoped: true,
+  },
+  {
+    entityType: "spells",
+    table: "game_spells",
+    keyFields: [
+      { column: "spell_id", field: "spellId" },
+      { column: "spell_icon_file_data_id", field: "spellIconFileDataId" },
+    ],
+    assetColumn: "icon_asset_key",
+    rowsField: "spells",
+    localeScoped: true,
+  },
+  {
+    entityType: "spellVariants",
+    table: "game_spell_variants",
+    keyFields: [
+      { column: "spell_id", field: "spellId" },
+      { column: "difficulty_id", field: "difficultyId" },
+      { column: "spell_icon_file_data_id", field: "spellIconFileDataId" },
+    ],
+    assetColumn: "icon_asset_key",
+    rowsField: "spellVariants",
+    localeScoped: false,
+  },
+];
+
+/** Re-key only current dataset image references from a reviewed COS inventory without replacing game data. */
+export async function applyWowDataAssetRefresh(prisma, plan, { onProgress = () => {} } = {}) {
+  if (!plan?.applyEligible) throw new Error("Asset refresh plan is not eligible for apply");
+  if (!/^[a-f0-9]{64}$/i.test(plan.cosKeyManifestSha256 ?? "")) {
+    throw new Error("Asset refresh plan is missing a valid COS key manifest SHA-256");
+  }
+  const prepared = assetRefreshDefinitions.map((definition) => ({
+    definition,
+    rows: (plan.rows[definition.rowsField] ?? []).filter((row) =>
+      definition.keyFields.every((field) => row[field.field] != null),
+    ),
+  }));
+  const total = prepared.reduce((count, entry) => count + entry.rows.length, 0);
+  if (total === 0) throw new Error("Asset refresh plan contains no FileDataID-backed image references");
+
+  return prisma.$transaction(
+    async (tx) => {
+      const currentRows = await tx.$queryRawUnsafe(
+        "SELECT id AS id, source_build AS sourceBuild, locale AS locale, manifest_sha256 AS manifestSha256, summary AS summary FROM game_data_sync_runs WHERE current_dataset_slot = 1 AND is_current = 1 AND status = 'APPLIED' FOR UPDATE",
+      );
+      const current = currentRows[0];
+      if (!current) throw new Error("Asset refresh requires an applied current game-data dataset");
+      if (current.sourceBuild !== plan.clientBuild || current.locale !== plan.locale) {
+        throw new Error(
+          `Asset refresh build/locale ${plan.clientBuild}/${plan.locale} does not match current dataset ${current.sourceBuild}/${current.locale}`,
+        );
+      }
+      if (current.manifestSha256 !== plan.manifestSha256) {
+        throw new Error("Asset refresh source bundle does not match the manifest used by the current dataset");
+      }
+
+      const tableCounts = {};
+      for (const { definition, rows } of prepared) {
+        let changed = 0;
+        for (let offset = 0; offset < rows.length; offset += 200) {
+          const batch = rows.slice(offset, offset + 200);
+          const dataColumns = [...definition.keyFields.map((field) => field.column), definition.assetColumn];
+          const selectRows = batch
+            .map(() => `SELECT ${dataColumns.map((column) => `? AS \`${column}\``).join(", ")}`)
+            .join(" UNION ALL ");
+          const joinCondition = definition.keyFields
+            .map((field) => `dest.\`${field.column}\` = source.\`${field.column}\``)
+            .join(" AND ");
+          const sql = [
+            `UPDATE \`${definition.table}\` AS dest`,
+            `INNER JOIN (${selectRows}) AS source ON ${joinCondition}`,
+            `SET dest.\`${definition.assetColumn}\` = source.\`${definition.assetColumn}\``,
+            "WHERE dest.`source_build` = ?",
+            ...(definition.localeScoped ? ["AND dest.`locale` = ?"] : []),
+          ].join(" ");
+          const values = batch.flatMap((row) => [
+            ...definition.keyFields.map((field) => row[field.field]),
+            row[definition.rowsField === "journalInstances" ? "backgroundAssetKey" : "iconAssetKey"],
+          ]);
+          values.push(plan.clientBuild);
+          if (definition.localeScoped) values.push(plan.locale);
+          changed += Number(await tx.$executeRawUnsafe(sql, ...values));
+          onProgress({
+            entityType: definition.entityType,
+            completed: Math.min(offset + batch.length, rows.length),
+            total: rows.length,
+          });
+        }
+        tableCounts[definition.table] = { referencesReviewed: rows.length, rowsChanged: changed };
+      }
+
+      const summary =
+        current.summary && typeof current.summary === "object" && !Array.isArray(current.summary)
+          ? current.summary
+          : {};
+      await tx.gameDataSyncRun.update({
+        where: { id: BigInt(current.id) },
+        data: {
+          summary: {
+            ...summary,
+            lastAssetKeyRefresh: {
+              planSha256: plan.planSha256,
+              cosKeyManifestSha256: plan.cosKeyManifestSha256,
+              refreshedAt: new Date().toISOString(),
+              tableCounts,
+            },
+          },
+        },
+      });
+
+      return {
+        runId: String(current.id),
+        sourceBuild: current.sourceBuild,
+        locale: current.locale,
+        cosKeyManifestSha256: plan.cosKeyManifestSha256,
+        tableCounts,
+        referencesReviewed: total,
+      };
+    },
+    { isolationLevel: "Serializable", maxWait: 30_000, timeout: 600_000 },
+  );
+}
+
 export function assertApplyConfirmation(
   plan,
-  { apply, reconcileFullBuild, confirmPlanSha256, expectedDatabase, reviewedPlanSha256 = plan.planSha256 },
+  {
+    apply,
+    reconcileFullBuild,
+    assetRefreshOnly = false,
+    confirmPlanSha256,
+    expectedDatabase,
+    reviewedPlanSha256 = plan.planSha256,
+  },
 ) {
   if (!apply) throw new Error("Database writes require the explicit --apply flag");
-  if (!reconcileFullBuild) throw new Error("Database writes require explicit --reconcile-full-build confirmation");
+  if (!assetRefreshOnly && !reconcileFullBuild) {
+    throw new Error("Database writes require explicit --reconcile-full-build confirmation");
+  }
   if (!expectedDatabase) throw new Error("Database writes require explicit --expected-database ttz");
   if (expectedDatabase !== "ttz") throw new Error("This importer only accepts --expected-database ttz");
   if (!/^[a-f0-9]{64}$/i.test(confirmPlanSha256 ?? "") || confirmPlanSha256.toLowerCase() !== reviewedPlanSha256) {

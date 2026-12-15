@@ -342,6 +342,7 @@ test("CLI verifies a manifest bundle, emits a report, and remains dry-run only",
   const bundleDirectory = path.join(directory, `build-${build}-zhCN`);
   await mkdir(bundleDirectory);
   const reviewedPlanPath = `${directory}-review.json`;
+  const cosKeyManifestPath = `${directory}-cos-key-manifest.json`;
   try {
     const fileRows = {
       "journalinstance.csv": [
@@ -452,6 +453,18 @@ test("CLI verifies a manifest bundle, emits a report, and remains dry-run only",
         files,
       }),
     );
+    await writeFile(
+      cosKeyManifestPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        source: "cos-object-listing",
+        mappings: [
+          { sourcePath: "interface/background/raid.blp", cosKey: "Interface/BACKGROUND/Raid.png" },
+          { sourcePath: "interface/icons/mechanic.blp", cosKey: "Interface/ICONS/Mechanic.png" },
+          { sourcePath: "interface/icons/spell.blp", cosKey: "Interface/Icons/Spell.png" },
+        ],
+      }),
+    );
     const cli = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "wowdata-preflight.mjs");
     const result = spawnSync(process.execPath, [cli, "--input", build], {
       encoding: "utf8",
@@ -465,20 +478,53 @@ test("CLI verifies a manifest bundle, emits a report, and remains dry-run only",
     assert.equal(report.fileChecks.find((file) => file.name === "journalinstance.csv").verified, true);
 
     const planCli = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "wowdata-import-plan-cli.mjs");
-    const planResult = spawnSync(process.execPath, [planCli, "--input", build, "--output", reviewedPlanPath], {
-      encoding: "utf8",
-      env: { ...process.env, TTZ_WOWDATA_PATH: directory, DATABASE_URL: "", COS_SECRET_ID: "", COS_SECRET_KEY: "" },
-    });
+    const planResult = spawnSync(
+      process.execPath,
+      [planCli, "--input", build, "--cos-key-manifest", cosKeyManifestPath, "--output", reviewedPlanPath],
+      {
+        encoding: "utf8",
+        env: { ...process.env, TTZ_WOWDATA_PATH: directory, DATABASE_URL: "", COS_SECRET_ID: "", COS_SECRET_KEY: "" },
+      },
+    );
     assert.equal(planResult.status, 0, planResult.stderr);
     const importPlanOutput = JSON.parse(planResult.stdout);
     assert.equal(importPlanOutput.persistenceAttempted, false);
     assert.equal(importPlanOutput.plan.applyEligible, true);
+    assert.equal(importPlanOutput.operation, "FULL_IMPORT");
     assert.deepEqual(importPlanOutput.plan.blockedReasons, []);
+    assert.equal(importPlanOutput.plan.cosKeyManifestSha256, sha256(await readFile(cosKeyManifestPath)));
     assert.match(importPlanOutput.reviewFileSha256, /^[a-f0-9]{64}$/);
     const reviewArtifact = JSON.parse(await readFile(reviewedPlanPath, "utf8"));
     assert.equal(reviewArtifact.reviewSchemaVersion, 1);
+    assert.equal(reviewArtifact.operation, "FULL_IMPORT");
     assert.equal(Object.hasOwn(reviewArtifact.plan, "rows"), false);
     assert.equal(Object.hasOwn(reviewArtifact.preview, "bossMappings"), false);
+    assert.equal(reviewArtifact.preview.journalInstances[0].backgroundAssetKey, "Interface/BACKGROUND/Raid.png");
+    assert.equal(reviewArtifact.preview.mechanics[0].iconAssetKey, "Interface/ICONS/Mechanic.png");
+    assert.equal(reviewArtifact.preview.spells[0].iconAssetKey, "Interface/Icons/Spell.png");
+
+    const assetRefreshPlanPath = `${directory}-asset-refresh-review.json`;
+    const assetRefreshResult = spawnSync(
+      process.execPath,
+      [
+        planCli,
+        "--input",
+        build,
+        "--cos-key-manifest",
+        cosKeyManifestPath,
+        "--asset-refresh-only",
+        "--output",
+        assetRefreshPlanPath,
+      ],
+      {
+        encoding: "utf8",
+        env: { ...process.env, TTZ_WOWDATA_PATH: directory, DATABASE_URL: "", COS_SECRET_ID: "", COS_SECRET_KEY: "" },
+      },
+    );
+    assert.equal(assetRefreshResult.status, 0, assetRefreshResult.stderr);
+    const assetRefreshArtifact = JSON.parse(await readFile(assetRefreshPlanPath, "utf8"));
+    assert.equal(assetRefreshArtifact.operation, "ASSET_KEY_REFRESH");
+    assert.equal(assetRefreshArtifact.plan.planSha256, reviewArtifact.plan.planSha256);
 
     const blockedApply = spawnSync(
       process.execPath,
@@ -486,6 +532,8 @@ test("CLI verifies a manifest bundle, emits a report, and remains dry-run only",
         planCli,
         "--input",
         build,
+        "--cos-key-manifest",
+        cosKeyManifestPath,
         "--plan-input",
         reviewedPlanPath,
         "--apply",
@@ -509,6 +557,8 @@ test("CLI verifies a manifest bundle, emits a report, and remains dry-run only",
         planCli,
         "--input",
         build,
+        "--cos-key-manifest",
+        cosKeyManifestPath,
         "--plan-input",
         reviewedPlanPath,
         "--apply",
@@ -533,6 +583,8 @@ test("CLI verifies a manifest bundle, emits a report, and remains dry-run only",
     assert.match(blockedWithConfirmedHash.stderr, /expected explicit/);
   } finally {
     await rm(reviewedPlanPath, { force: true });
+    await rm(`${directory}-asset-refresh-review.json`, { force: true });
+    await rm(cosKeyManifestPath, { force: true });
     await rm(directory, { recursive: true, force: true });
   }
 });

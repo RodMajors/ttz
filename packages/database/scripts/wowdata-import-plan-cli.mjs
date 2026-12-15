@@ -3,7 +3,12 @@ import { readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PrismaClient } from "../generated/client/index.js";
-import { applyWowDataPlan, assertApplyConfirmation, validateLocalApplyTarget } from "./wowdata-apply.mjs";
+import {
+  applyWowDataAssetRefresh,
+  applyWowDataPlan,
+  assertApplyConfirmation,
+  validateLocalApplyTarget,
+} from "./wowdata-apply.mjs";
 import { loadWowDataBundle, verifyArchivedWowDataBundle } from "./wowdata-bundle.mjs";
 import { buildWowDataImportPlan } from "./wowdata-import-plan.mjs";
 import { resolveWowDataBuildDirectory } from "./wowdata-input.mjs";
@@ -29,6 +34,27 @@ async function main() {
     }
   }
   if (!args.input) throw new Error("Missing required --input <client-build>, for example --input 12.1.71401");
+  if (args.assetRefreshOnly && args.reconcileFullBuild) {
+    throw new Error("--asset-refresh-only cannot be combined with --reconcile-full-build");
+  }
+  if (args.assetRefreshOnly && args.retainCurrentBuild) {
+    throw new Error("--asset-refresh-only does not accept --retain-current-build");
+  }
+  if (!args.cosKeyManifest) {
+    throw new Error(
+      "Missing required --cos-key-manifest <file>; export the current COS object inventory with ttz-wowdata-importer first",
+    );
+  }
+  const cosKeyManifestBytes = await readFile(path.resolve(args.cosKeyManifest));
+  let cosKeyManifest;
+  try {
+    cosKeyManifest = JSON.parse(cosKeyManifestBytes.toString("utf8"));
+  } catch (error) {
+    throw new Error(
+      `Could not parse COS key manifest ${args.cosKeyManifest}: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+  const cosKeyManifestSha256 = createHash("sha256").update(cosKeyManifestBytes).digest("hex");
   if (args.apply) progress({ phase: `读取并校验 ${args.input} 资料包` });
   const bundleDirectory = await resolveWowDataBuildDirectory(args.input);
   const bundle = await loadWowDataBundle({ inputDirectory: bundleDirectory });
@@ -48,12 +74,15 @@ async function main() {
     datasets: bundle.datasets,
     auditReport: report,
     manifestSha256: bundle.manifestSha256,
+    cosKeyManifest,
+    cosKeyManifestSha256,
   });
   if (!args.apply) {
     if (args.output) await assertOutputOutsideBundle(bundleDirectory, args.output);
     if (args.output) {
       const reviewArtifact = {
         reviewSchemaVersion: 1,
+        operation: args.assetRefreshOnly ? "ASSET_KEY_REFRESH" : "FULL_IMPORT",
         report,
         plan: planSummary(plan),
         preview: planPreview(plan),
@@ -67,6 +96,7 @@ async function main() {
         {
           reportStatus: report.status,
           reportErrors: report.errors.length,
+          operation: args.assetRefreshOnly ? "ASSET_KEY_REFRESH" : "FULL_IMPORT",
           plan: planSummary(plan),
           preview: planPreview(plan),
           reviewFileSha256: args.reviewFileSha256 ?? null,
@@ -84,6 +114,12 @@ async function main() {
   if (!args.planInput) throw new Error("--apply requires the reviewed full plan file via --plan-input");
   const reviewedPlan = JSON.parse((await readFile(path.resolve(args.planInput))).toString("utf8"));
   if (reviewedPlan.reviewSchemaVersion !== 1) throw new Error("Unsupported reviewed import plan schema version");
+  const operation = args.assetRefreshOnly ? "ASSET_KEY_REFRESH" : "FULL_IMPORT";
+  if (reviewedPlan.operation !== operation) {
+    throw new Error(
+      `Reviewed operation ${reviewedPlan.operation ?? "(missing)"} does not match requested ${operation}`,
+    );
+  }
   const reviewedPlanSha256 = hashReviewedPlan(reviewedPlan);
   if (reviewedPlanSha256 !== args.confirmPlanSha256?.toLowerCase()) {
     throw new Error("--confirm-plan-sha256 must equal the hash of the exact reviewed plan file");
@@ -100,8 +136,22 @@ async function main() {
   if (stableJson(reviewedPlan.preview) !== stableJson(planPreview(plan))) {
     throw new Error("The rebuilt human-readable plan preview differs from the reviewed plan file");
   }
-  assertApplyConfirmation(plan, { ...args, reviewedPlanSha256 });
+  assertApplyConfirmation(plan, { ...args, assetRefreshOnly: args.assetRefreshOnly, reviewedPlanSha256 });
   validateLocalApplyTarget(process.env.DATABASE_URL, args.expectedDatabase);
+  if (args.assetRefreshOnly) {
+    const prisma = new PrismaClient();
+    try {
+      const result = await applyWowDataAssetRefresh(prisma, plan, {
+        onProgress: ({ entityType, completed, total }) =>
+          progress({ phase: "仅刷新 COS key", entityType, completed, total }),
+      });
+      process.stdout.write(`${JSON.stringify({ assetKeysRefreshed: true, operation, result }, null, 2)}\n`);
+    } finally {
+      await prisma.$disconnect();
+    }
+    return;
+  }
+
   const currentBundlePath = args.retainCurrentBuild
     ? await resolveWowDataBuildDirectory(args.retainCurrentBuild)
     : null;
@@ -172,6 +222,7 @@ function planSummary(plan) {
     clientBuild: plan.clientBuild,
     locale: plan.locale,
     manifestSha256: plan.manifestSha256,
+    cosKeyManifestSha256: plan.cosKeyManifestSha256,
     planSha256: plan.planSha256,
     planIdentity: plan.planIdentity,
     maxStagedPayloadBytes: plan.maxStagedPayloadBytes,
@@ -231,6 +282,7 @@ function planPreview(plan) {
 function hashReviewedPlan(reviewedPlan) {
   const canonical = stableJson({
     reviewSchemaVersion: reviewedPlan.reviewSchemaVersion,
+    operation: reviewedPlan.operation,
     report: reviewedPlan.report,
     plan: reviewedPlan.plan,
     preview: reviewedPlan.preview,
@@ -272,9 +324,11 @@ function parseArgs(argv) {
     if (key === "--help" || key === "-h") result.help = true;
     else if (key === "--apply") result.apply = true;
     else if (key === "--reconcile-full-build") result.reconcileFullBuild = true;
+    else if (key === "--asset-refresh-only") result.assetRefreshOnly = true;
     else if (
       [
         "--input",
+        "--cos-key-manifest",
         "--output",
         "--plan-input",
         "--confirm-plan-sha256",
@@ -287,6 +341,7 @@ function parseArgs(argv) {
       result[
         {
           "--input": "input",
+          "--cos-key-manifest": "cosKeyManifest",
           "--output": "output",
           "--plan-input": "planInput",
           "--confirm-plan-sha256": "confirmPlanSha256",
@@ -305,11 +360,13 @@ function parseArgs(argv) {
 function printHelp() {
   process.stdout.write(
     [
-      "Usage: pnpm --filter @ttz/database wowdata:plan -- --input <client-build> [--output <plan.json>]",
+      "Usage: pnpm --filter @ttz/database wowdata:plan -- --input <client-build> --cos-key-manifest <file> [--output <plan.json>]",
       "  --input <build>         Client build; resolves $TTZ_WOWDATA_PATH/build-<build>-zhCN",
+      "  --cos-key-manifest <file> Required COS object listing exported by ttz-wowdata-importer",
       "  --output <file>         Optional review artifact output; contains summary and sampled rows, not the full bundle",
       "  --plan-input <file>     Required on --apply; exact previously reviewed summary/preview artifact",
       "  --apply                 Apply the exact reviewed plan to local MySQL (never contacts COS)",
+      "  --asset-refresh-only    Safely update only existing image object keys for the current exact build/locale",
       "  --reconcile-full-build  Confirm pruning stale rows for this complete build/locale bundle",
       "  --confirm-plan-sha256   Required exact reviewFileSha256 confirmation when applying",
       "  --expected-database     Required explicit database name; only 'ttz' is accepted",
@@ -317,8 +374,9 @@ function printHelp() {
       "",
       "Without --apply, this command only creates a deterministic plan and has no side effects.",
       "Apply requires loopback MySQL, an applied additive migration, and an exact plan hash.",
+      "Full import also requires --reconcile-full-build; --asset-refresh-only forbids full-build reconciliation and updates no game source rows.",
       "Raid/Boss mappings are maintained in the database and are not generated from the export bundle.",
-      "Asset paths are derived from verified-listfile and stored as source paths; the API converts .blp to .png.",
+      "Asset paths resolve verified-listfile IDs to the exact case-preserving COS PNG key in the reviewed key manifest.",
       "The apply transaction stages and validates a full reviewed bundle, reconciles stale rows only in protected build/locale scope, then atomically changes current; it never calls COS.",
     ].join("\n"),
   );

@@ -3,7 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   authUserSchema,
-  bossMechanicSearchResultSchema,
   bossStrategyCreateInputSchema,
   bossStrategyDefaultDtoSchema,
   bossStrategyDtoSchema,
@@ -43,6 +42,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { apiRequest } from "@/lib/api-client";
+import { EncounterMechanicPicker, type EncounterMechanicSelection } from "./_components/encounter-mechanic-picker";
 
 type ManagedStrategy = z.infer<typeof bossStrategyManagementSchema>[number];
 type StrategyItem = ManagedStrategy["items"][number];
@@ -638,23 +638,23 @@ function StrategyItemDialog({
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<StrategyItem["kind"]>(item?.kind ?? "ASSIGNMENT");
-  const [mechanicSearch, setMechanicSearch] = useState("");
+  const [mechanic, setMechanic] = useState<EncounterMechanicSelection | null>(
+    item?.encounterSection
+      ? {
+          id: item.encounterSection.id,
+          title: item.encounterSection.title,
+          spellId: item.encounterSection.spellId,
+          spellName: item.encounterSection.spellName,
+          icon: item.encounterSection.icon,
+        }
+      : null,
+  );
   const [spellSearch, setSpellSearch] = useState("");
   const [error, setError] = useState<string>();
-  const deferredMechanicSearch = useDeferredValue(mechanicSearch);
   const deferredSpellSearch = useDeferredValue(spellSearch);
   const types = useQuery({
     queryKey: ["raid-progress", "task-catalog"],
     queryFn: () => apiRequest("/tactics/task-catalog", strategyTaskCatalogSchema),
-    enabled: open,
-  });
-  const mechanics = useQuery({
-    queryKey: ["tactics", "mechanics", strategy.bossId, deferredMechanicSearch],
-    queryFn: () => {
-      const params = new URLSearchParams({ limit: "100" });
-      if (deferredMechanicSearch.trim()) params.set("search", deferredMechanicSearch.trim());
-      return apiRequest(`/tactics/bosses/${strategy.bossId}/mechanics?${params}`, bossMechanicSearchResultSchema);
-    },
     enabled: open,
   });
   const spells = useQuery({
@@ -700,14 +700,13 @@ function StrategyItemDialog({
       } else config = null;
     }
     const taskTypeRaw = String(data.get("taskTypeId") ?? "");
-    const sectionRaw = String(data.get("encounterSectionId") ?? "");
     const spellRaw = String(data.get("playerSpellId") ?? "");
     const base = {
       kind,
       orderIndex: Number(data.get("orderIndex")),
       label: String(data.get("label") ?? ""),
       description: String(data.get("description") ?? "").trim() || null,
-      encounterSectionId: sectionRaw && sectionRaw !== "__none__" ? Number(sectionRaw) : null,
+      encounterSectionId: mechanic?.id ?? null,
       playerSpellId: spellRaw && spellRaw !== "__none__" ? Number(spellRaw) : null,
     };
     const candidate =
@@ -810,29 +809,12 @@ function StrategyItemDialog({
             ) : null}
             <Field>
               <FieldLabel>关联 Boss 机制（可选）</FieldLabel>
-              <Input
-                value={mechanicSearch}
-                onChange={(event) => setMechanicSearch(event.target.value)}
-                placeholder="搜索机制标题或说明"
+              <EncounterMechanicPicker
+                bossId={strategy.bossId}
+                value={mechanic?.id ?? null}
+                selected={mechanic}
+                onChange={setMechanic}
               />
-              <Select name="encounterSectionId" defaultValue={item?.encounterSection?.id.toString()}>
-                <SelectTrigger>
-                  <SelectValue placeholder={mechanics.isPending ? "加载机制…" : "不关联机制"} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="__none__">不关联机制</SelectItem>
-                    {(mechanics.data ?? []).map((mechanic) => (
-                      <SelectItem key={mechanic.id} value={String(mechanic.id)}>
-                        {mechanic.title || mechanic.spellName || `机制 ${mechanic.id}`}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-              {!mechanics.isPending && !mechanics.data?.length ? (
-                <p className="text-xs text-muted-foreground">当前 Boss 尚未映射到已导入的游戏资料。</p>
-              ) : null}
             </Field>
             <Field>
               <FieldLabel>关联玩家技能（可选）</FieldLabel>

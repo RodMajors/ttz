@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  applyWowDataAssetRefresh,
   applyWowDataPlan,
   assertApplyConfirmation,
   buildStalePruneQuery,
@@ -56,6 +57,123 @@ test("requires explicit apply, expected local DB identity and the exact reviewed
       }),
     /reviewed plan file fingerprint/,
   );
+});
+
+test("asset refresh requires only explicit apply and exact reviewed local database confirmation", () => {
+  assert.throws(
+    () =>
+      assertApplyConfirmation(
+        { ...plan, applyEligible: true },
+        { apply: true, assetRefreshOnly: true, expectedDatabase: "ttz", confirmPlanSha256: "b".repeat(64) },
+      ),
+    /exactly match/u,
+  );
+  assert.doesNotThrow(() =>
+    assertApplyConfirmation(
+      { ...plan, applyEligible: true },
+      {
+        apply: true,
+        assetRefreshOnly: true,
+        expectedDatabase: "ttz",
+        confirmPlanSha256: plan.planSha256,
+      },
+    ),
+  );
+});
+
+test("asset refresh updates only matching current-build COS keys and audits the mapping hash", async () => {
+  const executeCalls = [];
+  const updateRunCalls = [];
+  const execute = async (...args) => {
+    executeCalls.push(args);
+    return 1;
+  };
+  const updateRun = async (...args) => {
+    updateRunCalls.push(args);
+  };
+  const tx = {
+    $queryRawUnsafe: async () => [
+      {
+        id: 123n,
+        sourceBuild: "12.1.71401",
+        locale: "zhCN",
+        manifestSha256: "a".repeat(64),
+        summary: { existing: true },
+      },
+    ],
+    $executeRawUnsafe: execute,
+    gameDataSyncRun: { update: updateRun },
+  };
+  const prisma = {
+    $transaction: async (callback, options) => {
+      assert.deepEqual(options, { isolationLevel: "Serializable", maxWait: 30_000, timeout: 600_000 });
+      return callback(tx);
+    },
+  };
+  const input = {
+    applyEligible: true,
+    clientBuild: "12.1.71401",
+    locale: "zhCN",
+    manifestSha256: "a".repeat(64),
+    cosKeyManifestSha256: "b".repeat(64),
+    planSha256: "c".repeat(64),
+    rows: {
+      journalInstances: [{ journalInstanceId: 1, backgroundFileId: 100, backgroundAssetKey: "Interface/BG/Raid.png" }],
+      encounterSections: [
+        { journalEncounterSectionId: 2, iconFileDataId: 101, iconAssetKey: "Interface/ICONS/Boss.png" },
+      ],
+      spells: [{ spellId: 3, spellIconFileDataId: 102, iconAssetKey: "Interface/ICONS/Spell.png" }],
+      spellVariants: [
+        { spellId: 3, difficultyId: 0, spellIconFileDataId: 102, iconAssetKey: "Interface/ICONS/Spell.png" },
+      ],
+    },
+  };
+
+  const result = await applyWowDataAssetRefresh(prisma, input);
+
+  assert.equal(executeCalls.length, 4);
+  assert.match(executeCalls[0][0], /UPDATE `game_journal_instances`/u);
+  assert.match(executeCalls[3][0], /UPDATE `game_spell_variants`/u);
+  assert.ok(executeCalls[0].includes("Interface/BG/Raid.png"));
+  assert.equal(updateRunCalls[0][0].where.id, 123n);
+  assert.equal(updateRunCalls[0][0].data.summary.existing, true);
+  assert.equal(updateRunCalls[0][0].data.summary.lastAssetKeyRefresh.cosKeyManifestSha256, "b".repeat(64));
+  assert.deepEqual(result, {
+    runId: "123",
+    sourceBuild: "12.1.71401",
+    locale: "zhCN",
+    cosKeyManifestSha256: "b".repeat(64),
+    tableCounts: {
+      game_journal_instances: { referencesReviewed: 1, rowsChanged: 1 },
+      game_encounter_sections: { referencesReviewed: 1, rowsChanged: 1 },
+      game_spells: { referencesReviewed: 1, rowsChanged: 1 },
+      game_spell_variants: { referencesReviewed: 1, rowsChanged: 1 },
+    },
+    referencesReviewed: 4,
+  });
+});
+
+test("asset refresh refuses another build and makes no asset writes", async () => {
+  const executeCalls = [];
+  const tx = {
+    $queryRawUnsafe: async () => [{ id: 123n, sourceBuild: "12.1.71401", locale: "zhCN", manifestSha256: "old" }],
+    $executeRawUnsafe: async (...args) => executeCalls.push(args),
+    gameDataSyncRun: { update: async () => {} },
+  };
+  const prisma = { $transaction: (callback) => callback(tx) };
+  await assert.rejects(
+    applyWowDataAssetRefresh(prisma, {
+      applyEligible: true,
+      clientBuild: "12.1.99999",
+      locale: "zhCN",
+      manifestSha256: "a".repeat(64),
+      cosKeyManifestSha256: "b".repeat(64),
+      planSha256: "c".repeat(64),
+      rows: { journalInstances: [{ journalInstanceId: 1, backgroundFileId: 100, backgroundAssetKey: "key.png" }] },
+    }),
+    /does not match current dataset/u,
+  );
+  assert.equal(executeCalls.length, 0);
 });
 
 test("apply target validation accepts only loopback MySQL and an explicit ttz schema", () => {

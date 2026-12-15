@@ -14,6 +14,18 @@ describe("assetUrl", () => {
     else process.env.ASSET_BASE_URL = previous;
   });
 
+  it("preserves the exact casing of an already resolved COS PNG key", () => {
+    const previous = process.env.ASSET_BASE_URL;
+    process.env.ASSET_BASE_URL = "https://cdn.example.com/assets/";
+
+    expect(assetUrl("Interface/ICONS/Ability_Warlock_VoidZone.png")).toBe(
+      "https://cdn.example.com/assets/Interface/ICONS/Ability_Warlock_VoidZone.png",
+    );
+
+    if (previous === undefined) delete process.env.ASSET_BASE_URL;
+    else process.env.ASSET_BASE_URL = previous;
+  });
+
   it("returns null when public asset hosting is not configured", () => {
     const previous = process.env.ASSET_BASE_URL;
     delete process.env.ASSET_BASE_URL;
