@@ -1508,8 +1508,8 @@ export const bossMechanicTreeSchema = z.object({
   ),
 });
 export type BossMechanicTree = z.infer<typeof bossMechanicTreeSchema>;
-export type { MechanicDifficulty, MechanicDifficultyMarker } from "./mechanic-difficulty.js";
-export type { Mechanic, MechanicTreeNode } from "./mechanic-tree.js";
+export type { MechanicDifficulty, MechanicDifficultyMarker } from "@ttz/contracts/mechanic-difficulty";
+export type { Mechanic, MechanicTreeNode } from "@ttz/contracts/mechanic-tree";
 export const gameSpellSearchQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   sourceType: z.enum(["ENCOUNTER", "PLAYER", "UNCLASSIFIED"]).optional(),

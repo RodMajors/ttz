@@ -1,10 +1,10 @@
-import type { BossMechanicTreeNode } from "./index";
 import {
   getMechanicDifficultyMarkers,
   type MechanicDifficulty,
   type MechanicDifficultyMarker,
   mergeMechanicDescriptions,
-} from "./mechanic-difficulty.js";
+} from "@ttz/contracts/mechanic-difficulty";
+import type { BossMechanicTreeNode } from "./index";
 
 export type Mechanic = BossMechanicTreeNode;
 export type MechanicTreeNode = Mechanic & {
