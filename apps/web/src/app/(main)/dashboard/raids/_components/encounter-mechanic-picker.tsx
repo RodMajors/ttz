@@ -2,21 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { bossMechanicTreeSchema } from "@ttz/contracts";
-import { Check, ChevronDown, ChevronRight, CircleAlert, ListTree, Search, X } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/app-dialog";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
-import { GameIcon } from "@/components/game-icon";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Skeleton } from "@/components/ui/skeleton";
-import { apiRequest } from "@/lib/api-client";
-import { EncounterDescription } from "./encounter-description";
-import { type MechanicDifficulty, mechanicDifficultyOptions } from "./mechanic-difficulty";
+import { type MechanicDifficulty, mechanicDifficultyOptions } from "@ttz/contracts/mechanic-difficulty";
 import {
   buildMechanicTree,
   filterMechanicTreeByDifficulty,
@@ -24,7 +10,20 @@ import {
   type Mechanic,
   type MechanicTreeNode,
   mechanicLabel,
-} from "./mechanic-tree";
+} from "@ttz/contracts/mechanic-tree";
+import { Check, ChevronDown, ChevronRight, CircleAlert, ListTree, Search, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/app-dialog";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
+import { GameIcon } from "@/components/game-icon";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
+import { apiRequest } from "@/lib/api-client";
+import { EncounterDescription } from "./encounter-description";
 
 export type EncounterMechanicSelection = Pick<Mechanic, "id" | "title" | "spellId" | "spellName" | "icon">;
 
@@ -48,7 +47,7 @@ export function EncounterMechanicPicker({
     queryFn: () => apiRequest(`/tactics/bosses/${bossId}/mechanic-tree`, bossMechanicTreeSchema),
     enabled: open,
   });
-  const tree = useMemo(() => buildMechanicTree(mechanics.data ?? []), [mechanics.data]);
+  const tree = useMemo(() => buildMechanicTree(mechanics.data?.nodes ?? []), [mechanics.data]);
   const difficultyTree = useMemo(() => filterMechanicTreeByDifficulty(tree, difficulty), [tree, difficulty]);
   const filteredTree = useMemo(
     () => filterMechanicTreeBySearch(difficultyTree, search.trim().toLocaleLowerCase()),
@@ -56,19 +55,25 @@ export function EncounterMechanicPicker({
   );
   const spellsById = useMemo(
     () =>
-      new Map(
-        (mechanics.data ?? []).flatMap((mechanic) =>
-          mechanic.spellId ? [[mechanic.spellId, mechanic.spellName ?? ""]] : [],
-        ),
-      ),
+      new Map([
+        ...(mechanics.data?.spellReferences.map((spell) => [spell.spellId, spell.name] as const) ?? []),
+        ...(mechanics.data?.nodes.flatMap((mechanic) =>
+          mechanic.spellId ? [[mechanic.spellId, mechanic.spellName ?? ""] as const] : [],
+        ) ?? []),
+      ]),
+    [mechanics.data],
+  );
+  const spellDescriptionsById = useMemo(
+    () => new Map(mechanics.data?.spellReferences.map((spell) => [spell.spellId, spell.description] as const) ?? []),
     [mechanics.data],
   );
   const texturesByPath = useMemo(
     () =>
       new Map(
-        (mechanics.data ?? []).flatMap((mechanic) =>
-          mechanic.inlineTextures.flatMap((texture) => (texture.url ? [[texture.path, texture.url]] : [])),
-        ),
+        [
+          ...(mechanics.data?.nodes.flatMap((mechanic) => mechanic.inlineTextures) ?? []),
+          ...(mechanics.data?.spellReferences.flatMap((spell) => spell.inlineTextures) ?? []),
+        ].flatMap((texture) => (texture.url ? [[texture.path, texture.url] as const] : [])),
       ),
     [mechanics.data],
   );
@@ -163,7 +168,7 @@ export function EncounterMechanicPicker({
               <AlertTitle>技能手册加载失败</AlertTitle>
               <AlertDescription>{mechanics.error.message}</AlertDescription>
             </Alert>
-          ) : mechanics.data?.length ? (
+          ) : mechanics.data?.nodes.length ? (
             <ScrollArea className="h-full min-h-0 w-full overflow-hidden rounded-md border">
               <div className="flex flex-col gap-1 p-2">
                 {filteredTree.length ? (
@@ -176,6 +181,7 @@ export function EncounterMechanicPicker({
                       difficulty={difficulty}
                       selectedId={value}
                       spellsById={spellsById}
+                      spellDescriptionsById={spellDescriptionsById}
                       texturesByPath={texturesByPath}
                       onSelect={(mechanic) => {
                         onChange(mechanic);
@@ -208,6 +214,7 @@ function MechanicTreeRow({
   difficulty,
   selectedId,
   spellsById,
+  spellDescriptionsById,
   texturesByPath,
   onSelect,
 }: {
@@ -217,6 +224,7 @@ function MechanicTreeRow({
   difficulty: MechanicDifficulty;
   selectedId: number | null;
   spellsById: ReadonlyMap<number, string>;
+  spellDescriptionsById: ReadonlyMap<number, string | null>;
   texturesByPath: ReadonlyMap<string, string>;
   onSelect: (mechanic: EncounterMechanicSelection) => void;
 }) {
@@ -259,9 +267,6 @@ function MechanicTreeRow({
         >
           {label}
         </button>
-        <Badge variant="outline" className="hidden shrink-0 text-[0.65rem] sm:inline-flex">
-          {node.sourceType === 0 ? "阶段" : node.sourceType === 1 ? "实体" : "技能"}
-        </Badge>
         <Button
           type="button"
           size="sm"
@@ -277,12 +282,14 @@ function MechanicTreeRow({
       {canExpand ? (
         <CollapsibleContent>
           {hasDetails ? (
-            <div className="pb-2 pl-12 pr-2 pt-1">
+            <div className="pb-2 pl-12 pr-2 pt-1" style={{ marginInlineStart: `min(${depth * 1.1}rem, 5rem)` }}>
               <EncounterDescription
                 value={node.bodyText}
                 spellsById={spellsById}
+                spellDescriptionsById={spellDescriptionsById}
                 texturesByPath={texturesByPath}
                 difficulty={difficulty}
+                rootSpellId={node.spellId}
               />
             </div>
           ) : null}
@@ -297,6 +304,7 @@ function MechanicTreeRow({
                   difficulty={difficulty}
                   selectedId={selectedId}
                   spellsById={spellsById}
+                  spellDescriptionsById={spellDescriptionsById}
                   texturesByPath={texturesByPath}
                   onSelect={onSelect}
                 />

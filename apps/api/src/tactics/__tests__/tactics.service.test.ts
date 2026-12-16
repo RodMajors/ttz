@@ -206,6 +206,7 @@ describe("TacticsService", () => {
         iconAssetKey: "Interface/Icons/EncounterIcon.blp",
         spell: {
           name: "烈焰冲击",
+          description: "技能说明 |TInterface/Icons/SpellDescription.blp:16|t",
           iconAssetKey: "Interface/Icons/Spell_Fire.png",
           variants: [{ iconAssetKey: "Interface/Icons/Spell_Fire_Variant.blp" }],
         },
@@ -217,24 +218,45 @@ describe("TacticsService", () => {
       bossGameDataMapping: { findUnique: vi.fn().mockResolvedValue({ journalEncounterId: 300 }) },
       gameDataSyncRun: { findFirst: vi.fn().mockResolvedValue({ sourceBuild: "12.1.71401", locale: "zhCN" }) },
       gameEncounterSection: { findMany: sectionFindMany },
+      gameSpell: { findMany: vi.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
     process.env.ASSET_BASE_URL = "https://assets.example.test";
 
     const result = await new TacticsService(prisma).getBossMechanicTree(4n);
 
-    expect(result).toMatchObject([
-      { id: 10, sourceType: 0, title: "第一阶段", icon: null },
-      {
-        id: 11,
-        sourceType: 2,
-        title: "原始标题",
-        spellName: "烈焰冲击",
-        icon: "https://assets.example.test/Interface/Icons/Spell_Fire_Variant.png",
-        inlineTextures: [
-          { path: "Interface/Icons/Warning.blp", url: "https://assets.example.test/Interface/Icons/Warning.png" },
-        ],
-      },
-    ]);
+    expect(result).toMatchObject({
+      nodes: [
+        { id: 10, sourceType: 0, title: "第一阶段", icon: null },
+        {
+          id: 11,
+          sourceType: 2,
+          title: "原始标题",
+          spellName: "烈焰冲击",
+          spellDescription: "技能说明 |TInterface/Icons/SpellDescription.blp:16|t",
+          icon: "https://assets.example.test/Interface/Icons/Spell_Fire_Variant.png",
+          inlineTextures: [
+            { path: "Interface/Icons/Warning.blp", url: "https://assets.example.test/Interface/Icons/Warning.png" },
+            {
+              path: "Interface/Icons/SpellDescription.blp",
+              url: "https://assets.example.test/Interface/Icons/SpellDescription.png",
+            },
+          ],
+        },
+      ],
+      spellReferences: [
+        {
+          spellId: 123,
+          name: "烈焰冲击",
+          description: "技能说明 |TInterface/Icons/SpellDescription.blp:16|t",
+          inlineTextures: [
+            {
+              path: "Interface/Icons/SpellDescription.blp",
+              url: "https://assets.example.test/Interface/Icons/SpellDescription.png",
+            },
+          ],
+        },
+      ],
+    });
     expect(sectionFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -245,6 +267,63 @@ describe("TacticsService", () => {
         }),
         orderBy: [{ orderIndex: "asc" }, { id: "asc" }],
       }),
+    );
+  });
+
+  it("loads recursive spellname and spelldesc references for encounter text macros", async () => {
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { spellId: 900, name: "引用技能", description: null },
+        { spellId: 901, name: "说明技能", description: "继续引用 $@spellname902。" },
+      ])
+      .mockResolvedValueOnce([{ spellId: 902, name: "递归名称", description: null }]);
+    const prisma = {
+      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n }) },
+      bossGameDataMapping: { findUnique: vi.fn().mockResolvedValue({ journalEncounterId: 300 }) },
+      gameDataSyncRun: { findFirst: vi.fn().mockResolvedValue({ sourceBuild: "12.1.71401", locale: "zhCN" }) },
+      gameEncounterSection: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 10,
+            parentSectionId: 0,
+            firstChildSectionId: 0,
+            nextSiblingSectionId: 0,
+            orderIndex: 0,
+            sourceType: 2,
+            title: null,
+            bodyText: "施放 $@spellname900：$@spelldesc901",
+            spellId: 1,
+            iconAssetKey: null,
+            spell: { name: "技能一", description: null, iconAssetKey: null, variants: [] },
+          },
+        ]),
+      },
+      gameSpell: { findMany },
+    } as unknown as PrismaService;
+
+    const result = await new TacticsService(prisma).getBossMechanicTree(4n);
+
+    expect(result.spellReferences).toEqual(
+      expect.arrayContaining([
+        { spellId: 900, name: "引用技能", description: null, inlineTextures: [] },
+        { spellId: 901, name: "说明技能", description: "继续引用 $@spellname902。", inlineTextures: [] },
+        { spellId: 902, name: "递归名称", description: null, inlineTextures: [] },
+      ]),
+    );
+    expect(findMany).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        where: {
+          spellId: { in: [900, 901] },
+          sourceBuild: "12.1.71401",
+          locale: "zhCN",
+        },
+      }),
+    );
+    expect(findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ where: expect.objectContaining({ spellId: { in: [902] } }) }),
     );
   });
 

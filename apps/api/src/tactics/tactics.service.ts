@@ -8,6 +8,7 @@ import {
   activityBossNoteDraftSaveResultSchema,
   activityTacticExecutionSchema,
   activityTacticTargetListSchema,
+  type BossMechanicTree,
   type BossStrategyCreateInput,
   type BossStrategyItemInput,
   type BossStrategyUpdateInput,
@@ -1180,18 +1181,18 @@ export class TacticsService {
    * 获取指定 Boss 当前资料版本的技能手册章节树。
    *
    * @param bossId TTZ Boss 主键。
-   * @returns 按来源排序的阶段、实体与技能节点；职责提示及其节点不包含在结果中。
+   * @returns 阶段/实体/技能节点及递归解析 spellname/spelldesc 所需的技能字典；职责提示不包含在结果中。
    * @throws NotFoundException Boss 不存在。
    * @remarks 标题、说明和技能图标均来自当前已应用 build/locale，不根据名称推断资料映射。
    */
-  async getBossMechanicTree(bossId: bigint) {
+  async getBossMechanicTree(bossId: bigint): Promise<BossMechanicTree> {
     const [boss, mapping, currentDataset] = await Promise.all([
       this.prisma.bosses.findUnique({ where: { id: bossId }, select: { id: true } }),
       this.prisma.bossGameDataMapping.findUnique({ where: { bossId }, select: { journalEncounterId: true } }),
       this.getCurrentDataset(),
     ]);
     if (!boss) throw new NotFoundException({ code: "RAID_BOSS_NOT_FOUND", message: "Boss 不存在" });
-    if (!mapping || !currentDataset) return [];
+    if (!mapping || !currentDataset) return { nodes: [], spellReferences: [] };
 
     const sections = await this.prisma.gameEncounterSection.findMany({
       where: {
@@ -1215,6 +1216,7 @@ export class TacticsService {
         spell: {
           select: {
             name: true,
+            description: true,
             iconAssetKey: true,
             variants: {
               orderBy: { difficultyId: "asc" },
@@ -1226,25 +1228,84 @@ export class TacticsService {
       },
     });
 
-    return bossMechanicTreeSchema.parse(
-      sections.map((section) => ({
-        id: section.id,
-        parentSectionId: section.parentSectionId,
-        firstChildSectionId: section.firstChildSectionId,
-        nextSiblingSectionId: section.nextSiblingSectionId,
-        orderIndex: section.orderIndex,
-        sourceType: section.sourceType,
-        title: section.title,
-        bodyText: section.bodyText,
-        spellId: section.spellId,
-        spellName: section.spell?.name ?? null,
-        icon:
-          section.sourceType === 2
-            ? assetUrl(section.spell?.variants[0]?.iconAssetKey ?? section.spell?.iconAssetKey ?? section.iconAssetKey)
-            : null,
-        inlineTextures: getInlineTexturePaths(section.bodyText).map((path) => ({ path, url: assetUrl(path) })),
-      })),
-    );
+    const spellReferences = new Map<number, { spellId: number; name: string; description: string | null }>();
+    const pendingSpellIds = new Set<number>();
+    for (const section of sections) {
+      if (section.spellId && section.spell) {
+        spellReferences.set(section.spellId, {
+          spellId: section.spellId,
+          name: section.spell.name,
+          description: section.spell.description,
+        });
+      }
+      for (const source of [section.bodyText, section.spell?.description]) {
+        for (const spellId of extractSpellReferenceIds(source)) pendingSpellIds.add(spellId);
+      }
+    }
+
+    const queriedSpellIds = new Set<number>();
+    for (let depth = 0; depth < 8 && pendingSpellIds.size && queriedSpellIds.size < 2_000; depth += 1) {
+      const nextIds = [...pendingSpellIds]
+        .filter((spellId) => !queriedSpellIds.has(spellId) && !spellReferences.has(spellId))
+        .slice(0, 2_000 - queriedSpellIds.size);
+      pendingSpellIds.clear();
+      if (!nextIds.length) break;
+      for (const spellId of nextIds) queriedSpellIds.add(spellId);
+
+      for (let offset = 0; offset < nextIds.length; offset += 200) {
+        const batch = nextIds.slice(offset, offset + 200);
+        const referencedSpells = await this.prisma.gameSpell.findMany({
+          where: {
+            spellId: { in: batch },
+            sourceBuild: currentDataset.sourceBuild,
+            locale: currentDataset.locale,
+          },
+          select: { spellId: true, name: true, description: true },
+        });
+        for (const spell of referencedSpells) {
+          if (!spell.spellId) continue;
+          spellReferences.set(spell.spellId, {
+            spellId: spell.spellId,
+            name: spell.name,
+            description: spell.description,
+          });
+          for (const nestedSpellId of extractSpellReferenceIds(spell.description)) {
+            if (!queriedSpellIds.has(nestedSpellId)) pendingSpellIds.add(nestedSpellId);
+          }
+        }
+      }
+    }
+
+    const nodes = sections.map((section) => ({
+      id: section.id,
+      parentSectionId: section.parentSectionId,
+      firstChildSectionId: section.firstChildSectionId,
+      nextSiblingSectionId: section.nextSiblingSectionId,
+      orderIndex: section.orderIndex,
+      sourceType: section.sourceType,
+      title: section.title,
+      bodyText: section.bodyText,
+      spellId: section.spellId,
+      spellName: section.spell?.name ?? null,
+      spellDescription: section.spell?.description ?? null,
+      icon:
+        section.sourceType === 2
+          ? assetUrl(section.spell?.variants[0]?.iconAssetKey ?? section.spell?.iconAssetKey ?? section.iconAssetKey)
+          : null,
+      inlineTextures: getInlineTexturePaths(
+        [section.bodyText, section.spell?.description].filter(Boolean).join("\n"),
+      ).map((path) => ({ path, url: assetUrl(path) })),
+    }));
+
+    return bossMechanicTreeSchema.parse({
+      nodes,
+      spellReferences: [...spellReferences.values()]
+        .sort((left, right) => left.spellId - right.spellId)
+        .map((spell) => ({
+          ...spell,
+          inlineTextures: getInlineTexturePaths(spell.description).map((path) => ({ path, url: assetUrl(path) })),
+        })),
+    });
   }
 
   /**
@@ -1349,6 +1410,16 @@ function getInlineTexturePaths(bodyText: string | null): string[] {
       ),
     ),
   ];
+}
+
+/** 收集手册 spellname/spelldesc 宏及技能数值宏引用的 SpellID。 */
+function extractSpellReferenceIds(value: string | null | undefined): number[] {
+  const ids = new Set<number>();
+  for (const match of (value ?? "").matchAll(/\$@spell(?:name|desc)(\d+)|\$(\d+)[A-Za-z]\d*/giu)) {
+    const spellId = Number(match[1] ?? match[2]);
+    if (Number.isSafeInteger(spellId) && spellId > 0) ids.add(spellId);
+  }
+  return [...ids];
 }
 
 /** 将 Prisma 预案项及目录关系序列化为共享 API DTO。 */

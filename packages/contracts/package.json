@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./mechanic-difficulty": "./src/mechanic-difficulty.ts",
+    "./mechanic-tree": "./src/mechanic-tree.ts"
   },
   "scripts": {
     "check": "tsc --noEmit",

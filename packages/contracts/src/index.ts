@@ -1479,22 +1479,37 @@ export const bossMechanicSearchResultSchema = z.array(
   }),
 );
 /** 团本技能手册树节点；只包含阶段、实体和技能，不包含职责提示。 */
-export const bossMechanicTreeSchema = z.array(
-  z.object({
-    id: z.number().int().positive(),
-    parentSectionId: z.number().int().nonnegative(),
-    firstChildSectionId: z.number().int().nonnegative(),
-    nextSiblingSectionId: z.number().int().nonnegative(),
-    orderIndex: z.number().int().nonnegative(),
-    sourceType: z.number().int().nonnegative(),
-    title: z.string().nullable(),
-    bodyText: z.string().nullable(),
-    spellId: z.number().int().nullable(),
-    spellName: z.string().nullable(),
-    icon: z.string().nullable(),
-    inlineTextures: z.array(z.object({ path: z.string(), url: z.string().nullable() })),
-  }),
-);
+export const bossMechanicTreeNodeSchema = z.object({
+  id: z.number().int().positive(),
+  parentSectionId: z.number().int().nonnegative(),
+  firstChildSectionId: z.number().int().nonnegative(),
+  nextSiblingSectionId: z.number().int().nonnegative(),
+  orderIndex: z.number().int().nonnegative(),
+  sourceType: z.number().int().nonnegative(),
+  title: z.string().nullable(),
+  bodyText: z.string().nullable(),
+  spellId: z.number().int().nullable(),
+  spellName: z.string().nullable(),
+  spellDescription: z.string().nullable(),
+  icon: z.string().nullable(),
+  inlineTextures: z.array(z.object({ path: z.string(), url: z.string().nullable() })),
+});
+export type BossMechanicTreeNode = z.infer<typeof bossMechanicTreeNodeSchema>;
+/** Boss 技能手册数据及解析 `$@spellname` / `$@spelldesc` 宏所需的技能字典。 */
+export const bossMechanicTreeSchema = z.object({
+  nodes: z.array(bossMechanicTreeNodeSchema),
+  spellReferences: z.array(
+    z.object({
+      spellId: z.number().int().positive(),
+      name: z.string(),
+      description: z.string().nullable(),
+      inlineTextures: z.array(z.object({ path: z.string(), url: z.string().nullable() })),
+    }),
+  ),
+});
+export type BossMechanicTree = z.infer<typeof bossMechanicTreeSchema>;
+export type { MechanicDifficulty, MechanicDifficultyMarker } from "./mechanic-difficulty.js";
+export type { Mechanic, MechanicTreeNode } from "./mechanic-tree.js";
 export const gameSpellSearchQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   sourceType: z.enum(["ENCOUNTER", "PLAYER", "UNCLASSIFIED"]).optional(),
