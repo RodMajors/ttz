@@ -1,0 +1,585 @@
+apps/web/src/components/tiptap-ui/link-popover/link-popover.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-4,6-9,11-12,14-25,31,35,39,43,47,51,54,58,63,69-85,87,92-93,97-98,100,128,163-164,170,174,176-177,196,198-201,205,207,211-212,214-215,218-220,224-226,228-229,233,235,238,269-271,273,275
+  s_d0b0c16abfe273::t_caeae432ca7656 2,5,10,13,26-30,32-34,36-38,40-42,44-46,48-50,52-53,55-57,59-62,64-68,86,88-91,94-96,99,101-127,129-162,165-169,171-173,175,178-195,197,202-204,206,208-210,213,216-217,221-223,227,230-232,234,236-237,239-268,272,274
+apps/web/src/components/tiptap-ui-primitive/tooltip/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/app/(main)/dashboard/activities/[id]/activity-detail-screen.tsx
+  s_d0b0c16abfe273::t_5a63a17cdcf1e7 354,374
+apps/web/src/components/tiptap-icons/list-todo-icon.tsx
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-47,50
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,48-49,51
+apps/web/src/components/tiptap-ui/mark-button/use-mark.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-12,14,16,18,27,31,36,40,51,61,67-70,77-78,85-86,88,94-95,97-98,100,103,105,108,111,118,159-164,167,170-171,173,175,178-180,183,185,187,189-190,200
+  s_d0b0c16abfe273::t_caeae432ca7656 2,13,15,17,19-26,28-30,32-35,37-39,41-50,52-60,62-66,71-76,79-84,87,89-93,96,99,101-102,104,106-107,109-110,112-117,119-158,165-166,168-169,172,174,176-177,181-182,184,186,188,191-199,201
+apps/web/src/components/tiptap-icons/link-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,26-27,29
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-25,28
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-ui-primitive/separator/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/components/tiptap-ui/code-block-button/code-block-button.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,11,13,15,17-19,21-24,26-27,30-36,38-48,50,53-55,57-59,63,66-67,69-90,92-94
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-10,12,14,16,20,25,28-29,37,49,51-52,56,60-62,64-65,68,91,95-99
+apps/web/src/components/tiptap-icons/align-justify-icon.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-35,38
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,36-37,39
+apps/web/src/components/tiptap-ui/list-button/use-list.ts
+  s_d0b0c16abfe273::t_caeae432ca7656 6,12-20,22,24-31,33-35,37-40,42-44,46-51,53-57,59-63,65-68,72-75,77,79,81,83-97,99-103,105,107,109,111-117,119-121,123,125,127,129-135,138-139,143,145-157,159-160,162-164,171-172,174,176-178,190-193,195-200,202,205,207-208,210,212,214-220,224,226,228-229,231-232,234,236-237,239-240,242-281,283,289,291-292,295,297,299-300,304-305,307,309,311,314-322,324
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-5,7-11,21,23,32,36,41,45,52,58,64,69-71,76,78,80,82,98,104,106,108,110,118,122,124,126,128,136-137,140-142,144,158,161,165-170,173,175,179-189,194,201,203-204,206,209,211,213,221-223,225,227,230,233,235,238,241,282,284-288,290,293-294,296,298,301-303,306,308,310,312-313,323
+apps/web/src/components/tiptap-ui-primitive/spacer/spacer.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,11-12,21,23
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-10,13-20,22,24
+apps/web/src/components/tiptap-node/list-node/list-node.scss
+  s_d0b0c16abfe273::t_1e9e3142550e9e 1,22
+  s_d0b0c16abfe273::t_caeae432ca7656 2-21,23-185,187,189-208
+  s_d0b0c16abfe273::t_c0304cb1218eff 186,188
+apps/web/src/components/tiptap-ui-primitive/textarea/textarea.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-42
+apps/web/src/components/tiptap-ui/color-highlight-button/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/web/src/components/tiptap-ui-primitive/popover/popover.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-64
+apps/api/src/tactics/activity-note-image-storage.service.test.ts
+  s_d0b0c16abfe273::t_7732910fb2a5fb 1-21,25-26
+  s_d0b0c16abfe273::t_3eca02317b23e2 22-24
+apps/web/src/components/tiptap-ui/list-button/list-button.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,8,15,17-19,21-24,26-31,34,36-55,57,60-63,65-67,71,74-75,77-98,100-102
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-7,9-14,16,20,25,32-33,35,56,58-59,64,68-70,72-73,76,99,103-107
+apps/web/src/components/tiptap-ui-primitive/input/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/components/tiptap-extension/node-background-extension.ts
+  s_d0b0c16abfe273::t_caeae432ca7656 1-162
+apps/web/src/components/tiptap-ui-primitive/toolbar/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/hooks/use-unmount.ts
+  s_d0b0c16abfe273::t_caeae432ca7656 2-9,12-14,16,20
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,10-11,15,17-19,21
+apps/web/src/components/tiptap-ui/list-dropdown-menu/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/web/src/components/tiptap-ui/blockquote-button/use-blockquote.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-5,7-9,19,21,30,35,39,45-47,50,65,69,76-77,80-82,84,98,101,105-110,113,115,119-129,132,134,136,138,140,147-148,150,153,156,158,161,164,204,206-210,212,215-216,218,220,223-225,228,230,232,234-235,245
+  s_d0b0c16abfe273::t_caeae432ca7656 6,10-18,20,22-29,31-34,36-38,40-44,48-49,51-64,66-68,70-75,78-79,83,85-97,99-100,102-104,111-112,114,116-118,130-131,133,135,137,139,141-146,149,151-152,154-155,157,159-160,162-163,165-203,205,211,213-214,217,219,221-222,226-227,229,231,233,236-244,246
+apps/web/src/components/tiptap-ui-primitive/dropdown-menu/dropdown-menu.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,6,8,11-12,15-16,19-37,39-40,42-47,49-56,59-67,69-77,79-87,89-94,96-97,100-107,109-116,118-123,125-131,133-140,142-143,145-150,152-153,155-160,162-163,166-173,175-184,186-197,199-202,204-206,209-214
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-5,7,9-10,13-14,17-18,38,41,48,57-58,68,78,88,95,98-99,108,117,124,132,141,144,151,154,161,164-165,174,185,198,203,207-208,215-217
+apps/web/src/components/tiptap-icons/heading-two-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,26-27,29
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-25,28
+apps/web/src/components/tiptap-node/paragraph-node/paragraph-node.scss
+  s_d0b0c16abfe273::t_1e9e3142550e9e 1,20,27,79,101,133,143,153,204
+  s_d0b0c16abfe273::t_caeae432ca7656 2-19,21-26,28-78,80-100,102-132,134-142,144-152,154-162,164-166,168-171,173-203,205-211
+  s_d0b0c16abfe273::t_c0304cb1218eff 163,167,172
+apps/api/src/tactics/tactics.service.ts
+  s_d0b0c16abfe273::t_510d64ecb25619 863-884,889-892
+  s_d0b0c16abfe273::t_68ced9d8ed6cf8 20
+  s_d0b0c16abfe273::t_b066404faaa202 1447-1456,1575
+  s_d0b0c16abfe273::t_421f7c35332bee 1,89-90,94
+  s_d0b0c16abfe273::t_7e9edb5d1aba84 9,28,91-93,885-888
+  s_d0b0c16abfe273::t_e63b8664712029 722,916,1020,1084,1432-1435
+  s_d0b0c16abfe273::t_7c7de1a0719c9e 911,1551,1555-1574
+  s_d0b0c16abfe273::t_003a58fccceb38 862,1576
+apps/web/src/components/tiptap-ui/list-dropdown-menu/list-dropdown-menu.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,5,7,10,13-16,22-26,28-30,32-35,37-39,41-43,45-55,57,66-68,71,74-75,77-103,105-109,111-112,114,116
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-4,6,8-9,11-12,17-21,27,31,36,40,44,56,58-65,69-70,72-73,76,104,110,113,115,117
+apps/web/src/hooks/use-menu-navigation.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-4,6,12,16,20,24,28,32,37,42,48,53,77,81,85-87,91-93,97-100,104-107,111-114,118-121,125-126,128,130,132,136-138,142-144,148-150,152,154,158-161,165,167,169,172,174,178,181-182,185-186,190,192,197
+  s_d0b0c16abfe273::t_caeae432ca7656 2,5,7-11,13-15,17-19,21-23,25-27,29-31,33-36,38-41,43-47,49-52,54-76,78-80,82-84,88-90,94-96,101-103,108-110,115-117,122-124,127,129,131,133-135,139-141,145-147,151,153,155-157,162-164,166,168,170-171,173,175-177,179-180,183-184,187-189,191,193-196,198
+apps/api/src/activities/__tests__/activity-lifecycle.test.ts
+  s_d0b0c16abfe273::t_5ab187ee9136db 1-4,35-83,85-101
+  s_d0b0c16abfe273::t_ef4a598907d967 84
+apps/web/src/components/tiptap-ui/text-align-button/use-text-align.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-9,11,13,15,24,28,33,37,45,52,59,64-67,70,72,76-77,79,85-87,94-95,98,100,103,106,113-115,117,119,122,125,127,130,133,174-179,182,185-186,188,190,193-195,198,200,202,204-205,215
+  s_d0b0c16abfe273::t_caeae432ca7656 2,10,12,14,16-23,25-27,29-32,34-36,38-44,46-51,53-58,60-63,68-69,71,73-75,78,80-84,88-93,96-97,99,101-102,104-105,107-112,116,118,120-121,123-124,126,128-129,131-132,134-173,180-181,183-184,187,189,191-192,196-197,199,201,203,206-214,216
+apps/api/src/tactics/__tests__/tactics.service.test.ts
+  s_d0b0c16abfe273::t_aed4669358e19a 874,877,909-913
+  s_d0b0c16abfe273::t_954c46ccaed222 112-115,130,143-148
+  s_d0b0c16abfe273::t_3eca02317b23e2 929-931
+  s_d0b0c16abfe273::t_5fc43aa70242a7 116-129,131-142
+  s_d0b0c16abfe273::t_4a786e589a05c6 46,75-92,848,908
+  s_d0b0c16abfe273::t_052e2c492c8769 927-928,932-951
+apps/web/src/components/tiptap-ui/code-block-button/use-code-block.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-7,9,18,20,29,34,38,44-46,49,64,68,75-76,79-81,83,97,100,104-109,112,114,118-128,133,135,137,139,141,148-149,151,154,157,159,162,165,212-217,220,223-224,226,228,231-233,236,238,240,242-243,253
+  s_d0b0c16abfe273::t_caeae432ca7656 8,10-17,19,21-28,30-33,35-37,39-43,47-48,50-63,65-67,69-74,77-78,82,84-96,98-99,101-103,110-111,113,115-117,129-132,134,136,138,140,142-147,150,152-153,155-156,158,160-161,163-164,166-211,218-219,221-222,225,227,229-230,234-235,237,239,241,244-252,254
+apps/web/src/components/tiptap-ui/search-and-replace/search-and-replace.scss
+  s_d0b0c16abfe273::t_c0304cb1218eff 21,41,112,121,193,243,278,282
+  s_d0b0c16abfe273::t_caeae432ca7656 1-20,22-40,42-111,113-120,122-192,194-242,244-277,279-281,283
+apps/web/src/components/tiptap-ui-primitive/button/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/components/tiptap-ui/link-popover/link-popover.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-16
+apps/web/src/components/tiptap-ui-primitive/popover/popover.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,6,9-10,13-29,31-32
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-5,7-8,11-12,30,33
+apps/web/src/hooks/use-element-rect.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-4,6,13,17,21,25,37,39-40,45,59,62,65,69,73,76-77,81,83,85-86,89,99,103-104,108-109,112-113,115,117,121-124,127,129-130,133-135,138-143,149,153,161,163
+  s_d0b0c16abfe273::t_caeae432ca7656 2,5,7-12,14-16,18-20,22-24,26-36,38,41-44,46-58,60-61,63-64,66-68,70-72,74-75,78-80,82,84,87-88,90-98,100-102,105-107,110-111,114,116,118-120,125-126,128,131-132,136-137,144-148,150-152,154-160,162,164
+apps/web/src/components/tiptap-ui/undo-redo-button/undo-redo-button.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,5-7,9-16,20,25,32-33,35,43,56,58-64,68-70,72-73,76,97,101-105
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4,8,17-19,21-24,26-31,34,36-42,44-55,57,65-67,71,74-75,77-96,98-100
+apps/web/src/components/tiptap-ui/image-upload-button/image-upload-button.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4,8,15,18,20-22,24-27,29-31,33-34,37-43,45-56,58,61-63,65-67,71,74-75,77-78,80-104
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,5-7,9-14,16-17,19,23,28,32,35-36,44,57,59-60,64,68-70,72-73,76,79,105-109
+apps/web/src/components/tiptap-ui-primitive/toolbar/toolbar.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-72,74-95
+  s_d0b0c16abfe273::t_c0304cb1218eff 73
+apps/web/src/components/tiptap-icons/heading-one-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,26-27,29
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-25,28
+apps/web/src/components/tiptap-ui/text-align-button/text-align-button.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4,8,15,18,20-22,24-27,29-31,33-38,41,43-49,51-63,65,68-71,73-75,79,82-83,85-86,88-108,110-112
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,5-7,9-14,16-17,19,23,28,32,39-40,42,50,64,66-67,72,76-78,80-81,84,87,109,113-117
+apps/web/src/components/tiptap-icons/list-ordered-icon.tsx
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,54-55,57
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-53,56
+apps/web/src/components/tiptap-templates/simple/simple-editor.scss
+  s_d0b0c16abfe273::t_93791a24e74361 19
+  s_d0b0c16abfe273::t_caeae432ca7656 2-3,13-18,21-23,27-29,31-40,42-48,51-61,63-64
+  s_d0b0c16abfe273::t_0e6bd1315dfd56 1,4-12,20,24-26,30,41,49-50,62
+apps/web/src/components/tiptap-ui/link-popover/use-link-popover.ts
+  s_d0b0c16abfe273::t_93791a24e74361 134,136,139-140,143
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-5,7-9,12,21,26,30,40,44,51,55,57,59,67-68,74-75,77,79,83,88,93,96,103-104,107,110,113,115,118,121-125,127-129,132-133,135,137-138,141-142,145-146,148,150,153,156,158,160-161,164-167,171,173,175,178-179,187,193-194,196-197,199,202,209-211,213,215,218-220,226,267,269,274,279,288
+  s_d0b0c16abfe273::t_caeae432ca7656 6,10-11,13-20,22-25,27-29,31-39,41-43,45-50,52-54,56,58,60-66,69-73,76,78,80-82,84-87,89-92,94-95,97-102,105-106,108-109,111-112,114,116-117,119-120,126,130-131,144,147,149,151-152,154-155,157,159,162-163,168-170,172,174,176-177,180-186,188-192,195,198,200-201,203-208,212,214,216-217,221-225,227-266,268,270-273,275-278,280-287,289
+apps/web/src/components/tiptap-icons/align-center-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,36-37,39
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-35,38
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-node/horizontal-rule-node/horizontal-rule-node.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 2-11,13-25
+  s_d0b0c16abfe273::t_1e9e3142550e9e 1,12
+apps/web/src/components/tiptap-node/image-upload-node/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/components/tiptap-icons/highlighter-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-ui/color-highlight-button/color-highlight-button.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-49
+apps/web/src/components/tiptap-ui/search-and-replace/search-and-replace.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,5,14,16-20,22,34-35,37-38,40-47,49-53,55-60,62-67,69-72,74-75,77-78,80-81,83-87,89-92,94-104,108-109,111-122,124-130,153-162,164-176,178-182,184-207,209,213-214,220-224,226,228,230,233-242,246-247,249,252-257,260-268,271,273,275,277-279,282-285,288,294,297-298,300,302,304-307,309-310,313,315,319-323,327,329-342,344,346,348,350-355,357-358,363-365,369-371,374-383,386-387,390-399,402-403,406-407,409-495,498-516,519-533,535-545,547-554,558-562,566,568-573,575-576,580-598,600-635,639,641-645,647
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-4,6-13,15,21,23-33,36,39,48,54,61,68,73,76,79,82,88,93,105-107,110,123,131-152,163,177,183,208,210-212,215-219,225,227,229,231-232,243-245,248,250-251,258-259,269-270,272,274,276,280-281,286-287,289-293,295-296,299,301,303,308,311-312,314,316-318,324-326,328,343,345,347,349,356,359-362,366-368,372-373,384-385,388-389,400-401,404-405,408,496-497,517-518,534,546,555-557,563-565,567,574,577-579,599,636-638,640,646,648
+apps/web/src/components/tiptap-ui/search-and-replace/use-search-and-replace.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-6,8-10,13,15-17,23-24,29,38,44,50,60,64,68,72,76,80,90,96,102-104,110-116,124-128,132-133,136-139,145-146,148,160,162,164-166,168-169,171-172,174,176-177,179,182,185,191,234,240-243,249,252,255-256,258,260,263-265,270-271,276-277,280,283,285,291,295-296,300-301,310,320-322,324,326,329-331,333,337,339,344,346,349-350,354,356-357,359-360,363-365,368-370,373-375,378-380,383-385,388-390,393-395,402,404,406,408,416,418-419,425-426,429,431-432,439,442-445,451,454-455,457-458,460-465,497,500
+  s_d0b0c16abfe273::t_caeae432ca7656 7,11-12,14,18-22,25-28,30-37,39-43,45-49,51-59,61-63,65-67,69-71,73-75,77-79,81-89,91-95,97-101,105-109,117-123,129-131,134-135,140-144,147,149-159,161,163,167,170,173,175,178,180-181,183-184,186-190,192-233,235-239,244-248,250-251,253-254,257,259,261-262,266-269,272-275,278-279,281-282,284,286-290,292-294,297-299,302-309,311-319,323,325,327-328,332,334-336,338,340-343,345,347-348,351-353,355,358,361-362,366-367,371-372,376-377,381-382,386-387,391-392,396-401,403,405,407,409-415,417,420-424,427-428,430,433-438,440-441,446-450,452-453,456,459,466-496,498-499
+apps/web/src/lib/api-client.ts
+  s_d0b0c16abfe273::t_2d86f9a2df6a49 28-30
+apps/web/src/components/tiptap-icons/strike-icon.tsx
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-25,28
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,26-27,29
+apps/web/src/components/tiptap-ui/color-highlight-button/color-highlight-button.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4,8,15-16,18,20-22,24-27,29-33,35,37-66,68-82,84,87-93,95-97,101,104-110,113-114,116-138,140-141,143-145,149
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,5-7,9-14,17,19,23,28,34,36,67,83,85-86,94,98-100,102-103,111-112,115,139,142,146-148,150
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_1dcb1977b12884 1296,1301-1304,1307-1309,1314,1344-1346,1351-1354,1371,1375-1376
+  s_d0b0c16abfe273::t_5fc43aa70242a7 1310-1313,1347-1350
+  s_d0b0c16abfe273::t_6bd9db5cff56ad 1267-1272
+  s_d0b0c16abfe273::t_5c0e1a9278079d 1357-1366,1379
+  s_d0b0c16abfe273::t_92e72b3e29e467 1355,1485-1487
+apps/web/src/components/tiptap-icons/superscript-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,36-37,39
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-35,38
+apps/web/src/components/tiptap-ui-primitive/button/button.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-32,34-199,203-264,266-452,454-461
+  s_d0b0c16abfe273::t_c0304cb1218eff 33,200-202,265,453
+apps/web/src/components/tiptap-ui-primitive/input/input.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-41
+apps/web/src/components/tiptap-ui-primitive/card/card.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-74
+apps/web/src/components/tiptap-ui/heading-dropdown-menu/use-heading-dropdown-menu.ts
+  s_d0b0c16abfe273::t_caeae432ca7656 2,5,7-8,10-11,13,17-24,26-29,31-34,36-40,44-85,87,90,94-95,97-98,101,103,105-106,110-118,120
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-4,6,9,12,14-16,25,30,35,41-43,86,88-89,91-93,96,99-100,102,104,107-109,119
+apps/web/src/components/tiptap-ui-primitive/switch/switch.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-52,54-85
+  s_d0b0c16abfe273::t_c0304cb1218eff 53
+apps/web/src/components/tiptap-icons/subscript-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,36-37,39
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-35,38
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-ui-primitive/textarea/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/app/(main)/dashboard/_components/activity-schedule-fields.tsx
+  s_d0b0c16abfe273::t_b44f121268e445 115,122,124,126-129,146,161
+apps/web/src/components/tiptap-ui-primitive/spacer/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/scss.d.ts
+  s_d0b0c16abfe273::t_caeae432ca7656 1
+apps/web/src/components/tiptap-ui/mark-button/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/web/src/hooks/use-is-breakpoint.ts
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4,6-12,15-16,18,21-22,24-25,31
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,5,13-14,17,19-20,23,26-30
+apps/web/src/styles/_variables.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-282
+biome.json
+  s_d0b0c16abfe273::t_97204a095c073e 20-22
+  s_d0b0c16abfe273::t_c04128a4ffaf00 25-27,33-44,46-47
+  s_d0b0c16abfe273::t_597b78bd469ab7 28-32
+  s_d0b0c16abfe273::t_50afb85cccf52e 12
+  s_d0b0c16abfe273::t_d5d568cf3128d5 45
+apps/web/src/components/tiptap-icons/blockquote-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,42-43,45
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-41,44
+apps/web/src/components/tiptap-templates/simple/simple-editor.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 338-343
+  s_d0b0c16abfe273::t_332f5d77ebb735 251,349-361
+  s_d0b0c16abfe273::t_2deb8e3a050e27 134,145-146
+  s_d0b0c16abfe273::t_9fc440feaf489f 262
+  s_d0b0c16abfe273::t_0cf6a09f7349a4 173-174,185,201,214,220-221,224,232,242,245-246,250,252,254-255,259,265,299-336,347-348
+  s_d0b0c16abfe273::t_2019dd9df52e19 216-217,222-223
+  s_d0b0c16abfe273::t_5fc43aa70242a7 1-13,15-17,19-30,32-37,41-52,54-55,59,62,64,68,78-83,111,152-153,155,170,172,175-183,186-197,253,256-257,260-261,263-264,269,273,275,278-280,283-285,289-290,293-294,346
+  s_d0b0c16abfe273::t_442f9540a8b5fe 97-100,106-110,118-119,125-128
+  s_d0b0c16abfe273::t_caeae432ca7656 14,18,31,38-40,53,56-58,60-61,63,65-67,69-77,84-96,101-105,112-117,120-124,129-133,135-144,147-151,154,156-169,171,184,198-200,202-213,215,218-219,225-231,233-241,243-244,247-249,258,266-268,270-272,274,276-277,281-282,286-288,291-292,295-298,337,344-345,362
+apps/web/src/components/tiptap-ui-primitive/button-group/button-group.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-93
+apps/web/src/components/tiptap-node/image-node/image-node.scss
+  s_d0b0c16abfe273::t_1e9e3142550e9e 4
+  s_d0b0c16abfe273::t_caeae432ca7656 1-3,5-38
+apps/web/src/components/tiptap-ui/code-block-button/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/web/src/components/tiptap-node/blockquote-node/blockquote-node.scss
+  s_d0b0c16abfe273::t_1e9e3142550e9e 1,12
+  s_d0b0c16abfe273::t_caeae432ca7656 2-11,13-37
+apps/web/src/components/tiptap-ui-primitive/button-group/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/components/tiptap-ui-primitive/button-group/button-group.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-6,23,40,43,46,49,64,67
+  s_d0b0c16abfe273::t_caeae432ca7656 7-22,24-39,41-42,44-45,47-48,50-63,65-66
+apps/web/src/hooks/use-throttled-callback.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-3,6-7,13,28,30-32,37-38,41-42,44,47
+  s_d0b0c16abfe273::t_caeae432ca7656 4-5,8-12,14-27,29,33-36,39-40,43,45-46
+apps/web/src/hooks/use-composed-ref.ts
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-5,7-9,11-12,15,17,20-23,26-28,30-31,33-34,36-37
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,6,10,13-14,16,18-19,24-25,29,32,35,38-42
+apps/web/src/hooks/use-window-size.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-4,10,14,19,23,28,48,51,53-57,66,69-71,74-75,77,79,82-86
+  s_d0b0c16abfe273::t_caeae432ca7656 2,5-9,11-13,15-18,20-22,24-27,29-47,49-50,52,58-65,67-68,72-73,76,78,80-81,87
+apps/web/src/components/tiptap-ui-primitive/textarea/textarea.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-4,7,10
+  s_d0b0c16abfe273::t_caeae432ca7656 2,5-6,8-9
+apps/web/src/components/tiptap-ui-primitive/toolbar/toolbar.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,9,11-12,14-15,17,21-22,24-25,30-31,34-36,38-39,41,44-48,50,53-63,68,70-71,74-75,77,81,83-84,90,92-94,98,100,102,105-106,111,113-114,116,119-121,125-126,128,131-132,135-137,140-141,143,145-146,148,150-151,153,155-156,159-163,166,169-171,175-186
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-8,10,13,16,18-20,23,26-29,32-33,37,40,42-43,49,51-52,64-67,69,72-73,76,78-80,82,85-89,91,95-97,99,101,103-104,107-110,112,115,117-118,122-124,127,129-130,133-134,138-139,142,144,147,149,152,154,157-158,164-165,167-168,172-174,187-202
+apps/web/src/components/tiptap-ui/color-highlight-button/use-color-highlight.ts
+  s_d0b0c16abfe273::t_caeae432ca7656 6,8,15,17-77,80,82-89,91-93,95-97,99-102,104-109,111-114,116-118,120-122,124-125,127-131,137-141,144-145,149,151-152,154,156-165,167,169-170,172,174-175,181,183,185-186,188,190-196,200-201,203,205-211,215,217,219-220,222-223,225-227,229,231-233,235-236,238-248,257-258,260-261,264,266,268-269,273-274,276-278,280,282-285,287,289,292,294,296-297,299,301,303-304,306,308,311-314,317-321,325-335,337
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-5,7,9-14,16,78-79,81,90,94,98,103,110,115,119,123,126,132-136,142-143,146-148,150,153,155,166,168,171,173,176-180,182,184,187,189,197-199,202,204,212-214,216,218,221,224,228,230,234,237,249-256,259,262-263,265,267,270-272,275,279,281,286,288,290-291,293,295,298,300,302,305,307,309-310,315-316,322-324,336
+apps/web/src/components/tiptap-ui/list-dropdown-menu/use-list-dropdown-menu.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-4,6-8,10-14,23,28,33,37-39,58-62,65-67,70-71,75-79,81,83,86,89,92,95,101-103,150,152-153,155,157,159-162,165,175-177,179,181,184-186,197
+  s_d0b0c16abfe273::t_caeae432ca7656 2,5,9,15-22,24-27,29-32,34-36,40-57,63-64,68-69,72-74,80,82,84-85,87-88,90-91,93-94,96-100,104-149,151,154,156,158,163-164,166-174,178,180,182-183,187-196,198
+apps/web/src/components/tiptap-icons/underline-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+apps/web/src/components/tiptap-icons/corner-down-left-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/app/(main)/dashboard/activities/[id]/_components/activity-tactic-workspace.tsx
+  s_d0b0c16abfe273::t_77e5f9ab5a061c 24,713,748,808,822,856-857,920,924
+  s_d0b0c16abfe273::t_c0304cb1218eff 869
+  s_d0b0c16abfe273::t_2deb8e3a050e27 919
+  s_d0b0c16abfe273::t_ff9fe9a85aec28 717,870,885-886
+  s_d0b0c16abfe273::t_7e9edb5d1aba84 4,12,18-19,40,79,81-83,115,147,710-712,730,732,735,745,749,752-754,809,824,853,855,858-868,888-889,915,921-923,925
+  s_d0b0c16abfe273::t_161dee9f1a0f50 716,871-872,874-875,884,887,962,975-980
+  s_d0b0c16abfe273::t_e23f961449fd87 873,876-883
+  s_d0b0c16abfe273::t_048f342e45d350 718-719,725
+apps/web/src/components/tiptap-icons/whole-word-icon.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-33,36
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,34-35,37
+apps/web/src/components/tiptap-ui/blockquote-button/blockquote-button.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,6-11,13,15,17,21,26,29-30,38,50,52-53,57,61-63,65-66,69,92,96-100
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-5,12,14,16,18-20,22-25,27-28,31-37,39-49,51,54-56,58-60,64,67-68,70-91,93-95
+apps/web/src/components/tiptap-ui/undo-redo-button/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/web/src/app/globals.css
+  s_d0b0c16abfe273::t_854f7ab9f6f5eb 295-296,304,308-310
+  s_d0b0c16abfe273::t_fb08e1672753af 292-294,297-303,305-307,311-312,315-317,320-325,329-332,335
+  s_d0b0c16abfe273::t_caeae432ca7656 1-3,326
+apps/web/src/components/tiptap-ui-primitive/badge/badge-group.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-20
+apps/web/package.json
+  s_d0b0c16abfe273::t_50f905356d64f6 17,20-21,25-28,30-34,36,43,52,64,80,89
+  s_d0b0c16abfe273::t_70bc4a93994ecc 29
+apps/web/src/components/tiptap-icons/arrow-right-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-icons/ban-icon.tsx
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+apps/web/src/components/tiptap-ui/undo-redo-button/use-undo-redo.ts
+  s_d0b0c16abfe273::t_caeae432ca7656 2,8,10,12,14-21,23-25,27-30,32-34,36-40,42-45,47-50,52-55,58-59,61,64,66,68-73,77-78,81,83-89,93,95,97-98,100-101,103-104,106-107,109-147,153-154,156-157,160,162,164-165,169-170,172,174,176,179-186,188
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-7,9,11,13,22,26,31,35,41,46,51,56-57,60,62-63,65,67,74-76,79-80,82,90-92,94,96,99,102,105,108,148-152,155,158-159,161,163,166-168,171,173,175,177-178,187
+apps/web/src/components/tiptap-ui-primitive/card/card.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-20,25,29-44
+  s_d0b0c16abfe273::t_caeae432ca7656 21-24,26-28
+apps/web/src/components/tiptap-icons/list-icon.tsx
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-53,56
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,54-55,57
+apps/web/src/components/tiptap-ui-primitive/input/input.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,5-6,8-9
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-4,7,10
+apps/web/src/components/tiptap-icons/case-sensitive-icon.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-29,32
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,30-31,33
+apps/web/src/components/tiptap-ui-primitive/separator/separator.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-4,6,14-15,17-18,21-22
+  s_d0b0c16abfe273::t_caeae432ca7656 2,5,7-13,16,19-20,23
+apps/web/src/components/tiptap-icons/heading-three-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,34-35,37
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-33,36
+apps/web/src/hooks/use-cursor-visibility.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-6,12,16,27-28,33,37,39-40,43-44,47,51-54,59,62,64-65,67
+  s_d0b0c16abfe273::t_caeae432ca7656 2,7-11,13-15,17-26,29-32,34-36,38,41-42,45-46,48-50,55-58,60-61,63,66,68
+apps/web/src/components/tiptap-icons/heading-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,22-23,25
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-21,24
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-icons/align-left-icon.tsx
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,36-37,39
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-35,38
+apps/web/src/components/tiptap-node/heading-node/heading-node.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-3,5-48
+  s_d0b0c16abfe273::t_1e9e3142550e9e 4
+apps/web/src/components/tiptap-icons/search-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-ui/list-button/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/web/src/components/tiptap-ui-primitive/badge/badge.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,7-8,10-11,16-18,20-31,35,37
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-6,9,12-15,19,32-34,36,38
+apps/web/src/components/tiptap-ui-primitive/switch/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/components/tiptap-ui-primitive/dropdown-menu/dropdown-menu.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-152
+apps/web/src/components/tiptap-node/image-upload-node/image-upload-node.scss
+  s_d0b0c16abfe273::t_c0304cb1218eff 119,124
+  s_d0b0c16abfe273::t_caeae432ca7656 1-118,120-123,125-220,222-243
+  s_d0b0c16abfe273::t_1e9e3142550e9e 221
+apps/api/src/tactics/tactics.controller.ts
+  s_d0b0c16abfe273::t_aa0ecf316fcaa4 2-15,22,72,137-159
+  s_d0b0c16abfe273::t_7e9edb5d1aba84 16,40
+  s_d0b0c16abfe273::t_9bec553fd2d04c 1,160-161
+apps/web/src/components/tiptap-icons/undo2-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-ui/color-highlight-popover/color-highlight-popover.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-4,6-7,9,14-25,31,36,41,45-46,51,56,59-76,78,91-93,95,102-106,109,112,120,148,165-173,191,194,197
+  s_d0b0c16abfe273::t_caeae432ca7656 2,5,8,10-13,26-30,32-35,37-40,42-44,47-50,52-55,57-58,77,79-90,94,96-101,107-108,110-111,113-119,121-147,149-164,174-190,192-193,195-196
+apps/web/src/components/tiptap-ui/link-popover/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/api/src/tactics/activity-note-image-storage.service.ts
+  s_d0b0c16abfe273::t_9ae8eadadf4e9f 1-55
+apps/web/src/components/tiptap-ui-primitive/input-group/input-group.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-254
+apps/web/src/components/tiptap-ui/search-and-replace/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/web/src/components/tiptap-ui-primitive/badge/badge-colors.scss
+  s_d0b0c16abfe273::t_c0304cb1218eff 15-16,21-22,30-31,36-37,50-51,56-57,65-66,71-72,86,89-90,92,101,104-105,107,122-123,125-126,128-129,137-138,140-141,143-144,158-159,161-162,164-165,173-174,176-177,179-180,194-195,197-198,200-201,209-210,212-213,215-216,230-231,233-234,236-237,245-246,248-249,251-252
+  s_d0b0c16abfe273::t_caeae432ca7656 1-14,17-20,23-29,32-35,38-49,52-55,58-64,67-70,73-85,87-88,91,93-100,102-103,106,108-121,124,127,130-136,139,142,145-157,160,163,166-172,175,178,181-193,196,199,202-208,211,214,217-229,232,235,238-244,247,250,253-255
+apps/web/src/components/tiptap-icons/code-block-icon.tsx
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,36-37,39
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-35,38
+apps/api/src/common/cos-storage.ts
+  s_d0b0c16abfe273::t_a51e94a6e803b9 1-11,13-18,20-22
+  s_d0b0c16abfe273::t_7c7de1a0719c9e 12,19
+apps/web/src/components/tiptap-ui/image-upload-button/use-image-upload.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-8,10,12,14,23,28,32,39,43,45,52-53,60-61,70,72,79-80,82,85,90,93,96,136,138-143,145,148-149,151,153,156-158,161,163,165,167-168,173-174,180-182,192
+  s_d0b0c16abfe273::t_caeae432ca7656 9,11,13,15-22,24-27,29-31,33-38,40-42,44,46-51,54-59,62-69,71,73-78,81,83-84,86-89,91-92,94-95,97-135,137,144,146-147,150,152,154-155,159-160,162,164,166,169-172,175-179,183-191,193
+apps/web/src/components/tiptap-ui/color-highlight-popover/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/components/tiptap-icons/external-link-icon.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-25,28
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,26-27,29
+apps/web/src/components/tiptap-icons/heading-four-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,26-27,29
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-25,28
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-ui-primitive/popover/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/components/tiptap-ui/heading-button/use-heading.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-7,9-13,15,24,26,35,39,44,48,58,67,72-74,77,92,98,104-105,108,111,117-118,120-121,123,126-128,130,144,147,151-156,159-160,164-174,177,179,181,183,185,187,195-197,199,201,204,207,209,213,215,218,268,270-274,276,279-280,282,284,287-289,292,294,296,298-299,309
+  s_d0b0c16abfe273::t_caeae432ca7656 2,8,14,16-23,25,27-34,36-38,40-43,45-47,49-57,59-66,68-71,75-76,78-91,93-97,99-103,106-107,109-110,112-116,119,122,124-125,129,131-143,145-146,148-150,157-158,161-163,175-176,178,180,182,184,186,188-194,198,200,202-203,205-206,208,210-212,214,216-217,219-267,269,275,277-278,281,283,285-286,290-291,293,295,297,300-308,310
+apps/web/src/components/tiptap-node/code-block-node/code-block-node.scss
+  s_d0b0c16abfe273::t_1e9e3142550e9e 1,22
+  s_d0b0c16abfe273::t_caeae432ca7656 2-21,23-30,32-43,45-54
+  s_d0b0c16abfe273::t_c0304cb1218eff 31,44
+apps/web/src/components/tiptap-icons/align-right-icon.tsx
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,36-37,39
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-35,38
+apps/web/src/components/tiptap-ui-primitive/badge/badge.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-115
+apps/web/src/components/tiptap-icons/image-plus-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-ui-primitive/tooltip/tooltip.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-46
+apps/web/src/components/tiptap-ui-primitive/switch/switch.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4,6,8-13,15-22,24,26-27
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,5,7,14,23,25,28
+apps/web/src/components/tiptap-ui/mark-button/mark-button.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,5-7,9-16,20,25,32-33,35,56,58-59,64,68-70,72-73,76,99,103-107
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4,8,17-19,21-24,26-31,34,36-55,57,60-63,65-67,71,74-75,77-98,100-102
+apps/web/src/components/tiptap-ui/heading-dropdown-menu/heading-dropdown-menu.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,6,8-10,12-13,18-22,24,28,32,40,51,53-54,59,63-65,67-68,71,106,112-114,116,118
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-5,7,11,14-17,23,25-27,29-31,33-39,41-50,52,55-58,60-62,66,69-70,72-105,107-111,115,117
+apps/web/src/components/tiptap-icons/chevron-down-icon.tsx
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+apps/web/src/components/tiptap-icons/close-icon.tsx
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,22-23,25
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-21,24
+apps/web/src/components/tiptap-icons/check-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-ui/text-align-button/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/web/src/components/tiptap-ui-primitive/card/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/components/tiptap-icons/chevron-up-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2,4,6-18,20
+  s_d0b0c16abfe273::t_caeae432ca7656 3,5,19
+apps/web/src/components/tiptap-ui/heading-dropdown-menu/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/web/src/components/tiptap-icons/heading-five-icon.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-25,28
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,26-27,29
+apps/web/src/components/tiptap-ui/image-upload-button/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/web/src/lib/tiptap-utils.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-13,15-16,18,21-25,27-28,31,33,36,52,64,67,75,85,87-88,91-92,102-104,106,108,113-114,122-125,133-136,144-145,147,149-150,153,155-156,159-161,164-167,176,188,200-201,203,205,207-208,210,213,216,218-219,223,234,236-237,239,241-242,255-257,259,261,264-265,268,273-274,280-282,284-285,288,294,296,300,315,317,319-320,322,326-327,332,335,340,350-351,353-355,358-359,363,366-367,369-371,374,384,391-392,394,398,400-402,405,408,410,418-420,422,425,427,430,435,452,454,456,460-468,471,473,476-477,480,489,491,493-495,498-499,502-504,509-510,513-515,518,530-532,537,539-540,544,546,548,551-552,555,557-558,563,566,569,576,580-581,583-584,587,590-591,594-595,597
+  s_d0b0c16abfe273::t_caeae432ca7656 14,17,19-20,26,29-30,32,34-35,37-51,53-63,65-66,68-74,76-84,86,89-90,93-101,105,107,109-112,115-121,126-132,137-143,146,148,151-152,154,157-158,162-163,168-175,177-187,189-199,202,204,206,209,211-212,214-215,217,220-222,224-233,235,238,240,243-254,258,260,262-263,266-267,269-272,275-279,283,286-287,289-293,295,297-299,301-314,316,318,321,323-325,328-331,333-334,336-339,341-349,352,356-357,360-362,364-365,368,372-373,375-383,385-390,393,395-397,399,403-404,406-407,409,411-417,421,423-424,426,428-429,431-434,436-451,453,455,457-459,469-470,472,474-475,478-479,481-488,490,492,496-497,500-501,505-508,511-512,516-517,519-529,533-536,538,541-543,545,547,549-550,553-554,556,559-562,564-565,567-568,570-575,577-579,582,585-586,588-589,592-593,596,598
+apps/web/src/styles/_keyframe-animations.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-91
+apps/api/src/activities/service/activities.service.ts
+  s_d0b0c16abfe273::t_72a2ff43f9aec5 502,564
+apps/web/src/hooks/use-tiptap-editor.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-5,8-11,15-17,19-20,22,26-27,30,32,34-35,38-41,44,46,48,50-52,58,65,67,69
+  s_d0b0c16abfe273::t_caeae432ca7656 2,6-7,12-14,18,21,23-25,28-29,31,33,36-37,42-43,45,47,49,53-57,59-64,66,68,70
+apps/web/src/components/tiptap-ui/heading-button/heading-button.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,5-7,10-16,20,25,32-33,35,56,58-59,64,68-70,72-73,76,99,103-107
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4,8-9,17-19,21-24,26-31,34,36-55,57,60-63,65-67,71,74-75,77-98,100-102
+apps/web/src/components/tiptap-ui-primitive/input-group/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/components/tiptap-ui-primitive/tooltip/tooltip.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,5-6,8-10,12,14-16,19-22,25-33,36-38,41-44,48-51,62,64-65,81,83,93,96-98,100,109-110,113,116,119,122,126,129,133-134,136,139-166,168-200,202-208
+  s_d0b0c16abfe273::t_caeae432ca7656 2-4,7,11,13,17-18,23-24,34-35,39-40,45-47,52-61,63,66-80,82,84-92,94-95,99,101-108,111-112,114-115,117-118,120-121,123-125,127-128,130-132,135,137-138,167,201
+apps/web/src/components/tiptap-ui-primitive/separator/separator.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-26
+apps/web/src/components/tiptap-node/image-upload-node/image-upload-node-extension.ts
+  s_d0b0c16abfe273::t_caeae432ca7656 4-7,10-15,17-20,22-25,27-30,32-34,36-38,40-42,44-48,50-54,57-84,86-98,100-102,104-106,108-110,112-121,123,125-132,138-139,141,144-146,148,150,152
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-3,8-9,16,21,26,31,35,39,43,49,55-56,85,99,103,107,111,122,124,133-137,140,142-143,147,149,151,153
+apps/web/src/components/tiptap-ui/heading-button/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/web/src/components/tiptap-ui-primitive/button/button.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,5-7,10,12-13,15-17,20-22,50-51,54-55,66-67,83,85-90,100,117,140-142,144,146
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4,8-9,11,14,18-19,23-49,52-53,56-65,68-82,84,91-99,101-116,118-139,143,145
+apps/web/src/components/tiptap-icons/bold-icon.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+apps/web/src/components/tiptap-icons/redo2-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/api/src/auth/avatar-storage.service.ts
+  s_d0b0c16abfe273::t_a51e94a6e803b9 2,4
+  s_d0b0c16abfe273::t_7c7de1a0719c9e 28,44
+apps/web/src/components/tiptap-ui-primitive/dropdown-menu/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/components/tiptap-icons/heading-six-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,28-29,31
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-27,30
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-ui-primitive/badge/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1
+apps/web/src/components/tiptap-icons/italic-icon.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-21,24
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,22-23,25
+apps/web/src/components/tiptap-ui/blockquote-button/index.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2
+apps/web/src/components/tiptap-ui-primitive/button/button-colors.scss
+  s_d0b0c16abfe273::t_caeae432ca7656 1-12,15,18-24,27,30-106,108-115,117-134,136-146,148-170,173,176-182,185,188-264,267-273,276-290,292-298,300-316,319,322-328,331,334-410,413-419,422-536,539-545,548-560
+  s_d0b0c16abfe273::t_c0304cb1218eff 13-14,16-17,25-26,28-29,107,116,135,147,171-172,174-175,183-184,186-187,265-266,274-275,291,299,317-318,320-321,329-330,332-333,411-412,420-421,537-538,546-547
+apps/web/src/app/(main)/dashboard/raids/tactical-strategy-management-screen.tsx
+  s_d0b0c16abfe273::t_2d60ac9f65b558 806
+  s_d0b0c16abfe273::t_3a59dd76aeceb3 704-707,718-729
+  s_d0b0c16abfe273::t_b67ad320a59545 716
+apps/web/src/components/tiptap-ui-primitive/button-group/button-group-segmented.scss
+  s_d0b0c16abfe273::t_c0304cb1218eff 6,35,39,44
+  s_d0b0c16abfe273::t_caeae432ca7656 1-5,7-34,36-38,40-43,45-57
+apps/web/src/components/tiptap-ui-primitive/input-group/input-group.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3-7,9,11-12,19,41,43,47,61-62,72,76,79,81-82,85,92,95
+  s_d0b0c16abfe273::t_caeae432ca7656 2,8,10,13-18,20-40,42,44-46,48-60,63-71,73-75,77-78,80,83-84,86-91,93-94
+apps/web/src/components/tiptap-node/horizontal-rule-node/horizontal-rule-node-extension.ts
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-2,6,8,10
+  s_d0b0c16abfe273::t_caeae432ca7656 3-5,7,9
+apps/api/src/tactics/__tests__/tactics.openapi.test.ts
+  s_d0b0c16abfe273::t_37ed6c19510f0c 32,70-72
+apps/web/src/components/tiptap-icons/code2-icon.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,30-31,33
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-29,32
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-icons/trash-icon.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-23,26
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,24-25,27
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+apps/web/src/components/tiptap-node/image-upload-node/image-upload-node.tsx
+  s_d0b0c16abfe273::t_c0304cb1218eff 1-9,15,19,23,28,34,39,46,50,55,63,69,75,82,86-88,91-92,100,102,106,113-114,116-117,119,123-126,129,133-135,137,139,143-144,148-149,153-154,157-158,162,164,167,169-171,176,179,181-183,190,212,232,249,256,262,268-270,273-276,279-280,282-283,285,288-291,294-299,301,303,315-316,322,326,332,334-339,344,353-354,359,365-366,374-375,377,392,396,399-401,410,412,415,418,422,431-432,439,441,444,447,449-450,452-453,457-458,460,462,465,481-482,490,505-506
+  s_d0b0c16abfe273::t_caeae432ca7656 10-14,16-18,20-22,24-27,29-33,35-38,40-45,47-49,51-54,56-62,64-68,70-74,76-81,83-85,89-90,93-99,101,103-105,107-112,115,118,120-122,127-128,130-132,136,138,140-142,145-147,150-152,155-156,159-161,163,165-166,168,172-175,177-178,180,184-189,191-194,196-211,213-215,217-231,233-235,237-248,250-255,257-261,263-267,271-272,277-278,281,284,286-287,292-293,300,302,304-314,317-321,323-325,327-331,333,340-343,345-352,355-358,360-364,367-373,376,378-391,393-395,397-398,402-409,411,413-414,416-417,419-421,423-430,433-438,440,442-443,445-446,448,451,454-456,459,461,463-464,466-480,483-489,491-504
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 195,216,236
+apps/web/src/components/tiptap-icons/arrow-left-icon.tsx
+  s_d0b0c16abfe273::t_caeae432ca7656 2,4-7,9-21,24
+  s_d0b0c16abfe273::t_f1ef2150cd60e6 8
+  s_d0b0c16abfe273::t_c0304cb1218eff 1,3,22-23,25
+apps/api/src/tactics/tactics.module.ts
+  s_d0b0c16abfe273::t_37ed6c19510f0c 11
+  s_d0b0c16abfe273::t_7e9edb5d1aba84 3
+pnpm-lock.yaml
+  s_d0b0c16abfe273::t_1bb7f030029d9e 259,279-281,288-293,303-332,336-338,357-359,374,384-386,395,420-422,463-465,490-492,590,602,1037-1042,1511-1592,1681-1693,1759-1771,1781-1789,1812-1820,1843-1851,1865-1877,1891-1903,1913-1921,1935-1947,1983-1991,2018-2030,2096-2108,2122-2134,2148-2160,2174-2186,2200-2212,2252-2264,2326-2334,2435-2443,2453-2461,2471-2479,2498-2506,2516-2524,2552-2560,2577-2593,2947-2952,2975-2979,2986-2990,3028-3046,3055-3059,3193-3198,3474-3477,4174-4176,4465-4467,4673-4675,4971-4974,5012-5017,5103-5106,5207-5211,5435-5437,6261-6268,6565-6621,6709-6717,6785-6797,6804-6809,6829-6834,6864-6869,6883-6895,6911-6925,6932-6937,6949-6959,6999-7005,7041-7065,7167-7189,7208-7224,7235-7244,7254-7262,7272-7280,7327-7345,7427-7437,7558-7564,7574-7585,7593-7599,7613-7618,7625-7630,7651-7657,7669-7675,7964-7969,7989-7992,7998-8001,8037-8050,8055-8058,8230-8235,8296,8302,8507-8510,9080,9082,9202-9203,9407-9408,9577,9597,9606-9608,9979-9980,10027-10031,10114-10115,10237-10244,10521-10522,10766,10779,10783,10786,10803
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e7db3ce34d92cc3189481eea5f20f5a0dd6da81",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
