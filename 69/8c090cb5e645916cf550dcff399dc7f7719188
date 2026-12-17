@@ -1,0 +1,91 @@
+packages/database/prisma/migrations/20261217120000_allow_repeated_strategy_assignments/migration.sql
+  s_d0b0c16abfe273::t_bbb553a83c7dc5 1-5
+packages/database/prisma/schema.prisma
+  s_d0b0c16abfe273::t_7279408e230f0d 1021
+  s_d0b0c16abfe273::t_70c742feee7ddd 1037
+apps/web/src/app/(main)/dashboard/activities/[id]/_components/final-roster-grid.tsx
+  s_d0b0c16abfe273::t_2471f4d06fc312 17
+  s_d0b0c16abfe273::t_b3a9a16d5845de 8,13,72,153,163-180
+  s_d0b0c16abfe273::t_c008bbc78d13e3 96
+apps/web/src/app/(main)/dashboard/activities/[id]/_components/activity-task-execution-editor.tsx
+  h_1dc22111645538 29,676,680-683
+  s_d0b0c16abfe273::t_95c1a63f5fec61 1-11,14-15,17-28,30-144,146-148,150-156,158,160-182,184-194,196,198,210-226,228-241,243-264,266-287,289-292,323-324,326,328-330,332-356,359-381,383-399,425-426,428,430-432,434-436,446-454,456-492,494-502,504,506,508-513,537-544,546-547,551,555-568,570-573,575-585,587-590,592-594,596-597,599-622,624-627,629,631-632,634-640,642-648,650-651,658,660-666,668,674,678-679,685-686,689,691-709,711-717,719-728,732-735,739,741-746,749-752,754-758
+  s_d0b0c16abfe273::t_47935d6611e31c 157,159
+  s_d0b0c16abfe273::t_168d44399db98a 669-673,687
+  s_d0b0c16abfe273::t_0d72beb281daa7 514-536,730-731,737-738,747-748
+  s_d0b0c16abfe273::t_65597777f4a698 327,429,652-657,677
+  s_d0b0c16abfe273::t_865128a4c8a099 183,199-209,265,288,293-295,320-322,382,400-402,422-424,437-445
+  s_d0b0c16abfe273::t_bda6310fe78dfb 296-319,403-421
+  s_d0b0c16abfe273::t_9f458a8b4fbdf3 242
+  s_d0b0c16abfe273::t_848da5a7957bba 12-13,16,145,149,195,197,227,325,331,357-358,427,433,455,493,503,505,507,545,548-550,552-554,569,574,586,591,595,598,623,628,630,633,641,649,659,667,675,684,688,690,710,718,729,736,740,753
+apps/web/src/app/(main)/dashboard/activities/[id]/_components/activity-tactic-workspace.tsx
+  s_d0b0c16abfe273::t_aeacb1418b9b1b 16
+  s_d0b0c16abfe273::t_3ae111f63ac20a 616-618
+  s_d0b0c16abfe273::t_70c742feee7ddd 391,446,449-466
+  s_d0b0c16abfe273::t_6a8ecc14087859 17
+  s_d0b0c16abfe273::t_c9cbfc37a180e3 133
+  s_d0b0c16abfe273::t_89d117e682eb8c 368-375
+  s_d0b0c16abfe273::t_efa19b6127134d 27
+apps/api/src/tactics/tactics.service.ts
+  s_d0b0c16abfe273::t_b2888a565959f1 592,620,862,892,991,1058,1411-1414,1416,1424
+  s_d0b0c16abfe273::t_bda6310fe78dfb 675,1402,1596
+  s_d0b0c16abfe273::t_dcaebe3e0c004b 638,641-647
+  s_d0b0c16abfe273::t_400ee049ac670e 759
+  s_d0b0c16abfe273::t_ef6ed8a64c86b4 1504
+  s_d0b0c16abfe273::t_e71d2211181335 1595,1597,1599
+apps/web/src/app/(main)/dashboard/activities/[id]/activity-detail-screen.tsx
+  h_1dc22111645538 26,657,1174
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_2ee04ddd35fe89 1461
+apps/web/src/app/(main)/dashboard/activities/[id]/_components/strategy-member-picker-dialog.tsx
+  s_d0b0c16abfe273::t_36e32949c6f619 1-2,8-16,20,22,30-69,73-80,82-83,86-93,96-100,102-104,106,108,111,114,121,123-124,127-142,144-166,175-187,189,191-195,197-203
+  s_d0b0c16abfe273::t_6019489e66442a 3-6,21,23-29,167-168,170,172-174
+  s_d0b0c16abfe273::t_2471f4d06fc312 19
+  s_d0b0c16abfe273::t_50cd8be8d59ef0 70-71,81
+  h_1dc22111645538 84-85,94-95,109-110,125-126
+  s_d0b0c16abfe273::t_5ec8ee83e1717a 72
+  s_d0b0c16abfe273::t_315a0c26b7ef24 7
+  s_d0b0c16abfe273::t_de7cbfb080477b 17-18
+  s_d0b0c16abfe273::t_ace26b19f45b42 101
+  s_d0b0c16abfe273::t_1e9137626ba20b 105
+  s_d0b0c16abfe273::t_18869ad683b2d6 107
+  s_d0b0c16abfe273::t_3e297de25fe62c 112-113
+  s_d0b0c16abfe273::t_1b20c3c70a298d 115-120
+  s_d0b0c16abfe273::t_7f913648e4cb09 122
+  s_d0b0c16abfe273::t_c485e9155e890f 143
+  s_d0b0c16abfe273::t_655002c9ecc887 169
+  s_d0b0c16abfe273::t_2d92ddc515ba5e 171
+  s_d0b0c16abfe273::t_db87a3a4dc81c9 188
+  s_d0b0c16abfe273::t_eca8b61b4bdf7c 190
+  s_d0b0c16abfe273::t_41f06378e47d9a 196
+apps/api/src/tactics/__tests__/tactics.service.test.ts
+  s_d0b0c16abfe273::t_eb52d2ec0a557a 1112
+  s_d0b0c16abfe273::t_151170e9b4c64b 1098,1130-1193
+  s_d0b0c16abfe273::t_bda6310fe78dfb 1047-1049
+  s_d0b0c16abfe273::t_ba061a2f4738d4 1025-1034,1036-1046,1050-1058
+  s_d0b0c16abfe273::t_7199b60ca44b2f 1099-1111,1113-1129
+  s_d0b0c16abfe273::t_400ee049ac670e 828,867,934-937
+  s_d0b0c16abfe273::t_8e3eac8551d6a0 871-933,938-943
+  s_d0b0c16abfe273::t_8b124c0f5afc3f 1035
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "698c090cb5e645916cf550dcff399dc7f7719188",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
