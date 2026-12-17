@@ -5,15 +5,16 @@ import dpsRangedRoleIcon from "@media/roles/dps-ranged.png";
 import healerRoleIcon from "@media/roles/healer.png";
 import tankRoleIcon from "@media/roles/tank.png";
 import type { ActivitySignup, Role } from "@ttz/contracts";
-import { Users } from "lucide-react";
+import { Trash2, Users } from "lucide-react";
 import { CharacterVerificationBadge } from "@/components/character-identity";
 import { ClassAccent } from "@/components/class-accent";
 import { GameIcon } from "@/components/game-icon";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 
-type SignupWithCharacter = ActivitySignup & {
+export type SignupWithCharacter = ActivitySignup & {
   character: NonNullable<ActivitySignup["character"]>;
 };
 
@@ -68,7 +69,7 @@ export function FinalRosterGrid({ signups }: { signups: ActivitySignup[] }) {
             {members.length ? (
               <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,7rem))] justify-start gap-x-4 gap-y-7">
                 {members.map((signup) => (
-                  <RosterCharacter key={signup.id} signup={signup} />
+                  <FinalRosterCharacterCard key={signup.id} signup={signup} />
                 ))}
               </div>
             ) : (
@@ -92,7 +93,7 @@ export function FinalRosterGrid({ signups }: { signups: ActivitySignup[] }) {
   );
 }
 
-function RosterCharacter({ signup }: { signup: SignupWithCharacter }) {
+export function FinalRosterCharacterCard({ signup, onRemove }: { signup: SignupWithCharacter; onRemove?: () => void }) {
   const { character } = signup;
   const spec = character.availableSpecs.find((entry) => entry.id === signup.preferredSpecId);
   const wclUrl = `https://cn.warcraftlogs.com/character/id/${encodeURIComponent(character.wclId)}`;
@@ -149,7 +150,7 @@ function RosterCharacter({ signup }: { signup: SignupWithCharacter }) {
           </a>
         </div>
       </HoverCardTrigger>
-      <HoverCardContent className="w-80">
+      <HoverCardContent className="relative w-80">
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-3">
             <GameIcon src={character.classIconUrl} alt="" className="size-10 rounded-md" />
@@ -159,7 +160,24 @@ function RosterCharacter({ signup }: { signup: SignupWithCharacter }) {
               </p>
               <p className="truncate text-xs text-muted-foreground">{signup.memberName}</p>
             </div>
-            <CharacterVerificationBadge character={character} />
+            {onRemove ? (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                className="absolute top-2 right-2 text-muted-foreground hover:text-destructive"
+                aria-label={`从战术安排中移除${character.name}`}
+                title="从本项安排中移除"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRemove();
+                }}
+              >
+                <Trash2 />
+              </Button>
+            ) : (
+              <CharacterVerificationBadge character={character} className="ml-auto" />
+            )}
           </div>
           <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-md border p-2.5 text-xs">
             <Detail label="职业" value={character.className} />

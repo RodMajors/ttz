@@ -21,7 +21,6 @@ import {
   tiptapNoteDocumentSchema,
 } from "@ttz/contracts";
 import { Prisma } from "@ttz/database";
-import { signupStatusToCode } from "../activities/activity.constants";
 import type { AuthUser } from "../auth/auth.types";
 import { assetUrl } from "../common/asset-url";
 import { PrismaService } from "../database/prisma.service";
@@ -590,7 +589,7 @@ export class TacticsService {
    * @remarks 未创建执行配置的内容项以 revision 0、空人员集合返回；不读取旧策略快照。
    */
   async getActivityExecution(activityId: bigint, viewer: AuthUser) {
-    await this.getTacticsActivity(activityId, viewer, false);
+    const activity = await this.getTacticsActivity(activityId, viewer, false);
     const targets = await this.prisma.activityRaidTarget.findMany({
       where: { activityId },
       orderBy: [{ orderIndex: "asc" }, { id: "asc" }],
@@ -618,7 +617,7 @@ export class TacticsService {
         where: { targetId: { in: targetIds } },
         include: {
           updater: { select: { id: true, name: true, guildNickname: true } },
-          drafts: { where: { userId: viewer.id }, take: 1 },
+          drafts: activity.canEditBossNotes ? { where: { userId: viewer.id }, take: 1 } : false,
         },
       }),
     ]);
@@ -630,21 +629,23 @@ export class TacticsService {
           where: {
             activityId,
             id: { in: entrySignupIds },
-            status: signupStatusToCode.CONFIRMED,
             characterId: { not: null },
           },
           select: { id: true },
         })
       : [];
     const validSignupIds = new Set(validSignups.map((signup) => signup.id.toString()));
-    const validExecutionByTargetItem = new Map<string, ActivityExecutionWithEntries>();
+    const executionByTargetItem = new Map<string, ActivityExecutionWithEntries>();
     for (const execution of executions) {
       const key = `${execution.targetId}:${execution.strategyItemId}`;
-      if (execution.entries.every((entry) => validSignupIds.has(entry.signupId.toString()))) {
-        validExecutionByTargetItem.set(key, execution);
-      }
+      // A stale member entry should not hide the task itself, its notes, revision,
+      // or other still-valid assignments. Roster transitions normally clean up
+      // entries; this also handles a roster change racing an assignment save.
+      executionByTargetItem.set(key, {
+        ...execution,
+        entries: execution.entries.filter((entry) => validSignupIds.has(entry.signupId.toString())),
+      });
     }
-    const executionByTargetItem = new Map([...validExecutionByTargetItem.entries()]);
     const noteByTarget = new Map(notes.map((note) => [note.targetId.toString(), note]));
     return activityTacticTargetListSchema.parse(
       targets.map((target) => ({
@@ -671,7 +672,7 @@ export class TacticsService {
                 : null,
             };
           }) ?? [],
-        note: serializeActivityBossNote(noteByTarget.get(target.id.toString()), viewer.id),
+        note: serializeActivityBossNote(noteByTarget.get(target.id.toString()), viewer.id, activity.canEditBossNotes),
       })),
     );
   }
@@ -748,7 +749,6 @@ export class TacticsService {
             where: {
               activityId,
               id: { in: signupIds },
-              status: signupStatusToCode.CONFIRMED,
               characterId: { not: null },
             },
             select: { id: true },
@@ -756,7 +756,7 @@ export class TacticsService {
           if (signups.length !== signupIds.length) {
             throw new ConflictException({
               code: "STRATEGY_SIGNUP_INVALID",
-              message: "战术安排只能选择本场活动已确认且已指定角色的成员",
+              message: "战术安排只能选择本场活动中已指定角色的成员",
             });
           }
         }
@@ -833,24 +833,6 @@ export class TacticsService {
           where: { id: execution.id },
           include: executionInclude,
         });
-        const resultSignupIds = result.entries.map((entry) => entry.signupId);
-        const stillEligible = resultSignupIds.length
-          ? await tx.activitySignup.findMany({
-              where: {
-                activityId,
-                id: { in: resultSignupIds },
-                status: signupStatusToCode.CONFIRMED,
-                characterId: { not: null },
-              },
-              select: { id: true },
-            })
-          : [];
-        if (stillEligible.length !== resultSignupIds.length) {
-          throw new ConflictException({
-            code: "STRATEGY_SIGNUP_CHANGED",
-            message: "名单在保存期间发生变化，请刷新后重新分配",
-          });
-        }
         return result;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -877,7 +859,7 @@ export class TacticsService {
     file: ActivityNoteImageFile,
     editor: AuthUser,
   ) {
-    await this.getTacticsActivity(activityId, editor, true);
+    await this.getTacticsActivity(activityId, editor, true, true);
     const target = await this.prisma.activityRaidTarget.findFirst({
       where: { id: targetId, activityId },
       select: { id: true },
@@ -907,7 +889,7 @@ export class TacticsService {
     input: ActivityBossNoteDraftSaveInput,
     editor: AuthUser,
   ) {
-    await this.getTacticsActivity(activityId, editor, true);
+    await this.getTacticsActivity(activityId, editor, true, true);
     assertActivityNoteImageUrls(input.content);
     const now = new Date();
     const draftRevision = await this.prisma.$transaction(
@@ -1006,7 +988,7 @@ export class TacticsService {
     input: ActivityBossNoteCommitInput,
     editor: AuthUser,
   ) {
-    await this.getTacticsActivity(activityId, editor, true);
+    await this.getTacticsActivity(activityId, editor, true, true);
     const updatedAt = new Date();
     const revision = await this.prisma.$transaction(
       async (tx) => {
@@ -1073,7 +1055,7 @@ export class TacticsService {
    * @throws ConflictException 草稿已由其他页面更新。
    */
   async deleteActivityBossNoteDraft(activityId: bigint, targetId: bigint, draftRevision: number, editor: AuthUser) {
-    await this.getTacticsActivity(activityId, editor, true);
+    await this.getTacticsActivity(activityId, editor, true, true);
     const target = await this.prisma.activityRaidTarget.findFirst({
       where: { id: targetId, activityId },
       select: { id: true },
@@ -1417,7 +1399,7 @@ export class TacticsService {
   }
 
   /** 校验活动可见性、管理权限及战术编辑时的活动生命周期。 */
-  private async getTacticsActivity(activityId: bigint, viewer: AuthUser, forWrite: boolean) {
+  private async getTacticsActivity(activityId: bigint, viewer: AuthUser, forWrite: boolean, administratorOnly = false) {
     const activity = await this.prisma.activity.findFirst({
       where: { id: activityId, isDeleted: 0 },
       select: { id: true, creator: true, status: true, endAt: true, rosterLockedAt: true },
@@ -1426,8 +1408,12 @@ export class TacticsService {
       throw new NotFoundException({ code: "ACTIVITY_NOT_FOUND", message: "活动不存在" });
     }
     const canManage = activity.creator === viewer.id || viewer.privilege >= 1;
+    const canEditBossNotes = viewer.privilege >= 1;
+    if (forWrite && administratorOnly && !canEditBossNotes) {
+      throw new ForbiddenException({ code: "BOSS_NOTE_ADMIN_ONLY", message: "本场 Boss 笔记仅管理员可编辑" });
+    }
     if (forWrite && !canManage) {
-      throw new ForbiddenException({ code: "ACTIVITY_NOT_OWNED", message: "只能由活动负责人或管理员编辑战术" });
+      throw new ForbiddenException({ code: "ACTIVITY_NOT_OWNED", message: "无权编辑本场活动战术" });
     }
     if (
       forWrite &&
@@ -1435,7 +1421,7 @@ export class TacticsService {
     ) {
       throw new ConflictException({ code: "ACTIVITY_ROSTER_LOCKED", message: "名单已锁定或活动已结束" });
     }
-    return { ...activity, canManage };
+    return { ...activity, canEditBossNotes, canManage };
   }
 }
 
@@ -1512,23 +1498,10 @@ function serializeStrategyItem(item: StrategyItemWithRelations) {
 
 /** 校验执行条目字段与对应预案类型相符。 */
 function validateExecutionEntries(kind: string, entries: ActivityTacticExecutionSaveInput["entries"]) {
-  const keyed = entries.map((entry) => {
-    if (kind === "ASSIGNMENT") return entry.signupId;
-    if (kind === "SEQUENCE") return `${entry.signupId}:${entry.orderIndex}`;
-    return `${entry.signupId}:${entry.occurrence}`;
-  });
-  if (new Set(keyed).size !== keyed.length) {
-    throw new ConflictException({ code: "STRATEGY_ENTRY_DUPLICATE", message: "同一机制施法次数不能重复安排相同成员" });
-  }
   if (
     kind !== "TIMELINE" &&
     entries.some(
-      (entry) =>
-        entry.offsetMs !== 0 ||
-        entry.windowMs != null ||
-        entry.phaseLabel != null ||
-        entry.occurrence !== 0 ||
-        entry.reminderMs != null,
+      (entry) => entry.offsetMs !== 0 || entry.windowMs != null || entry.phaseLabel != null || entry.reminderMs != null,
     )
   ) {
     throw new ConflictException({
@@ -1619,10 +1592,11 @@ function serializeActivityTacticEntry(entry: ActivityExecutionWithEntries["entri
   };
 }
 
-/** 正式笔记无数据库行时返回设计上的空文档，并仅包含当前用户草稿。 */
-function serializeActivityBossNote(note: ActivityBossNoteWithEditor | undefined, userId?: bigint) {
-  const draft = userId == null ? undefined : note?.drafts.find((entry) => entry.userId === userId);
+/** 正式笔记无数据库行时返回空文档；草稿与编辑能力仅对管理员返回。 */
+function serializeActivityBossNote(note: ActivityBossNoteWithEditor | undefined, userId: bigint, canEdit: boolean) {
+  const draft = canEdit ? note?.drafts.find((entry) => entry.userId === userId) : undefined;
   return {
+    canEdit,
     id: note?.id.toString() ?? null,
     content: parseTiptapNoteDocument(note?.contentJson),
     revision: note?.revision ?? 0,

@@ -10,44 +10,27 @@ import {
   activityBossNoteDraftSaveResultSchema,
   type activityBossNoteDraftSaveSchema,
   activityBossNoteImageUploadResultSchema,
-  activityTacticExecutionSaveSchema,
-  activityTacticExecutionSchema,
   activityTacticTargetListSchema,
   tiptapNoteDocumentSchema,
 } from "@ttz/contracts";
-import { ArrowDown, ArrowUp, Check, CircleAlert, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Check, CircleAlert, LoaderCircle, Save, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { z } from "zod";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
-import { CharacterIdentity } from "@/components/character-identity";
 import { SimpleEditor } from "@/components/tiptap-templates/simple/simple-editor";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
-import { UserIdentity } from "@/components/user-identity";
 import { apiRequest } from "@/lib/api-client";
+import { ActivityTaskExecutionEditor } from "./activity-task-execution-editor";
 
 type Activity = ActivityDetail;
 type Target = NonNullable<NonNullable<Activity["raid"]>["targets"][number]>;
 type WorkspaceTarget = z.infer<typeof activityTacticTargetListSchema>[number];
 type WorkspaceItem = WorkspaceTarget["items"][number];
 const BOSS_NOTE_TAB_ID = "__boss_note__";
-type EntryDraft = {
-  key: string;
-  signupId: string;
-  orderIndex: number;
-  offsetMs: number;
-  windowMs: number | null;
-  phaseLabel: string | null;
-  occurrence: number;
-  reminderMs: number | null;
-};
 
 /** 使用新策略引用、本场执行和 TipTap 笔记的活动 Boss 工作区。 */
 export function ActivityTacticWorkspace({
@@ -147,7 +130,7 @@ export function ActivityTacticWorkspace({
       {selectedItemId === BOSS_NOTE_TAB_ID ? (
         <ActivityBossNoteEditor
           activity={activity}
-          canEdit={canEdit}
+          canEdit={canEdit && workspaceTarget.note.canEdit}
           targetId={target.id}
           note={workspaceTarget.note}
           onSaved={async () => {
@@ -381,318 +364,17 @@ function TaskExecutionEditor({
   item: WorkspaceItem;
   onSaved: () => Promise<void>;
 }) {
-  const confirmedSignups = activity.signups.filter((signup) => signup.status === "CONFIRMED" && signup.character);
-  const [notes, setNotes] = useState(item.execution?.notes ?? "");
-  const [entries, setEntries] = useState<EntryDraft[]>(() =>
-    (item.execution?.entries ?? []).map((entry) => ({
-      key: entry.id,
-      signupId: entry.signupId,
-      orderIndex: entry.orderIndex,
-      offsetMs: entry.offsetMs,
-      windowMs: entry.windowMs ?? null,
-      phaseLabel: entry.phaseLabel ?? null,
-      occurrence: entry.occurrence,
-      reminderMs: entry.reminderMs ?? null,
-    })),
-  );
-  const [error, setError] = useState<string>();
-  const save = useMutation({
-    mutationFn: async () => {
-      const input = activityTacticExecutionSaveSchema.parse({
-        revision: item.execution?.revision ?? 0,
-        notes: notes.trim() || null,
-        entries: entries.map(({ key: _key, ...entry }) => ({
-          ...entry,
-          windowMs: entry.windowMs || null,
-          phaseLabel: entry.phaseLabel || null,
-          reminderMs: entry.reminderMs || null,
-        })),
-      });
-      return apiRequest(
-        `/tactics/activities/${activity.id}/targets/${targetId}/items/${item.id}/execution`,
-        activityTacticExecutionSchema,
-        { method: "PUT", body: JSON.stringify(input) },
-      );
-    },
-    onSuccess: async () => {
-      setError(undefined);
-      toast.success("本场任务安排已保存");
-      await onSaved();
-    },
-    onError: (reason) => {
-      setError(reason.message);
-      toast.error("本场任务安排保存失败", { description: reason.message });
-    },
-  });
-  const addEntry = () =>
-    setEntries((current) => [
-      ...current,
-      {
-        key: crypto.randomUUID(),
-        signupId: "",
-        orderIndex: current.length,
-        offsetMs: 0,
-        windowMs: null,
-        phaseLabel: null,
-        occurrence: 0,
-        reminderMs: null,
-      },
-    ]);
-  const updateEntry = (index: number, patch: Partial<EntryDraft>) =>
-    setEntries((current) =>
-      current.map((entry, entryIndex) => (entryIndex === index ? { ...entry, ...patch } : entry)),
-    );
-  const moveEntry = (index: number, direction: -1 | 1) => {
-    setEntries((current) => {
-      const nextIndex = index + direction;
-      if (nextIndex < 0 || nextIndex >= current.length) return current;
-      const next = [...current];
-      const [entry] = next.splice(index, 1);
-      if (!entry) return current;
-      next.splice(nextIndex, 0, entry);
-      return next.map((row, orderIndex) => ({ ...row, orderIndex }));
-    });
-  };
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
-          {item.label}
-          <Badge variant="secondary">{taskKindLabel(item.kind)}</Badge>
-        </CardTitle>
-        <CardDescription>
-          {item.description || item.encounterSection?.title || "为本场活动安排已确认成员。"}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-medium">人员安排</h3>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!canEdit || !confirmedSignups.length}
-              onClick={addEntry}
-            >
-              <Plus data-icon="inline-start" />
-              添加成员
-            </Button>
-          </div>
-          {!confirmedSignups.length ? (
-            <p className="text-sm text-muted-foreground">最终名单中暂无可分配成员。</p>
-          ) : null}
-          {entries.map((entry, index) => {
-            const assignedSignup = confirmedSignups.find((signup) => signup.id === entry.signupId);
-            return (
-              <div key={entry.key} className="flex flex-col gap-2 rounded-lg border p-3">
-                {assignedSignup?.character ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5">
-                    <UserIdentity user={assignedSignup.member} />
-                    <CharacterIdentity character={assignedSignup.character} />
-                  </div>
-                ) : null}
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-16 text-xs font-medium text-muted-foreground">
-                    {item.kind === "SEQUENCE"
-                      ? `顺序 ${entry.orderIndex + 1}`
-                      : item.kind === "TIMELINE"
-                        ? `执行 ${index + 1}`
-                        : `成员 ${index + 1}`}
-                  </span>
-                  <Select
-                    value={entry.signupId || "__none__"}
-                    isDisabled={!canEdit}
-                    onValueChange={(value) => updateEntry(index, { signupId: value === "__none__" ? "" : value })}
-                  >
-                    <SelectTrigger aria-label={`第 ${index + 1} 项分配成员`} className="min-w-56 flex-1">
-                      <SelectValue placeholder="选择已确认成员" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="__none__" textValue="选择成员">
-                          选择成员
-                        </SelectItem>
-                        {confirmedSignups.map((signup) => (
-                          <SelectItem key={signup.id} value={signup.id}>
-                            {signup.character?.name} · {signup.character?.realm}（{signup.memberName}）
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  {item.kind === "SEQUENCE" ? (
-                    <>
-                      <div className="flex items-center gap-2">
-                        <FieldLabel
-                          htmlFor={`sequence-order-${item.id}-${entry.key}`}
-                          className="whitespace-nowrap text-xs"
-                        >
-                          顺序位次
-                        </FieldLabel>
-                        <Input
-                          id={`sequence-order-${item.id}-${entry.key}`}
-                          className="w-20"
-                          type="number"
-                          min="1"
-                          max="501"
-                          value={entry.orderIndex + 1}
-                          disabled={!canEdit}
-                          onChange={(event) =>
-                            updateEntry(index, { orderIndex: Math.max(0, Number(event.target.value || 1) - 1) })
-                          }
-                        />
-                      </div>
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost"
-                        aria-label="上移顺序"
-                        disabled={!canEdit || index === 0}
-                        onClick={() => moveEntry(index, -1)}
-                      >
-                        <ArrowUp />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost"
-                        aria-label="下移顺序"
-                        disabled={!canEdit || index === entries.length - 1}
-                        onClick={() => moveEntry(index, 1)}
-                      >
-                        <ArrowDown />
-                      </Button>
-                    </>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label="移除此成员"
-                    disabled={!canEdit}
-                    onClick={() =>
-                      setEntries((current) =>
-                        current
-                          .filter((_, entryIndex) => entryIndex !== index)
-                          .map((row, orderIndex) => ({ ...row, orderIndex })),
-                      )
-                    }
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-                {item.kind === "TIMELINE" ? (
-                  <div className="grid gap-2 sm:grid-cols-5">
-                    <TimingInput
-                      label="开战后秒数"
-                      value={entry.offsetMs / 1000}
-                      disabled={!canEdit}
-                      onChange={(value) =>
-                        updateEntry(index, { offsetMs: value === "" ? 0 : Math.round(value * 1000) })
-                      }
-                    />
-                    <TimingInput
-                      label="时间窗秒数"
-                      value={entry.windowMs == null ? "" : entry.windowMs / 1000}
-                      disabled={!canEdit}
-                      onChange={(value) =>
-                        updateEntry(index, { windowMs: value === "" ? null : Math.round(value * 1000) })
-                      }
-                    />
-                    <TimingInput
-                      label="施法序号"
-                      value={entry.occurrence}
-                      disabled={!canEdit}
-                      onChange={(value) => updateEntry(index, { occurrence: value === "" ? 0 : value })}
-                    />
-                    <TimingInput
-                      label="提前提醒秒数"
-                      value={entry.reminderMs == null ? "" : entry.reminderMs / 1000}
-                      disabled={!canEdit}
-                      onChange={(value) =>
-                        updateEntry(index, { reminderMs: value === "" ? null : Math.round(value * 1000) })
-                      }
-                    />
-                    <div className="flex flex-col gap-1">
-                      <FieldLabel htmlFor={`phase-${item.id}-${entry.key}`}>阶段</FieldLabel>
-                      <Input
-                        id={`phase-${item.id}-${entry.key}`}
-                        value={entry.phaseLabel ?? ""}
-                        disabled={!canEdit}
-                        maxLength={64}
-                        onChange={(event) => updateEntry(index, { phaseLabel: event.target.value || null })}
-                      />
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-        <div className="flex flex-col gap-2">
-          <FieldLabel htmlFor={`execution-notes-${item.id}`}>本场执行备注（可选）</FieldLabel>
-          <Textarea
-            id={`execution-notes-${item.id}`}
-            value={notes}
-            maxLength={20_000}
-            disabled={!canEdit}
-            onChange={(event) => setNotes(event.target.value)}
-          />
-        </div>
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
-        {canEdit ? (
-          <div className="flex justify-end">
-            <Button type="button" disabled={save.isPending} onClick={() => save.mutate()}>
-              {save.isPending ? (
-                <LoaderCircle className="animate-spin" data-icon="inline-start" />
-              ) : (
-                <Save data-icon="inline-start" />
-              )}
-              保存本场安排
-            </Button>
-          </div>
-        ) : null}
-        {!canEdit ? (
-          <p className="text-sm text-muted-foreground">活动已锁定、结束或当前用户无管理权限，人员安排只读。</p>
-        ) : null}
-      </CardContent>
-    </Card>
+    <ActivityTaskExecutionEditor
+      key={item.id}
+      canEdit={canEdit}
+      activity={activity}
+      targetId={targetId}
+      item={item}
+      onSaved={onSaved}
+    />
   );
 }
-
-function TimingInput({
-  label,
-  value,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: number | string;
-  disabled?: boolean;
-  onChange: (value: number | "") => void;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        type="number"
-        min="0"
-        step="0.1"
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value === "" ? "" : Number(event.target.value))}
-      />
-    </div>
-  );
-}
-
 function ActivityBossNoteEditor({
   canEdit,
   activity,
@@ -706,6 +388,7 @@ function ActivityBossNoteEditor({
   note: WorkspaceTarget["note"];
   onSaved: () => Promise<void>;
 }) {
+  const queryClient = useQueryClient();
   const autoSaveTimeout = useRef<number | undefined>(undefined);
   const [editorContent, setEditorContent] = useState<JSONContent>(
     (canEdit ? (note.draft?.content ?? note.content) : note.content) as JSONContent,
@@ -760,9 +443,27 @@ function ActivityBossNoteEditor({
         activityBossNoteDraftSaveResultSchema,
         { method: "PUT", body: JSON.stringify(body) },
       ),
-    onSuccess: () => {
+    onSuccess: (result, input) => {
       setHasLocalDraft(true);
       setError(undefined);
+      queryClient.setQueryData<WorkspaceTarget[]>(["tactics", "activity-execution", activity.id], (current) =>
+        current?.map((target) =>
+          target.targetId === targetId
+            ? {
+                ...target,
+                note: {
+                  ...target.note,
+                  draft: {
+                    content: input.content,
+                    draftRevision: result.draftRevision,
+                    baseNoteRevision: input.baseNoteRevision,
+                    updatedAt: result.updatedAt,
+                  },
+                },
+              }
+            : target,
+        ),
+      );
     },
     onError: (reason) => {
       setSaveState("error");
@@ -912,7 +613,9 @@ function ActivityBossNoteEditor({
       <CardHeader>
         <CardTitle>本场 Boss 笔记</CardTitle>
         <CardDescription>
-          个人草稿自动保存；点击“保存正式笔记”后，正式内容才会对其他成员可见。支持上传图片，不支持其他附件。
+          {canEdit
+            ? "个人草稿自动保存；点击“保存正式笔记”后，正式内容才会对其他成员可见。支持上传图片，不支持其他附件。"
+            : "本场 Boss 笔记，供活动成员查看。"}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -995,12 +698,7 @@ function ActivityBossNoteEditor({
             {error}
           </p>
         ) : null}
-        {!canEdit ? <p className="text-xs text-muted-foreground">只读 · 正式笔记修订 {note.revision}</p> : null}
       </CardContent>
     </Card>
   );
-}
-
-function taskKindLabel(kind: WorkspaceItem["kind"]) {
-  return kind === "ASSIGNMENT" ? "普通分配" : kind === "SEQUENCE" ? "顺序任务" : "时序任务";
 }

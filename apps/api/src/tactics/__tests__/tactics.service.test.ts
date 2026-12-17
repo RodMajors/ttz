@@ -825,7 +825,7 @@ describe("TacticsService", () => {
     });
   });
 
-  it("only permits final roster members with a character in task assignments", async () => {
+  it("requires assigned signup IDs to belong to this activity and have a character", async () => {
     const activityFindFirst = vi.fn().mockResolvedValue({ id: 5n });
     const targetFindFirst = vi.fn().mockResolvedValue({ id: 7n });
     const itemFindFirst = vi.fn().mockResolvedValue({ id: 9n, kind: "ASSIGNMENT" });
@@ -864,8 +864,81 @@ describe("TacticsService", () => {
       ),
     ).rejects.toMatchObject({ response: { code: "STRATEGY_SIGNUP_INVALID" } });
     expect(signupFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { activityId: 5n, id: { in: [42n] }, status: 1, characterId: { not: null } } }),
+      expect.objectContaining({ where: { activityId: 5n, id: { in: [42n] }, characterId: { not: null } } }),
     );
+  });
+
+  it("allows the same confirmed member to be assigned multiple times without a second roster check", async () => {
+    const signupFindMany = vi.fn().mockResolvedValue([{ id: 42n }]);
+    const entryCreateMany = vi.fn().mockResolvedValue({ count: 2 });
+    const executionFindUniqueOrThrow = vi.fn().mockResolvedValue({
+      id: 13n,
+      strategyItemId: 9n,
+      revision: 2,
+      notes: null,
+      updatedAt: new Date("2026-12-17T12:00:00.000Z"),
+      entries: [],
+    });
+    const transaction = vi.fn(async (callback: (tx: unknown) => unknown) =>
+      callback({
+        activity: { findFirst: vi.fn().mockResolvedValue({ id: 5n }) },
+        activityRaidTarget: { findFirst: vi.fn().mockResolvedValue({ id: 7n }) },
+        bossStrategyItem: { findFirst: vi.fn().mockResolvedValue({ id: 9n, kind: "ASSIGNMENT", archivedAt: null }) },
+        activitySignup: { findMany: signupFindMany },
+        activityStrategyTaskExecution: {
+          findUnique: vi.fn().mockResolvedValue({ id: 13n, revision: 1 }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          findUniqueOrThrow: executionFindUniqueOrThrow,
+        },
+        activityStrategyTaskEntry: {
+          deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+          createMany: entryCreateMany,
+        },
+      }),
+    );
+    const prisma = {
+      activity: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 5n,
+          creator: 7n,
+          status: 1,
+          endAt: new Date("2026-12-18T12:00:00.000Z"),
+          rosterLockedAt: null,
+        }),
+      },
+      activityRaidTarget: { findFirst: vi.fn().mockResolvedValue({ id: 7n, strategyId: 8n }) },
+      bossStrategyItem: { findFirst: vi.fn().mockResolvedValue({ id: 9n, kind: "ASSIGNMENT" }) },
+      $transaction: transaction,
+    } as unknown as PrismaService;
+
+    await new TacticsService(prisma).saveActivityTaskExecution(
+      5n,
+      7n,
+      9n,
+      {
+        revision: 1,
+        notes: null,
+        entries: [
+          { signupId: "42", orderIndex: 0, offsetMs: 0, occurrence: 0 },
+          { signupId: "42", orderIndex: 1, offsetMs: 0, occurrence: 0 },
+        ],
+      },
+      admin(),
+    );
+
+    expect(entryCreateMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({ signupId: 42n, orderIndex: 0 }),
+        expect.objectContaining({ signupId: 42n, orderIndex: 1 }),
+      ],
+    });
+    expect(signupFindMany).toHaveBeenCalledWith({
+      where: { activityId: 5n, id: { in: [42n] }, characterId: { not: null } },
+      select: { id: true },
+    });
+    // Eligibility is checked against the selected unique signup IDs once before
+    // persistence; a post-write roster recheck must not reject the arrangement.
+    expect(signupFindMany).toHaveBeenCalledOnce();
   });
 
   it("creates an independent per-user autosave draft without publishing it", async () => {
@@ -949,6 +1022,40 @@ describe("TacticsService", () => {
     expect(upload).toHaveBeenCalledWith(5n, 7n, file);
   });
 
+  it("restricts Boss note editing and note image uploads to administrators", async () => {
+    const activityFindFirst = vi.fn().mockResolvedValue({
+      id: 5n,
+      creator: 7n,
+      status: 0,
+      endAt: new Date("2020-01-01T00:00:00.000Z"),
+      rosterLockedAt: null,
+    });
+    const prisma = { activity: { findFirst: activityFindFirst } } as unknown as PrismaService;
+    const service = new TacticsService(prisma, { upload: vi.fn() } as never);
+    const ordinaryCreator = { ...admin(), privilege: 0 as const };
+    const file = { buffer: Buffer.from([0xff, 0xd8, 0xff]), mimetype: "image/jpeg", size: 3 };
+    const document = { type: "doc" as const, content: [{ type: "paragraph" as const }] };
+
+    await expect(
+      service.saveActivityBossNoteDraft(
+        5n,
+        7n,
+        { baseNoteRevision: 0, draftRevision: 0, content: document },
+        ordinaryCreator,
+      ),
+    ).rejects.toMatchObject({ response: { code: "BOSS_NOTE_ADMIN_ONLY" } });
+    await expect(
+      service.commitActivityBossNote(5n, 7n, { baseNoteRevision: 0, draftRevision: 1 }, ordinaryCreator),
+    ).rejects.toMatchObject({ response: { code: "BOSS_NOTE_ADMIN_ONLY" } });
+    await expect(service.deleteActivityBossNoteDraft(5n, 7n, 1, ordinaryCreator)).rejects.toMatchObject({
+      response: { code: "BOSS_NOTE_ADMIN_ONLY" },
+    });
+    await expect(service.uploadActivityBossNoteImage(5n, 7n, file, ordinaryCreator)).rejects.toMatchObject({
+      response: { code: "BOSS_NOTE_ADMIN_ONLY" },
+    });
+    expect(activityFindFirst).toHaveBeenCalledTimes(4);
+  });
+
   it("materializes the empty official note and includes only the requesting user's draft", async () => {
     const prisma = {
       activity: {
@@ -987,6 +1094,102 @@ describe("TacticsService", () => {
         note: expect.objectContaining({ id: null, revision: 0, content: emptyTiptapNoteDocument, draft: null }),
       }),
     ]);
+  });
+
+  it("returns Boss notes as read-only and omits personal drafts for non-administrators", async () => {
+    const noteFindMany = vi.fn().mockResolvedValue([]);
+    const prisma = {
+      activity: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 5n,
+          creator: 7n,
+          status: 1,
+          endAt: new Date(Date.now() + 100000),
+          rosterLockedAt: null,
+        }),
+      },
+      activityRaidTarget: {
+        findMany: vi.fn().mockResolvedValue([{ id: 7n, boss: { id: 4n, name: "Boss" }, strategy: null }]),
+      },
+      activityStrategyTaskExecution: { findMany: vi.fn().mockResolvedValue([]) },
+      activityBossNote: { findMany: noteFindMany },
+    } as unknown as PrismaService;
+
+    const result = await new TacticsService(prisma).getActivityExecution(5n, {
+      ...admin(),
+      id: 8n,
+      privilege: 0,
+    });
+
+    expect(result[0]?.note).toMatchObject({ canEdit: false, draft: null });
+    expect(noteFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ include: expect.objectContaining({ drafts: false }) }),
+    );
+  });
+
+  it("keeps the task execution and notes visible when a roster change invalidates an old assignment", async () => {
+    const prisma = {
+      activity: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 5n,
+          creator: 7n,
+          status: 1,
+          endAt: new Date(Date.now() + 100000),
+          rosterLockedAt: null,
+        }),
+      },
+      activityRaidTarget: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 7n,
+            boss: { id: 4n, name: "Boss" },
+            strategy: {
+              id: 8n,
+              name: "默认打法",
+              definitionItems: [
+                {
+                  id: 9n,
+                  strategyId: 8n,
+                  kind: "ASSIGNMENT",
+                  orderIndex: 0,
+                  label: "打断",
+                  description: null,
+                  config: null,
+                  taskType: null,
+                  encounterSection: null,
+                  playerSpell: null,
+                  archivedAt: null,
+                },
+              ],
+            },
+          },
+        ]),
+      },
+      activityStrategyTaskExecution: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 13n,
+            targetId: 7n,
+            strategyItemId: 9n,
+            revision: 4,
+            notes: "保留本场备注",
+            updatedAt: new Date("2026-12-17T12:00:00.000Z"),
+            entries: [{ signupId: 42n }],
+          },
+        ]),
+      },
+      activityBossNote: { findMany: vi.fn().mockResolvedValue([]) },
+      activitySignup: { findMany: vi.fn().mockResolvedValue([]) },
+    } as unknown as PrismaService;
+
+    const result = await new TacticsService(prisma).getActivityExecution(5n, admin());
+
+    expect(result[0]?.items[0]?.execution).toMatchObject({
+      id: "13",
+      revision: 4,
+      notes: "保留本场备注",
+      entries: [],
+    });
   });
 });
 

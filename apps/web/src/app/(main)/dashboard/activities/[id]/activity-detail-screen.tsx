@@ -23,6 +23,7 @@ import {
 import { formatTtzDateTime, isoToTtzDateTimeInput, minutesBetween, ttzDateTimeInputToIso } from "@ttz/time";
 import {
   ArrowLeft,
+  ArrowLeftRight,
   CalendarClock,
   CalendarOff,
   Check,
@@ -653,7 +654,7 @@ function SignupPanel({ activity, onChanged }: { activity: ActivityDetail; onChan
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                     <span className="flex items-center gap-1.5">
-                      {spec ? <GameIcon src={spec.iconUrl} className="size-5 rounded" /> : null}
+                      {spec ? <GameIcon src={spec.iconUrl} className="size-6 rounded" /> : null}
                       <ClassAccent color={signup.character.classColor}>{spec?.name ?? "未指定专精"}</ClassAccent>
                     </span>
                     {signup.preferredRole ? (
@@ -1170,6 +1171,7 @@ function SignupRoster({
             onClick={() => onFinalRosterOnlyChange(!finalRosterOnly)}
             aria-pressed={finalRosterOnly}
           >
+            <ArrowLeftRight />
             {finalRosterOnly ? "返回报名列表" : "查看最终名单"}
           </Button>
           {canManageRoster ? (

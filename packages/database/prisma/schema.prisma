@@ -1018,7 +1018,7 @@ model ActivityStrategyTaskExecution {
   @@map("activity_strategy_task_executions")
 }
 
-/// 活动任务的人员集合、顺序或时序条目；所有成员必须是该活动有效报名。
+/// 活动任务的人员集合、顺序或时序条目；每项引用同一活动中具有角色身份的报名。
 model ActivityStrategyTaskEntry {
   /// 人员执行条目主键。
   id          BigInt                        @id @default(autoincrement()) @db.UnsignedBigInt
@@ -1034,7 +1034,7 @@ model ActivityStrategyTaskEntry {
   windowMs    Int?                          @map("window_ms") @db.UnsignedInt
   /// 时序阶段名；仅 TIMELINE 使用。
   phaseLabel  String?                       @map("phase_label") @db.VarChar(64)
-  /// 成员在同一任务内的重复位置键：ASSIGNMENT 固定 0、SEQUENCE 采用顺序位、TIMELINE 采用施法序号。
+  /// SEQUENCE 使用顺序位、TIMELINE 使用施法序号；ASSIGNMENT 可重复安排同一成员。
   occurrence  Int                           @default(0) @db.UnsignedSmallInt
   /// 提前提醒时长毫秒；仅 TIMELINE 使用。
   reminderMs  Int?                          @map("reminder_ms") @db.UnsignedInt
@@ -1046,7 +1046,6 @@ model ActivityStrategyTaskEntry {
   signup      ActivitySignup                @relation(fields: [signupId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_activity_strategy_entry_signup")
   assigner    User?                         @relation("ActivityStrategyEntryAssigner", fields: [assignedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_strategy_entry_assigner")
 
-  @@unique([executionId, signupId, occurrence], map: "uk_activity_strategy_entry_member_occurrence")
   @@index([signupId], map: "idx_activity_strategy_entry_signup")
   @@index([executionId, orderIndex], map: "idx_activity_strategy_entry_order")
   @@index([assignedBy], map: "idx_activity_strategy_entry_assigner")

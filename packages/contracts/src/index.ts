@@ -1458,6 +1458,7 @@ export const activityTacticExecutionSchema = z.object({
   entries: z.array(activityTacticEntrySchema),
 });
 export const activityBossNoteSchema = z.object({
+  canEdit: z.boolean(),
   id: idSchema.nullable(),
   content: tiptapNoteDocumentSchema,
   revision: z.number().int().min(0),
