@@ -112,18 +112,21 @@ function DateTimePicker({
   const triggerLabel = selectedDate ? formatTtzDateTimeInput(value, "yyyy年M月d日 EEEE", zhCN) : "选择日期";
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_10rem] gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(7rem,8rem)] gap-2">
       <Popover>
         <PopoverTrigger asChild>
           <Button
             id={id}
             type="button"
             variant="outline"
-            className="w-full justify-start gap-2 text-left font-normal cursor-pointer"
+            className="h-9 w-full min-w-0 justify-start gap-2 overflow-hidden text-left font-normal cursor-pointer"
             aria-label={`${label}日期，${triggerLabel}`}
+            title={selectedDate ? triggerLabel : undefined}
           >
-            <CalendarDays className="size-4 text-muted-foreground" />
-            <span className={selectedDate ? undefined : "text-muted-foreground"}>{triggerLabel}</span>
+            <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
+            <span className={`min-w-0 flex-1 truncate ${selectedDate ? "" : "text-muted-foreground"}`}>
+              {triggerLabel}
+            </span>
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-1">
@@ -140,7 +143,7 @@ function DateTimePicker({
           />
         </PopoverContent>
       </Popover>
-      <div className="relative">
+      <div className="relative min-w-0">
         <Clock3
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -155,7 +158,7 @@ function DateTimePicker({
             if (!selectedDate || !event.target.value) return;
             onChange(`${datePart}T${event.target.value}`);
           }}
-          className="h-9 cursor-pointer pl-9 text-sm tabular-nums"
+          className="h-9 min-w-0 cursor-pointer pl-9 text-sm tabular-nums"
         />
       </div>
     </div>

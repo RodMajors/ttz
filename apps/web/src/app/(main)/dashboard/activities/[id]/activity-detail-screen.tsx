@@ -351,7 +351,7 @@ function ActivityOverview({ activity, onChanged }: { activity: ActivityDetail; o
           </CardDescription>
           {activity.canManage ? (
             <CardAction className="flex flex-wrap justify-end gap-2">
-              {(activity.status === "DRAFT" || activity.status === "PUBLISHED") && canContinue ? (
+              {activity.status === "DRAFT" || (activity.status === "PUBLISHED" && canContinue) ? (
                 <ActivityEditDialog activity={activity} onChanged={onChanged} />
               ) : null}
               {activity.status === "DRAFT" ? (
@@ -371,7 +371,7 @@ function ActivityOverview({ activity, onChanged }: { activity: ActivityDetail; o
                   pending={action.isPending}
                 />
               ) : null}
-              {(activity.status === "DRAFT" || activity.status === "PUBLISHED") && canContinue ? (
+              {activity.status === "DRAFT" || (activity.status === "PUBLISHED" && canContinue) ? (
                 <ActionConfirmButton
                   label="取消活动"
                   destructive

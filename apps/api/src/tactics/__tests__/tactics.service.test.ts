@@ -43,7 +43,7 @@ describe("TacticsService", () => {
     );
   });
 
-  it("accepts the supported TipTap subset and rejects HTML, images and insecure links", () => {
+  it("accepts supported TipTap formatting and HTTPS images while rejecting HTML and insecure links", () => {
     expect(
       tiptapNoteDocumentSchema.safeParse({
         type: "doc",
@@ -72,7 +72,24 @@ describe("TacticsService", () => {
     expect(
       tiptapNoteDocumentSchema.safeParse({
         type: "doc",
-        content: [{ type: "image", attrs: { src: "https://example.org/a.png" } }],
+        content: [
+          {
+            type: "image",
+            attrs: {
+              src: "https://assets.example.org/activity-notes/5/7/image.png",
+              alt: "阶段图",
+              title: null,
+              width: null,
+              height: null,
+            },
+          },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(
+      tiptapNoteDocumentSchema.safeParse({
+        type: "doc",
+        content: [{ type: "image", attrs: { src: "http://assets.example.org/image.png" } }],
       }).success,
     ).toBe(false);
     expect(
@@ -90,6 +107,43 @@ describe("TacticsService", () => {
       tiptapNoteDocumentSchema.safeParse({ type: "doc", content: [{ type: "html", attrs: { html: "<img src=x>" } }] })
         .success,
     ).toBe(false);
+  });
+
+  it("validates the node and mark shapes emitted by the official Simple Editor template", () => {
+    const result = tiptapNoteDocumentSchema.safeParse({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { textAlign: null },
+          content: [
+            {
+              type: "text",
+              text: "重点",
+              marks: [
+                { type: "highlight", attrs: { color: "var(--tt-color-highlight-yellow)" } },
+                { type: "superscript" },
+              ],
+            },
+          ],
+        },
+        { type: "codeBlock", attrs: { language: null }, content: [{ type: "text", text: "cast spell" }] },
+        {
+          type: "taskList",
+          content: [
+            {
+              type: "taskItem",
+              attrs: { checked: false },
+              content: [
+                { type: "paragraph", attrs: { textAlign: "left" }, content: [{ type: "text", text: "确认打断" }] },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(result.success).toBe(true);
   });
 
   it("returns active Boss strategies with current definition items", async () => {
@@ -791,7 +845,7 @@ describe("TacticsService", () => {
           id: 5n,
           creator: 7n,
           status: 0,
-          endAt: new Date(Date.now() + 100000),
+          endAt: new Date("2020-01-01T00:00:00.000Z"),
           rosterLockedAt: null,
         }),
       },
@@ -817,9 +871,10 @@ describe("TacticsService", () => {
   it("creates an independent per-user autosave draft without publishing it", async () => {
     const noteUpsert = vi.fn().mockResolvedValue({ id: 11n, revision: 0 });
     const draftCreate = vi.fn().mockResolvedValue({ draftRevision: 1 });
+    const writableActivityFindFirst = vi.fn().mockResolvedValue({ id: 5n });
     const transaction = vi.fn(async (callback: (tx: unknown) => unknown) =>
       callback({
-        activity: { findFirst: vi.fn().mockResolvedValue({ id: 5n }) },
+        activity: { findFirst: writableActivityFindFirst },
         activityRaidTarget: { findFirst: vi.fn().mockResolvedValue({ id: 7n }) },
         activityBossNote: { upsert: noteUpsert },
         activityBossNoteDraft: { findUnique: vi.fn().mockResolvedValue(null), create: draftCreate },
@@ -850,6 +905,12 @@ describe("TacticsService", () => {
     );
 
     expect(result.draftRevision).toBe(1);
+    expect(transaction).toHaveBeenCalledOnce();
+    expect(writableActivityFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ OR: [{ status: 0 }, { status: 1, endAt: expect.any(Object) }] }),
+      }),
+    );
     expect(noteUpsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { targetId: 7n },
@@ -861,6 +922,31 @@ describe("TacticsService", () => {
         data: expect.objectContaining({ noteId: 11n, userId: 7n, draftRevision: 1, baseNoteRevision: 0 }),
       }),
     );
+  });
+
+  it("allows uploading a note image for an expired draft activity owned by the editor", async () => {
+    const file = { buffer: Buffer.from([0xff, 0xd8, 0xff]), mimetype: "image/jpeg", size: 3 };
+    const upload = vi
+      .fn()
+      .mockResolvedValue({ key: "activity-notes/5/7/photo.jpg", url: "https://assets.test/photo.jpg" });
+    const prisma = {
+      activity: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 5n,
+          creator: 7n,
+          status: 0,
+          endAt: new Date("2020-01-01T00:00:00.000Z"),
+          rosterLockedAt: null,
+        }),
+      },
+      activityRaidTarget: { findFirst: vi.fn().mockResolvedValue({ id: 7n }) },
+    } as unknown as PrismaService;
+    const service = new TacticsService(prisma, { upload } as never);
+
+    await expect(service.uploadActivityBossNoteImage(5n, 7n, file, admin())).resolves.toEqual({
+      url: "https://assets.test/photo.jpg",
+    });
+    expect(upload).toHaveBeenCalledWith(5n, 7n, file);
   });
 
   it("materializes the empty official note and includes only the requesting user's draft", async () => {

@@ -701,6 +701,10 @@ function StrategyItemDialog({
     }
     const taskTypeRaw = String(data.get("taskTypeId") ?? "");
     const spellRaw = String(data.get("playerSpellId") ?? "");
+    const taskTypeId = taskTypeRaw ? Number(taskTypeRaw) : null;
+    if (kind !== "POSITIONING" && (!taskTypeId || !Number.isInteger(taskTypeId) || taskTypeId < 1)) {
+      return setError("请选择任务分类；分配、顺序任务和时序任务都需要指定分类。");
+    }
     const base = {
       kind,
       orderIndex: Number(data.get("orderIndex")),
@@ -709,12 +713,20 @@ function StrategyItemDialog({
       encounterSectionId: mechanic?.id ?? null,
       playerSpellId: spellRaw && spellRaw !== "__none__" ? Number(spellRaw) : null,
     };
-    const candidate =
-      kind === "POSITIONING"
-        ? { ...base, kind, taskTypeId: taskTypeRaw ? Number(taskTypeRaw) : null, config }
-        : { ...base, kind, taskTypeId: taskTypeRaw ? Number(taskTypeRaw) : 0 };
+    const candidate = kind === "POSITIONING" ? { ...base, kind, taskTypeId, config } : { ...base, kind, taskTypeId };
     const parsed = bossStrategyItemInputSchema.safeParse(candidate);
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "请检查内容项");
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const fieldLabels: Record<string, string> = {
+        orderIndex: "排序",
+        label: "标题",
+        taskTypeId: "任务分类",
+        encounterSectionId: "关联 Boss 机制",
+        playerSpellId: "关联玩家技能",
+      };
+      const field = typeof issue?.path[0] === "string" ? fieldLabels[issue.path[0]] : undefined;
+      return setError(field ? `${field}：${issue.message}` : (issue?.message ?? "请检查内容项"));
+    }
     save.mutate(parsed.data);
   }
 
@@ -791,7 +803,7 @@ function StrategyItemDialog({
             {kind !== "POSITIONING" ? (
               <Field>
                 <FieldLabel>任务分类</FieldLabel>
-                <Select name="taskTypeId" defaultValue={item?.taskType?.id.toString()}>
+                <Select name="taskTypeId" defaultValue={item?.taskType?.id.toString()} aria-label="任务分类">
                   <SelectTrigger>
                     <SelectValue placeholder="选择分类" />
                   </SelectTrigger>

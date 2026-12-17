@@ -29,7 +29,7 @@ describe("tactics OpenAPI contract", () => {
       const mechanicTree = document.paths["/tactics/bosses/{bossId}/mechanic-tree"]?.get;
       const spells = document.paths["/tactics/spells"]?.get;
 
-      expect(Object.keys(document.paths)).toHaveLength(17);
+      expect(Object.keys(document.paths)).toHaveLength(18);
       expect(strategies?.summary).toBe("按 Boss 查询战术预案");
       expect(strategies?.security).toEqual([{ sessionCookie: [] }, { sessionBearer: [] }]);
       expect(strategies?.responses["200"]).toBeDefined();
@@ -67,6 +67,9 @@ describe("tactics OpenAPI contract", () => {
         document.paths["/tactics/strategies/{strategyId}/items/{itemId}/restore"]?.patch?.responses["200"],
       ).toBeDefined();
       expect(document.paths["/tactics/activities/{activityId}/execution"]?.get?.responses["200"]).toBeDefined();
+      expect(
+        document.paths["/tactics/activities/{activityId}/targets/{targetId}/note/images"]?.post?.responses["201"],
+      ).toBeDefined();
       expect(
         document.paths["/tactics/activities/{activityId}/targets/{targetId}/items/{itemId}/execution"]?.put?.responses[
           "200"

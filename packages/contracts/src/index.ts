@@ -1264,6 +1264,12 @@ const tiptapNoteMarkSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("strike") }),
   z.strictObject({ type: z.literal("underline") }),
   z.strictObject({ type: z.literal("code") }),
+  z.strictObject({ type: z.literal("superscript") }),
+  z.strictObject({ type: z.literal("subscript") }),
+  z.strictObject({
+    type: z.literal("highlight"),
+    attrs: z.strictObject({ color: z.string().max(64).nullable().optional() }).optional(),
+  }),
   z.strictObject({
     type: z.literal("link"),
     attrs: z.strictObject({
@@ -1287,12 +1293,24 @@ const tiptapHardBreakSchema = z.strictObject({
 const tiptapInlineSchema = z.union([tiptapInlineTextSchema, tiptapHardBreakSchema]);
 const tiptapParagraphSchema = z.strictObject({
   type: z.literal("paragraph"),
+  attrs: z.strictObject({ textAlign: z.enum(["left", "center", "right", "justify"]).nullable().optional() }).optional(),
   content: z.array(tiptapInlineSchema).optional(),
 });
 const tiptapHeadingSchema = z.strictObject({
   type: z.literal("heading"),
-  attrs: z.strictObject({ level: z.number().int().min(1).max(3) }),
+  attrs: z.strictObject({
+    level: z.number().int().min(1).max(3),
+    textAlign: z.enum(["left", "center", "right", "justify"]).nullable().optional(),
+  }),
   content: z.array(tiptapInlineSchema).optional(),
+});
+const tiptapCodeBlockSchema = z.strictObject({
+  type: z.literal("codeBlock"),
+  attrs: z.strictObject({ language: z.string().nullable().optional() }).optional(),
+  content: z
+    .array(z.strictObject({ type: z.literal("text"), text: z.string().max(20_000) }))
+    .max(500)
+    .optional(),
 });
 let tiptapBlockSchema: z.ZodTypeAny;
 const tiptapListItemSchema = z.strictObject({
@@ -1323,16 +1341,42 @@ const tiptapBlockquoteSchema = z.strictObject({
     .min(1)
     .max(50),
 });
+const tiptapTaskItemSchema = z.strictObject({
+  type: z.literal("taskItem"),
+  attrs: z.strictObject({ checked: z.boolean() }),
+  content: z
+    .array(z.lazy(() => tiptapBlockSchema))
+    .min(1)
+    .max(20),
+});
+const tiptapTaskListSchema = z.strictObject({
+  type: z.literal("taskList"),
+  content: z.array(tiptapTaskItemSchema).min(1).max(200),
+});
 const tiptapHorizontalRuleSchema = z.strictObject({ type: z.literal("horizontalRule") });
+const tiptapImageSchema = z.strictObject({
+  type: z.literal("image"),
+  attrs: z.strictObject({
+    src: z.url().refine((value) => value.startsWith("https://"), "笔记图片必须使用 HTTPS"),
+    alt: z.string().max(500).nullable().optional(),
+    title: z.string().max(500).nullable().optional(),
+    width: z.number().positive().nullable().optional(),
+    height: z.number().positive().nullable().optional(),
+  }),
+});
 tiptapBlockSchema = z.lazy(() =>
   z.union([
     tiptapParagraphSchema,
     tiptapHeadingSchema,
+    tiptapCodeBlockSchema,
     tiptapListItemSchema,
     tiptapBulletListSchema,
     tiptapOrderedListSchema,
+    tiptapTaskListSchema,
+    tiptapTaskItemSchema,
     tiptapBlockquoteSchema,
     tiptapHorizontalRuleSchema,
+    tiptapImageSchema,
   ]),
 );
 const tiptapNoteDocumentObjectSchema = z
@@ -1437,6 +1481,9 @@ export type ActivityBossNoteDraftSaveInput = z.infer<typeof activityBossNoteDraf
 export const activityBossNoteDraftSaveResultSchema = z.object({
   draftRevision: z.number().int().positive(),
   updatedAt: isoDateTimeSchema,
+});
+export const activityBossNoteImageUploadResultSchema = z.object({
+  url: z.url().refine((value) => value.startsWith("https://"), "图片地址必须使用 HTTPS"),
 });
 export const activityBossNoteCommitSchema = z.object({
   baseNoteRevision: z.number().int().min(0),

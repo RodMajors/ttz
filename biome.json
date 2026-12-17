@@ -9,7 +9,7 @@
       "!**/dist",
       "!**/*.css",
       "!**/tsconfig*.json",
-      "!apps/web/src/components/ui/**"
+      "!apps/web/src/components/ui"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
@@ -17,10 +17,34 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
-      "correctness": { "noUndeclaredDependencies": "off" },
-      "style": { "useFilenamingConvention": "off" }
+      "correctness": { "noUndeclaredDependencies": "off", "useExhaustiveDependencies": "off" },
+      "style": { "useFilenamingConvention": "off" },
+      "suspicious": { "noArrayIndexKey": "off" }
     }
   },
+  "overrides": [
+    {
+      "includes": [
+        "apps/web/src/components/tiptap-icons/**",
+        "apps/web/src/components/tiptap-node/**",
+        "apps/web/src/components/tiptap-templates/**",
+        "apps/web/src/components/tiptap-ui/**",
+        "apps/web/src/components/tiptap-ui-primitive/**",
+        "apps/web/src/hooks/use-composed-ref.ts",
+        "apps/web/src/hooks/use-cursor-visibility.ts",
+        "apps/web/src/hooks/use-element-rect.ts",
+        "apps/web/src/hooks/use-is-breakpoint.ts",
+        "apps/web/src/hooks/use-menu-navigation.ts",
+        "apps/web/src/hooks/use-throttled-callback.ts",
+        "apps/web/src/hooks/use-tiptap-editor.ts",
+        "apps/web/src/hooks/use-unmount.ts",
+        "apps/web/src/hooks/use-window-size.ts",
+        "apps/web/src/lib/tiptap-utils.ts",
+        "apps/web/src/scss.d.ts"
+      ],
+      "linter": { "enabled": false }
+    }
+  ],
   "javascript": {
     "parser": { "unsafeParameterDecoratorsEnabled": true },
     "formatter": { "quoteStyle": "double", "jsxQuoteStyle": "double", "semicolons": "always", "trailingCommas": "all" }

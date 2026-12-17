@@ -1,0 +1,64 @@
+.simple-editor-wrapper {
+  --tt-toolbar-height: 44px;
+  --tt-theme-text: var(--tt-gray-light-900);
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 20rem;
+  flex-direction: column;
+  overflow: visible;
+  color: var(--foreground);
+  font-family: var(--font-sans), sans-serif;
+  overscroll-behavior: contain;
+
+  .dark & {
+    --tt-theme-text: var(--tt-gray-dark-900);
+  }
+}
+
+.simple-editor-wrapper .tiptap.ProseMirror {
+  font-family: var(--font-sans), sans-serif;
+}
+
+.simple-editor-wrapper {
+  .tiptap-toolbar[data-variant="fixed"] {
+    position: sticky;
+  }
+}
+
+.simple-editor-search-and-replace {
+  position: absolute;
+  top: calc(var(--tt-toolbar-height) + 0.5rem);
+  right: 0.5rem;
+  z-index: 51;
+  max-height: calc(100dvh - var(--tt-toolbar-height) - 1rem);
+}
+
+.simple-editor-content {
+  max-width: 648px;
+  width: 100%;
+  margin: 0 auto;
+  min-height: 16rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.simple-editor-content .tiptap.ProseMirror.simple-editor {
+  flex: 1;
+  min-height: 16rem;
+  padding: 1.25rem;
+}
+
+@media screen and (max-width: 480px) {
+  .simple-editor-search-and-replace {
+    top: 0.5rem;
+    left: 0.5rem;
+    width: auto;
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .simple-editor-content .tiptap.ProseMirror.simple-editor {
+    padding: 1rem;
+  }
+}

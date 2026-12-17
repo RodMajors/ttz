@@ -499,7 +499,7 @@ export class ActivitiesService {
    */
   async update(id: bigint, input: UpdateActivityInput, user: AuthUser) {
     const activity = await this.requireManageable(id, user);
-    if (activity.status >= 2 || activity.endAt <= new Date()) {
+    if (activity.status >= 2 || (activity.status === 1 && activity.endAt <= new Date())) {
       throw new ConflictException({ code: "ACTIVITY_READ_ONLY", message: "已结束或已取消的活动不能编辑" });
     }
     const beginAt = input.beginAt ? new Date(input.beginAt) : activity.beginAt;
@@ -561,7 +561,7 @@ export class ActivitiesService {
     if (!allowed.includes(activity.status))
       throw new ConflictException({ code: "INVALID_ACTIVITY_STATE", message: "当前活动状态不允许执行此操作" });
     const now = new Date();
-    if (target !== "finish" && activity.endAt <= now) {
+    if (target !== "finish" && activity.status !== 0 && activity.endAt <= now) {
       throw new ConflictException({ code: "ACTIVITY_READ_ONLY", message: "活动已结束，不能发布或取消" });
     }
     if (target === "publish" && (!activity.signupDeadline || activity.signupDeadline >= activity.beginAt)) {

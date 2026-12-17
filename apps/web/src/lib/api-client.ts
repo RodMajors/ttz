@@ -25,7 +25,9 @@ export class ApiError extends Error {
 export async function apiRequest<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set("accept", "application/json");
-  if (init?.body) headers.set("content-type", "application/json");
+  if (init?.body && !(typeof FormData !== "undefined" && init.body instanceof FormData)) {
+    headers.set("content-type", "application/json");
+  }
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers, credentials: "include" });

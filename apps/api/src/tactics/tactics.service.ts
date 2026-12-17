@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import {
   type ActivityBossNoteCommitInput,
   type ActivityBossNoteDraftSaveInput,
@@ -6,6 +6,7 @@ import {
   activityBossNoteCommitResultSchema,
   activityBossNoteDraftDeleteResultSchema,
   activityBossNoteDraftSaveResultSchema,
+  activityBossNoteImageUploadResultSchema,
   activityTacticExecutionSchema,
   activityTacticTargetListSchema,
   type BossMechanicTree,
@@ -16,6 +17,7 @@ import {
   bossStrategiesByRaidSchema,
   emptyTiptapNoteDocument,
   positioningCanvasSchema,
+  type TiptapNoteDocument,
   tiptapNoteDocumentSchema,
 } from "@ttz/contracts";
 import { Prisma } from "@ttz/database";
@@ -23,6 +25,7 @@ import { signupStatusToCode } from "../activities/activity.constants";
 import type { AuthUser } from "../auth/auth.types";
 import { assetUrl } from "../common/asset-url";
 import { PrismaService } from "../database/prisma.service";
+import { type ActivityNoteImageFile, ActivityNoteImageStorageService } from "./activity-note-image-storage.service";
 
 const strategyItemInclude = {
   taskType: { select: { id: true, code: true, label: true } },
@@ -83,7 +86,12 @@ type ActivityExecutionWithEntries = Prisma.ActivityStrategyTaskExecutionGetPaylo
  */
 @Injectable()
 export class TacticsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(ActivityNoteImageStorageService)
+    private readonly noteImageStorage?: ActivityNoteImageStorageService,
+  ) {}
 
   /**
    * 列出指定 Boss 的启用预案及非归档内容项。
@@ -711,7 +719,7 @@ export class TacticsService {
     const updated = await this.prisma.$transaction(
       async (tx) => {
         const activity = await tx.activity.findFirst({
-          where: { id: activityId, isDeleted: 0, status: { lt: 2 }, endAt: { gt: new Date() }, rosterLockedAt: null },
+          where: activityWritableWhere(activityId, new Date()),
           select: { id: true },
         });
         if (!activity) {
@@ -852,6 +860,37 @@ export class TacticsService {
   }
 
   /**
+   * 上传活动 Boss 笔记图片；仅活动负责人/管理员可上传，且目标 Boss 必须属于该活动。
+   *
+   * @param activityId 活动主键。
+   * @param targetId 活动 Boss 目标主键。
+   * @param file 已由 multipart 中间件读取的图片。
+   * @param editor 当前编辑者。
+   * @returns COS 中图片的公开 HTTPS 地址。
+   * @throws ForbiddenException 当前用户无权编辑活动战术。
+   * @throws NotFoundException 活动或 Boss 目标不存在。
+   * @remarks 草稿活动不因计划结束时间已过而失去编辑能力；图片存储在 `activity-notes/` 前缀。
+   */
+  async uploadActivityBossNoteImage(
+    activityId: bigint,
+    targetId: bigint,
+    file: ActivityNoteImageFile,
+    editor: AuthUser,
+  ) {
+    await this.getTacticsActivity(activityId, editor, true);
+    const target = await this.prisma.activityRaidTarget.findFirst({
+      where: { id: targetId, activityId },
+      select: { id: true },
+    });
+    if (!target)
+      throw new NotFoundException({ code: "ACTIVITY_BOSS_TARGET_NOT_FOUND", message: "活动 Boss 目标不存在" });
+    if (!this.noteImageStorage)
+      throw new ConflictException({ code: "COS_NOT_CONFIGURED", message: "图片上传服务不可用" });
+    const uploaded = await this.noteImageStorage.upload(activityId, targetId, file);
+    return activityBossNoteImageUploadResultSchema.parse({ url: uploaded.url });
+  }
+
+  /**
    * 为当前编辑者自动保存一份互不覆盖的本场 Boss 笔记草稿。
    *
    * @param activityId 活动主键。
@@ -869,11 +908,12 @@ export class TacticsService {
     editor: AuthUser,
   ) {
     await this.getTacticsActivity(activityId, editor, true);
+    assertActivityNoteImageUrls(input.content);
     const now = new Date();
     const draftRevision = await this.prisma.$transaction(
       async (tx) => {
         const currentActivity = await tx.activity.findFirst({
-          where: { id: activityId, isDeleted: 0, status: { lt: 2 }, endAt: { gt: now }, rosterLockedAt: null },
+          where: activityWritableWhere(activityId, now),
           select: { id: true },
         });
         if (!currentActivity) {
@@ -977,7 +1017,7 @@ export class TacticsService {
         if (!target)
           throw new NotFoundException({ code: "ACTIVITY_BOSS_TARGET_NOT_FOUND", message: "活动 Boss 目标不存在" });
         const currentActivity = await tx.activity.findFirst({
-          where: { id: activityId, isDeleted: 0, status: { lt: 2 }, endAt: { gt: updatedAt }, rosterLockedAt: null },
+          where: activityWritableWhere(activityId, updatedAt),
           select: { id: true },
         });
         if (!currentActivity) {
@@ -1041,7 +1081,7 @@ export class TacticsService {
     if (!target)
       throw new NotFoundException({ code: "ACTIVITY_BOSS_TARGET_NOT_FOUND", message: "活动 Boss 目标不存在" });
     const activity = await this.prisma.activity.findFirst({
-      where: { id: activityId, isDeleted: 0, status: { lt: 2 }, endAt: { gt: new Date() }, rosterLockedAt: null },
+      where: activityWritableWhere(activityId, new Date()),
       select: { id: true },
     });
     if (!activity)
@@ -1389,7 +1429,10 @@ export class TacticsService {
     if (forWrite && !canManage) {
       throw new ForbiddenException({ code: "ACTIVITY_NOT_OWNED", message: "只能由活动负责人或管理员编辑战术" });
     }
-    if (forWrite && (activity.status >= 2 || activity.endAt <= new Date() || activity.rosterLockedAt)) {
+    if (
+      forWrite &&
+      (activity.status >= 2 || (activity.status === 1 && activity.endAt <= new Date()) || activity.rosterLockedAt)
+    ) {
       throw new ConflictException({ code: "ACTIVITY_ROSTER_LOCKED", message: "名单已锁定或活动已结束" });
     }
     return { ...activity, canManage };
@@ -1399,6 +1442,16 @@ export class TacticsService {
 /** Prisma JSON 顶层只接受对象配置；其他结构不向预案 UI 暴露。 */
 function isJsonObject(value: Prisma.JsonValue | null): value is Prisma.JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** 写入阶段的活动过滤：草稿优先于计划时间；已发布活动仍需在结束时间之前。 */
+function activityWritableWhere(activityId: bigint, now: Date): Prisma.ActivityWhereInput {
+  return {
+    id: activityId,
+    isDeleted: 0,
+    rosterLockedAt: null,
+    OR: [{ status: 0 }, { status: 1, endAt: { gt: now } }],
+  };
 }
 
 /** 提取说明中可映射到游戏资源 CDN 的内嵌纹理路径。 */
@@ -1495,7 +1548,30 @@ function parseTiptapNoteDocument(value: Prisma.JsonValue | null | undefined) {
   if (!result.success) {
     throw new ConflictException({ code: "ACTIVITY_NOTE_FORMAT_INVALID", message: "笔记格式无效，请联系管理员处理" });
   }
+  assertActivityNoteImageUrls(result.data);
   return result.data;
+}
+
+/** 笔记图片必须来自服务端管理的 COS 活动笔记对象前缀，不接受外链图片。 */
+function assertActivityNoteImageUrls(document: TiptapNoteDocument) {
+  const publicBaseUrl = (process.env.COS_PUBLIC_BASE_URL || process.env.ASSET_BASE_URL)?.trim().replace(/[/]+$/, "");
+  const allowedPrefix = publicBaseUrl ? `${publicBaseUrl}/activity-notes/` : null;
+  const stack: unknown[] = [document];
+  while (stack.length) {
+    const value = stack.pop();
+    if (typeof value !== "object" || value === null) continue;
+    const node = value as { type?: unknown; attrs?: { src?: unknown } };
+    if (node.type === "image") {
+      const src = node.attrs?.src;
+      if (typeof src !== "string" || !allowedPrefix || !src.startsWith(allowedPrefix)) {
+        throw new ConflictException({
+          code: "ACTIVITY_NOTE_IMAGE_INVALID",
+          message: "笔记图片必须先上传到 TTZ 图片存储后再插入",
+        });
+      }
+    }
+    for (const child of Object.values(value)) stack.push(child);
+  }
 }
 
 /** 将活动执行行及已确认报名成员信息映射为 API 契约。 */

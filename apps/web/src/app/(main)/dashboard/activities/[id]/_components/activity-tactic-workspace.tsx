@@ -1,9 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Underline from "@tiptap/extension-underline";
-import { EditorContent, type JSONContent, useEditor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
+import type { JSONContent } from "@tiptap/react";
 import {
   type ActivityDetail,
   activityBossNoteCommitResultSchema,
@@ -11,41 +9,19 @@ import {
   activityBossNoteDraftDeleteResultSchema,
   activityBossNoteDraftSaveResultSchema,
   type activityBossNoteDraftSaveSchema,
+  activityBossNoteImageUploadResultSchema,
   activityTacticExecutionSaveSchema,
   activityTacticExecutionSchema,
   activityTacticTargetListSchema,
   tiptapNoteDocumentSchema,
 } from "@ttz/contracts";
-import {
-  AlignLeft,
-  ArrowDown,
-  ArrowUp,
-  Bold,
-  Check,
-  CircleAlert,
-  Code,
-  Heading1,
-  Heading2,
-  Heading3,
-  Italic,
-  Link2,
-  List,
-  ListOrdered,
-  LoaderCircle,
-  Plus,
-  Quote,
-  Redo2,
-  Save,
-  Strikethrough,
-  Trash2,
-  Underline as UnderlineIcon,
-  Undo2,
-} from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Check, CircleAlert, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { z } from "zod";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
 import { CharacterIdentity } from "@/components/character-identity";
+import { SimpleEditor } from "@/components/tiptap-templates/simple/simple-editor";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -61,6 +37,7 @@ type Activity = ActivityDetail;
 type Target = NonNullable<NonNullable<Activity["raid"]>["targets"][number]>;
 type WorkspaceTarget = z.infer<typeof activityTacticTargetListSchema>[number];
 type WorkspaceItem = WorkspaceTarget["items"][number];
+const BOSS_NOTE_TAB_ID = "__boss_note__";
 type EntryDraft = {
   key: string;
   signupId: string;
@@ -71,25 +48,6 @@ type EntryDraft = {
   occurrence: number;
   reminderMs: number | null;
 };
-
-const starterExtensions = [
-  StarterKit.configure({
-    heading: { levels: [1, 2, 3] },
-    codeBlock: false,
-    underline: false,
-    link: {
-      autolink: false,
-      linkOnPaste: false,
-      openOnClick: false,
-      defaultProtocol: "https",
-      protocols: ["https"],
-      isAllowedUri: (url, { defaultValidate }) => url.startsWith("https://") && defaultValidate(url),
-      shouldAutoLink: () => false,
-      HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" },
-    },
-  }),
-  Underline,
-];
 
 /** 使用新策略引用、本场执行和 TipTap 笔记的活动 Boss 工作区。 */
 export function ActivityTacticWorkspace({
@@ -118,10 +76,11 @@ export function ActivityTacticWorkspace({
     () => (workspaceTarget?.items ?? []).filter((item) => !item.archivedAt || item.execution !== null),
     [workspaceTarget?.items],
   );
-  const [selectedItemId, setSelectedItemId] = useState<string>("");
+  const [selectedItemId, setSelectedItemId] = useState<string>(BOSS_NOTE_TAB_ID);
   useEffect(() => {
-    if (!visibleItems.length) setSelectedItemId("__boss_note__");
-    else if (!visibleItems.some((item) => item.id === selectedItemId)) setSelectedItemId(visibleItems[0]?.id ?? "");
+    // 本场笔记是独立于预案内容项的固定入口；不能因它不属于 visibleItems 而被重置回第一个内容项。
+    if (selectedItemId === BOSS_NOTE_TAB_ID) return;
+    if (!visibleItems.some((item) => item.id === selectedItemId)) setSelectedItemId(BOSS_NOTE_TAB_ID);
   }, [visibleItems, selectedItemId]);
   const selectedItem = visibleItems.find((item) => item.id === selectedItemId);
 
@@ -153,8 +112,8 @@ export function ActivityTacticWorkspace({
   }
 
   const tabs = [
+    { id: BOSS_NOTE_TAB_ID, label: "本场笔记", kind: "NOTE" as const },
     ...visibleItems.map((item) => ({ id: item.id, label: item.label, kind: item.kind })),
-    { id: "__boss_note__", label: "本场笔记", kind: "NOTE" as const },
   ];
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-label={`${target.bossName}活动战术`}>
@@ -185,7 +144,7 @@ export function ActivityTacticWorkspace({
           ))}
         </div>
       </div>
-      {selectedItemId === "__boss_note__" ? (
+      {selectedItemId === BOSS_NOTE_TAB_ID ? (
         <ActivityBossNoteEditor
           activity={activity}
           canEdit={canEdit}
@@ -748,67 +707,32 @@ function ActivityBossNoteEditor({
   onSaved: () => Promise<void>;
 }) {
   const autoSaveTimeout = useRef<number | undefined>(undefined);
+  const [editorContent, setEditorContent] = useState<JSONContent>(
+    (canEdit ? (note.draft?.content ?? note.content) : note.content) as JSONContent,
+  );
+  const editorContentRef = useRef(editorContent);
   const [baseRevision, setBaseRevision] = useState(note.revision);
   const [dirty, setDirty] = useState(false);
-  const [hasLocalDraft, setHasLocalDraft] = useState(Boolean(note.draft));
-  const draftRevisionRef = useRef(note.draft?.draftRevision ?? 0);
+  const [imageUploading, setImageUploading] = useState(false);
+  const imageUploadCountRef = useRef(0);
+  const [hasLocalDraft, setHasLocalDraft] = useState(canEdit && Boolean(note.draft));
+  const draftRevisionRef = useRef(canEdit ? (note.draft?.draftRevision ?? 0) : 0);
   const baseRevisionRef = useRef(note.revision);
   const dirtyRef = useRef(false);
   const editGenerationRef = useRef(0);
   const pendingDraftSaveRef = useRef<Promise<number> | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "dirty" | "saving" | "saved" | "error">(
-    note.draft ? "saved" : "idle",
+    canEdit && note.draft ? "saved" : "idle",
   );
   const [error, setError] = useState<string>();
   const saveDraftRef = useRef<() => Promise<number>>(async () => 0);
   const externalNoteFingerprintRef = useRef("");
-  const editor = useEditor({
-    immediatelyRender: false,
-    extensions: starterExtensions,
-    content: (note.draft?.content ?? note.content) as JSONContent,
-    editable: canEdit,
-    editorProps: {
-      attributes: { class: "tiptap-note-editor min-h-64 px-4 py-3 text-sm focus:outline-none" },
-      handlePaste: (_view, event) => {
-        if (
-          [...(event.clipboardData?.items ?? [])].some((item) => item.kind === "file" || item.type.startsWith("image/"))
-        ) {
-          event.preventDefault();
-          toast.info("战术笔记暂不支持粘贴图片或文件");
-          return true;
-        }
-        return false;
-      },
-      handleDrop: (_view, event) => {
-        if ([...(event.dataTransfer?.files ?? [])].length) {
-          event.preventDefault();
-          toast.info("战术笔记暂不支持拖放图片或文件");
-          return true;
-        }
-        return false;
-      },
-    },
-    onUpdate: () => {
-      editGenerationRef.current += 1;
-      dirtyRef.current = true;
-      setDirty(true);
-      setSaveState("dirty");
-      setError(undefined);
-      if (autoSaveTimeout.current) window.clearTimeout(autoSaveTimeout.current);
-      autoSaveTimeout.current = window.setTimeout(() => {
-        void saveDraftRef.current().catch(() => undefined);
-      }, 800);
-    },
-  });
+
   useEffect(() => {
-    editor?.setEditable(canEdit);
-  }, [editor, canEdit]);
-  useEffect(() => {
-    if (!editor) return;
-    const next = note.draft?.content ?? note.content;
+    const next = canEdit ? (note.draft?.content ?? note.content) : note.content;
     const nextFingerprint = JSON.stringify({
       revision: note.revision,
-      draftRevision: note.draft?.draftRevision ?? null,
+      draftRevision: canEdit ? (note.draft?.draftRevision ?? null) : null,
     });
     if (
       dirtyRef.current ||
@@ -818,15 +742,16 @@ function ActivityBossNoteEditor({
       return;
     }
     externalNoteFingerprintRef.current = nextFingerprint;
-    draftRevisionRef.current = note.draft?.draftRevision ?? 0;
+    draftRevisionRef.current = canEdit ? (note.draft?.draftRevision ?? 0) : 0;
     baseRevisionRef.current = note.revision;
     dirtyRef.current = false;
+    editorContentRef.current = next as JSONContent;
+    setEditorContent(next as JSONContent);
     setBaseRevision(note.revision);
     setDirty(false);
-    setHasLocalDraft(Boolean(note.draft));
-    setSaveState(note.draft ? "saved" : "idle");
-    editor.commands.setContent(next as JSONContent, { emitUpdate: false });
-  }, [editor, note]);
+    setHasLocalDraft(canEdit && Boolean(note.draft));
+    setSaveState(canEdit && note.draft ? "saved" : "idle");
+  }, [canEdit, note]);
 
   const saveDraftMutation = useMutation({
     mutationFn: (body: z.infer<typeof activityBossNoteDraftSaveSchema>) =>
@@ -880,7 +805,8 @@ function ActivityBossNoteEditor({
       dirtyRef.current = false;
       setDirty(false);
       setHasLocalDraft(false);
-      editor?.commands.setContent(note.content as JSONContent, { emitUpdate: false });
+      editorContentRef.current = note.content as JSONContent;
+      setEditorContent(note.content as JSONContent);
       await onSaved();
     },
     onError: (reason) => {
@@ -893,9 +819,9 @@ function ActivityBossNoteEditor({
     if (pendingDraftSaveRef.current) return pendingDraftSaveRef.current;
     const saveCurrentDraft = async () => {
       while (dirtyRef.current) {
-        if (!editor) return draftRevisionRef.current;
+        const document = editorContentRef.current;
         const submittedGeneration = editGenerationRef.current;
-        const parsed = tiptapNoteDocumentSchema.safeParse(editor.getJSON());
+        const parsed = tiptapNoteDocumentSchema.safeParse(document);
         if (!parsed.success) {
           const message = parsed.error.issues[0]?.message ?? "笔记内容格式无效";
           setError(message);
@@ -924,8 +850,43 @@ function ActivityBossNoteEditor({
     });
     pendingDraftSaveRef.current = pending;
     return pending;
-  }, [editor, saveDraftMutation]);
+  }, [saveDraftMutation]);
   saveDraftRef.current = saveDraft;
+
+  const handleEditorUpdate = (document: JSONContent) => {
+    editorContentRef.current = document;
+    editGenerationRef.current += 1;
+    dirtyRef.current = true;
+    setDirty(true);
+    setSaveState("dirty");
+    setError(undefined);
+    if (autoSaveTimeout.current) window.clearTimeout(autoSaveTimeout.current);
+    autoSaveTimeout.current = window.setTimeout(() => {
+      void saveDraftRef.current().catch(() => undefined);
+    }, 800);
+  };
+
+  const uploadImage = async (file: File, onProgress?: (event: { progress: number }) => void, signal?: AbortSignal) => {
+    imageUploadCountRef.current += 1;
+    setImageUploading(true);
+    try {
+      if (signal?.aborted) throw new DOMException("图片上传已取消", "AbortError");
+      const body = new FormData();
+      body.set("image", file);
+      onProgress?.({ progress: 5 });
+      const result = await apiRequest(
+        `/tactics/activities/${activity.id}/targets/${targetId}/note/images`,
+        activityBossNoteImageUploadResultSchema,
+        { method: "POST", body, signal },
+      );
+      onProgress?.({ progress: 100 });
+      return result.url;
+    } finally {
+      imageUploadCountRef.current = Math.max(0, imageUploadCountRef.current - 1);
+      setImageUploading(imageUploadCountRef.current > 0);
+    }
+  };
+
   useEffect(
     () => () => {
       if (autoSaveTimeout.current) window.clearTimeout(autoSaveTimeout.current);
@@ -945,132 +906,23 @@ function ActivityBossNoteEditor({
       // Mutation errors are surfaced by the mutation callbacks and leave the local document intact.
     }
   };
-  const insertSecureLink = () => {
-    if (!editor) return;
-    const input = window.prompt("输入 HTTPS 链接地址");
-    if (!input) return;
-    try {
-      const url = new URL(input.trim());
-      if (url.protocol !== "https:") throw new Error("仅允许 HTTPS 链接");
-      editor.chain().focus().setLink({ href: url.toString() }).run();
-    } catch {
-      toast.error("链接地址无效", { description: "笔记链接必须以 https:// 开头。" });
-    }
-  };
-  const toolbar: { label: string; icon: ReactNode; action: () => void; active?: boolean }[] = editor
-    ? [
-        {
-          label: "正文",
-          icon: <AlignLeft />,
-          action: () => editor.chain().focus().setParagraph().run(),
-          active: editor.isActive("paragraph"),
-        },
-        {
-          label: "标题一",
-          icon: <Heading1 />,
-          action: () => editor.chain().focus().toggleHeading({ level: 1 }).run(),
-          active: editor.isActive("heading", { level: 1 }),
-        },
-        {
-          label: "标题二",
-          icon: <Heading2 />,
-          action: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
-          active: editor.isActive("heading", { level: 2 }),
-        },
-        {
-          label: "标题三",
-          icon: <Heading3 />,
-          action: () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
-          active: editor.isActive("heading", { level: 3 }),
-        },
-        {
-          label: "粗体",
-          icon: <Bold />,
-          action: () => editor.chain().focus().toggleBold().run(),
-          active: editor.isActive("bold"),
-        },
-        {
-          label: "斜体",
-          icon: <Italic />,
-          action: () => editor.chain().focus().toggleItalic().run(),
-          active: editor.isActive("italic"),
-        },
-        {
-          label: "下划线",
-          icon: <UnderlineIcon />,
-          action: () => editor.chain().focus().toggleUnderline().run(),
-          active: editor.isActive("underline"),
-        },
-        {
-          label: "删除线",
-          icon: <Strikethrough />,
-          action: () => editor.chain().focus().toggleStrike().run(),
-          active: editor.isActive("strike"),
-        },
-        {
-          label: "行内代码",
-          icon: <Code />,
-          action: () => editor.chain().focus().toggleCode().run(),
-          active: editor.isActive("code"),
-        },
-        {
-          label: "插入 HTTPS 链接",
-          icon: <Link2 />,
-          action: insertSecureLink,
-          active: editor.isActive("link"),
-        },
-        {
-          label: "项目符号列表",
-          icon: <List />,
-          action: () => editor.chain().focus().toggleBulletList().run(),
-          active: editor.isActive("bulletList"),
-        },
-        {
-          label: "编号列表",
-          icon: <ListOrdered />,
-          action: () => editor.chain().focus().toggleOrderedList().run(),
-          active: editor.isActive("orderedList"),
-        },
-        {
-          label: "引用",
-          icon: <Quote />,
-          action: () => editor.chain().focus().toggleBlockquote().run(),
-          active: editor.isActive("blockquote"),
-        },
-        { label: "撤销", icon: <Undo2 />, action: () => editor.chain().focus().undo().run() },
-        { label: "重做", icon: <Redo2 />, action: () => editor.chain().focus().redo().run() },
-      ]
-    : [];
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>本场 Boss 笔记</CardTitle>
         <CardDescription>
-          个人草稿自动保存；点击“保存正式笔记”后，正式内容才会对其他成员可见。不支持图片和附件。
+          个人草稿自动保存；点击“保存正式笔记”后，正式内容才会对其他成员可见。支持上传图片，不支持其他附件。
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {canEdit && editor ? (
-          <div className="flex flex-wrap gap-1 rounded-md border bg-muted/30 p-2">
-            {toolbar.map((tool) => (
-              <Button
-                key={tool.label}
-                type="button"
-                size="icon-sm"
-                variant={tool.active ? "secondary" : "ghost"}
-                aria-label={tool.label}
-                title={tool.label}
-                disabled={!editor.isEditable}
-                onClick={tool.action}
-              >
-                {tool.icon}
-              </Button>
-            ))}
-          </div>
-        ) : null}
-        <div className={`min-h-64 rounded-md border bg-background ${canEdit ? "" : "p-4"}`}>
-          {canEdit ? <EditorContent editor={editor} /> : <TiptapReadonly content={note.content} />}
+        <div className={`activity-note-editor min-h-64 rounded-md border bg-background ${canEdit ? "" : "p-4"}`}>
+          <SimpleEditor
+            content={editorContent}
+            editable={canEdit}
+            onUpdate={handleEditorUpdate}
+            uploadImage={uploadImage}
+          />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -1107,7 +959,7 @@ function ActivityBossNoteEditor({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={discardMutation.isPending || saveDraftMutation.isPending || dirty}
+                  disabled={discardMutation.isPending || saveDraftMutation.isPending || imageUploading || dirty}
                   onClick={() => {
                     const draftRevisionToDelete = draftRevisionRef.current;
                     if (draftRevisionToDelete > 0) discardMutation.mutate(draftRevisionToDelete);
@@ -1120,7 +972,12 @@ function ActivityBossNoteEditor({
               <Button
                 type="button"
                 size="sm"
-                disabled={commitMutation.isPending || saveDraftMutation.isPending || (!dirty && !hasLocalDraft)}
+                disabled={
+                  commitMutation.isPending ||
+                  saveDraftMutation.isPending ||
+                  imageUploading ||
+                  (!dirty && !hasLocalDraft)
+                }
                 onClick={() => void commit()}
               >
                 {commitMutation.isPending ? (
@@ -1142,17 +999,6 @@ function ActivityBossNoteEditor({
       </CardContent>
     </Card>
   );
-}
-
-function TiptapReadonly({ content }: { content: WorkspaceTarget["note"]["content"] }) {
-  const editor = useEditor({
-    immediatelyRender: false,
-    extensions: starterExtensions,
-    content: content as JSONContent,
-    editable: false,
-    editorProps: { attributes: { class: "tiptap-note-readonly min-h-64 text-sm leading-7 focus:outline-none" } },
-  });
-  return <EditorContent editor={editor} />;
 }
 
 function taskKindLabel(kind: WorkspaceItem["kind"]) {

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { BadRequestException, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
 import COS from "cos-nodejs-sdk-v5";
+import { getCosStorageConfig } from "../common/cos-storage";
 
 export type AvatarFile = {
   buffer: Buffer;
@@ -24,7 +25,7 @@ export class AvatarStorageService {
     if (file.size === 0 || file.size > 2 * 1024 * 1024) {
       throw new BadRequestException("头像大小不能超过 2MB");
     }
-    const config = storageConfig();
+    const config = getCosStorageConfig("头像存储尚未配置，请稍后在个人资料中补充头像");
     const key = `avatars/${userId}/${Date.now()}-${randomBytes(8).toString("hex")}.${extension}`;
     const cos = new COS({ SecretId: config.secretId, SecretKey: config.secretKey });
     await cos.putObject({
@@ -40,22 +41,10 @@ export class AvatarStorageService {
   }
 
   async remove(key: string) {
-    const config = storageConfig();
+    const config = getCosStorageConfig("头像存储尚未配置，请稍后在个人资料中补充头像");
     const cos = new COS({ SecretId: config.secretId, SecretKey: config.secretKey });
     await cos.deleteObject({ Bucket: config.bucket, Region: config.region, Key: key });
   }
-}
-
-function storageConfig() {
-  const secretId = process.env.COS_SECRET_ID?.trim();
-  const secretKey = process.env.COS_SECRET_KEY?.trim();
-  const bucket = process.env.COS_BUCKET?.trim();
-  const region = process.env.COS_REGION?.trim();
-  const publicBaseUrl = (process.env.COS_PUBLIC_BASE_URL || process.env.ASSET_BASE_URL)?.trim().replace(/[/]+$/, "");
-  if (!secretId || !secretKey || !bucket || !region || !publicBaseUrl) {
-    throw new ServiceUnavailableException("头像存储尚未配置，请稍后在个人资料中补充头像");
-  }
-  return { secretId, secretKey, bucket, region, publicBaseUrl };
 }
 
 function hasValidSignature(buffer: Buffer, mimetype: string) {

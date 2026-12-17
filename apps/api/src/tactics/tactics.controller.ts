@@ -1,9 +1,25 @@
-import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Put, Query } from "@nestjs/common";
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
   ApiConflictResponse,
+  ApiConsumes,
   ApiCookieAuth,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
@@ -21,6 +37,7 @@ import {
   activityBossNoteDraftDeleteSchema,
   activityBossNoteDraftSaveResultSchema,
   activityBossNoteDraftSaveSchema,
+  activityBossNoteImageUploadResultSchema,
   activityTacticExecutionSaveSchema,
   activityTacticTargetListSchema,
   type BossMechanicSearchQuery,
@@ -52,6 +69,7 @@ import { CurrentUser, MinPrivilege } from "../auth/auth.decorators";
 import type { AuthUser } from "../auth/auth.types";
 import { API_ERROR_ENVELOPE, apiSuccessResponse, toOpenApiSchema } from "../common/openapi";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
+import type { ActivityNoteImageFile } from "./activity-note-image-storage.service";
 import { TacticsService } from "./tactics.service";
 
 /**
@@ -114,6 +132,31 @@ export class TacticsController {
     @CurrentUser() viewer: AuthUser,
   ) {
     return this.service.getActivityExecution(BigInt(activityId), viewer);
+  }
+
+  /** 上传一张活动 Boss 笔记图片并返回可嵌入 TipTap 文档的 HTTPS 地址。 */
+  @Post("activities/:activityId/targets/:targetId/note/images")
+  @UseInterceptors(FileInterceptor("image", { limits: { fileSize: 5 * 1024 * 1024 } }))
+  @ApiOperation({ summary: "上传活动 Boss 笔记图片", description: "multipart/form-data，单张图片最大 5 MiB。" })
+  @ApiConsumes("multipart/form-data")
+  @ApiParam({ name: "activityId", description: "活动主键" })
+  @ApiParam({ name: "targetId", description: "活动 Boss 目标主键" })
+  @ApiBody({
+    schema: {
+      type: "object",
+      properties: { image: { type: "string", format: "binary" } },
+      required: ["image"],
+    },
+  })
+  @apiSuccessResponse(201, toOpenApiSchema(activityBossNoteImageUploadResultSchema), "COS 图片地址")
+  uploadActivityNoteImage(
+    @Param("activityId", new ZodValidationPipe(idSchema)) activityId: string,
+    @Param("targetId", new ZodValidationPipe(idSchema)) targetId: string,
+    @UploadedFile() file: ActivityNoteImageFile | undefined,
+    @CurrentUser() editor: AuthUser,
+  ) {
+    if (!file) throw new BadRequestException("请选择要上传的笔记图片");
+    return this.service.uploadActivityBossNoteImage(BigInt(activityId), BigInt(targetId), file, editor);
   }
 
   /** 保存单一活动任务的人员安排与时间参数。 */

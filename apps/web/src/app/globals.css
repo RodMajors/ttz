@@ -1,3 +1,6 @@
+@import '../styles/_variables.scss';
+@import '../styles/_keyframe-animations.scss';
+
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -286,88 +289,51 @@ html:has([data-landing-page]) {
   display: none;
 }
 
-.tiptap-note-editor > .tiptap {
-  min-height: 16rem;
-  outline: none;
+.activity-note-editor .simple-editor-wrapper {
+  --tt-gray-light-900: var(--foreground);
+  --tt-gray-dark-900: var(--foreground);
+  --white: var(--background);
+  --black: var(--foreground);
+  --tt-card-bg-color: var(--card);
+  --tt-card-border-color: var(--border);
+  --tt-toolbar-bg-color: var(--card);
+  --tt-toolbar-border-color: var(--border);
+  --tt-border-color: var(--border);
+  --tt-popover-bg-color: var(--popover);
+  --tt-popover-text-color: var(--popover-foreground);
+  --tt-popover-border-color: var(--border);
+  --tt-dropdown-menu-bg-color: var(--popover);
+  --tt-dropdown-menu-text-color: var(--popover-foreground);
+  --tt-cursor-color: var(--ring);
+  --tiptap-card-bg-color: var(--card);
+  --tiptap-card-border-color: var(--border);
+  --tt-toolbar-height: 2.75rem;
+  min-height: 18rem;
+  overflow: visible;
+}
+
+.activity-note-editor .simple-editor-content {
+  max-width: none;
+  min-height: 18rem;
+}
+
+.activity-note-editor .simple-editor-content .tiptap.ProseMirror.simple-editor {
+  min-height: 18rem;
+  padding: 1.25rem;
+  color: var(--foreground);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.875rem;
   line-height: 1.75;
 }
 
-.tiptap-note-readonly > * + * {
-  margin-top: 0.75rem;
+.activity-note-editor .tiptap.ProseMirror h1,
+.activity-note-editor .tiptap.ProseMirror h2,
+.activity-note-editor .tiptap.ProseMirror h3 {
+  color: var(--foreground);
 }
 
-.tiptap-note-editor .tiptap > * + * {
-  margin-top: 0.75rem;
-}
-
-.tiptap-note-editor .tiptap h1,
-.tiptap-note-editor .tiptap h2,
-.tiptap-note-editor .tiptap h3,
-.tiptap-note-readonly h1,
-.tiptap-note-readonly h2,
-.tiptap-note-readonly h3 {
-  margin-top: 1rem;
-  font-weight: 650;
-  line-height: 1.35;
-}
-
-.tiptap-note-editor .tiptap h1,
-.tiptap-note-readonly h1 {
-  font-size: 1.5rem;
-}
-
-.tiptap-note-editor .tiptap h2,
-.tiptap-note-readonly h2 {
-  font-size: 1.25rem;
-}
-
-.tiptap-note-editor .tiptap h3,
-.tiptap-note-readonly h3 {
-  font-size: 1.1rem;
-}
-
-.tiptap-note-editor .tiptap ul,
-.tiptap-note-editor .tiptap ol,
-.tiptap-note-readonly ul,
-.tiptap-note-readonly ol {
-  padding-left: 1.5rem;
-}
-
-.tiptap-note-editor .tiptap ul,
-.tiptap-note-readonly ul {
-  list-style: disc;
-}
-
-.tiptap-note-editor .tiptap ol,
-.tiptap-note-readonly ol {
-  list-style: decimal;
-}
-
-.tiptap-note-editor .tiptap blockquote,
-.tiptap-note-readonly blockquote {
-  border-left: 3px solid var(--primary);
-  padding-left: 0.875rem;
-  color: var(--muted-foreground);
-}
-
-.tiptap-note-editor .tiptap code,
-.tiptap-note-readonly code {
-  border-radius: 0.25rem;
-  background: var(--muted);
-  padding: 0.1rem 0.25rem;
-  font-family: var(--font-mono), monospace;
-}
-
-.tiptap-note-editor .tiptap a,
-.tiptap-note-readonly a {
+.activity-note-editor .tiptap.ProseMirror a {
   color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.tiptap-note-editor .tiptap hr,
-.tiptap-note-readonly hr {
-  border-color: var(--border);
 }
 
 @media print {
