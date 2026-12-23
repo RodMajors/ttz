@@ -153,8 +153,10 @@ type Props = {
     size?: { width: number; height: number; rotationDeg: number },
     brush?: BrushSettings,
   ) => void;
-  onTransform: (state: PositioningState, size?: { width: number; height: number }) => void;
+  onTransformPreview: (state: PositioningState, size?: { width: number; height: number }) => void;
   onShapeSettings: (id: string, patch: Partial<PositioningEntity["settings"]>) => void;
+  onGestureStart: () => void;
+  onGestureCommit: () => void;
   onLabelChange: (id: string, label: string) => void;
   targetMode: TargetMode | null;
   onTargetPick: (id: string) => void;
@@ -181,8 +183,10 @@ export default function PositioningCanvas({
   onBoxSelect,
   onHover,
   onPlace,
-  onTransform,
+  onTransformPreview,
   onShapeSettings,
+  onGestureStart,
+  onGestureCommit,
   onLabelChange,
   targetMode,
   onTargetPick,
@@ -193,12 +197,15 @@ export default function PositioningCanvas({
   const transformer = useRef<Konva.Transformer>(null);
   const stage = useRef<Konva.Stage>(null);
   const [move, setMove] = useState<(Point & { id: string }) | null>(null);
+  const [transformingId, setTransformingId] = useState<string | null>(null);
+  const transformBase = useRef(new Map<string, PositioningEntity["settings"]>());
   const trace = useRef<Konva.Line>(null);
   const brush = useRef<{ start: Point; points: [number, number][]; placement: Placement } | null>(null);
   const [drawing, setDrawing] = useState<{ placement: Placement; start: Point; end: Point } | null>(null);
   const [measurement, setMeasurement] = useState<{ start: Point; end: Point } | null>(null);
-  const [fading, setFading] = useState<{ start: Point; points: [number, number][] } | null>(null);
-  const fadeLine = useRef<Konva.Line>(null);
+  const [laserStrokes, setLaserStrokes] = useState<
+    Array<{ id: number; start: Point; points: [number, number][]; createdAt: number }>
+  >([]);
   const [selectionRect, setSelectionRect] = useState<{ start: Point; end: Point } | null>(null);
   const [editingText, setEditingText] = useState<{ id: string; value: string } | null>(null);
   const cancelTextEditing = useRef(false);
@@ -298,35 +305,24 @@ export default function PositioningCanvas({
     const tr = transformer.current;
     if (!tr) return;
     const entityNode =
-      selected && canEdit && !tool && !targetMode && !selectedState?.locked
+      selected && canEdit && !tool && !targetMode && !selectedState?.locked && selectedEntity?.kind !== "CONE"
         ? stage.current?.findOne(`#${selected}`)
         : null;
     tr.nodes(entityNode ? [entityNode] : []);
     tr.forceUpdate();
     tr.getLayer()?.batchDraw();
-  }, [selected, canEdit, selectedState, selectedEntity, tool, targetMode]);
+  }, [selected, canEdit, selectedState?.locked, selectedEntity?.id, selectedEntity?.kind, tool, targetMode]);
 
   useEffect(() => {
-    if (!fading) return;
-    const start = performance.now();
+    if (!laserStrokes.length) return;
     let frame = 0;
     const tick = (now: number) => {
-      const fraction = clamp((now - start - 600) / 1400, 0, 1);
-      if (fraction === 1) return setFading(null);
-      const at = (1 - fraction) * (fading.points.length - 1);
-      const i = Math.floor(at);
-      const a = fading.points[i];
-      const b = fading.points[i + 1] ?? a;
-      fadeLine.current?.points([
-        ...fading.points.slice(0, i + 1).flat(),
-        a[0] + (b[0] - a[0]) * (at - i),
-        a[1] + (b[1] - a[1]) * (at - i),
-      ]);
+      setLaserStrokes((strokes) => strokes.filter(({ createdAt }) => now - createdAt < 1200));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [fading]);
+  }, [laserStrokes.length]);
 
   const inside = (p: Point) => p.x >= 0 && p.y >= 0 && p.x <= width && p.y <= logicalHeight;
   const pointer = () => stage.current?.getPointerPosition();
@@ -351,7 +347,10 @@ export default function PositioningCanvas({
     }
     if (stroke.placement.kind === "FADE_PEN") {
       if (stroke.points.length > 1) {
-        setFading({ start: stroke.start, points: stroke.points });
+        setLaserStrokes((strokes) => [
+          ...strokes.slice(-7),
+          { id: performance.now(), start: stroke.start, points: stroke.points, createdAt: performance.now() },
+        ]);
       }
       return;
     }
@@ -558,77 +557,118 @@ export default function PositioningCanvas({
               ))}
               {scene
                 .filter(({ state }) => !state.hidden)
-                .map(({ entity, state, source }) => (
-                  <EntityNode
-                    key={entity.id}
-                    entity={entity}
-                    state={state}
-                    character={characters[entity.id]}
-                    classColor={entity.kind === "CLASS" ? classColors.get(entity.classId) : undefined}
-                    worldMarkers={worldMarkers}
-                    x={state.x * width}
-                    y={state.y * logicalHeight}
-                    hovered={hovered === entity.id}
-                    highlighted={
-                      highlightedIds.has(entity.id) &&
-                      !tool &&
-                      !state.locked &&
-                      (selectedIds.includes(entity.id) || eligible(entity.id))
-                    }
-                    draggable={canEdit && !state.locked && !tool && !targetMode}
-                    onSelect={onSelect}
-                    targetMode={targetMode}
-                    onTargetPick={onTargetPick}
-                    onHover={handleHover}
-                    onEditLabel={
-                      canEdit
-                        ? (id) => {
-                            const textState = document.frames[0].states.find((entry) => entry.entityId === id);
-                            if (textState) setEditingText({ id, value: textState.label });
-                          }
-                        : () => undefined
-                    }
-                    onMove={(node) => {
-                      const p = normalizePoint(node.position(), logical);
-                      setMove({ ...p, id: entity.id });
-                    }}
-                    onCommit={(node, operation) => {
-                      const p = normalizePoint(node.position(), logical);
-                      const size =
-                        "width" in entity.settings && operation === "resize"
-                          ? {
-                              width: clamp(entity.settings.width * node.scaleX(), 4, 4000),
-                              height: clamp(entity.settings.height * node.scaleY(), 4, 4000),
-                            }
-                          : undefined;
-                      if (size && entity.kind === "CREATURE") size.height = size.width;
-                      node.scale({ x: 1, y: 1 });
-                      node.position(
-                        operation === "rotate"
-                          ? { x: state.x * width, y: state.y * logicalHeight }
-                          : { x: p.x * width, y: p.y * logicalHeight },
-                      );
-                      setMove(null);
-                      onTransform(
-                        {
-                          ...source,
-                          x: operation === "rotate" ? source.x : p.x,
-                          y: operation === "rotate" ? source.y : p.y,
-                          pin:
-                            source.pin && operation !== "rotate"
+                .map(({ entity, state, source }) =>
+                  (() => {
+                    const baseSettings =
+                      transformingId === entity.id ? transformBase.current.get(entity.id) : undefined;
+                    const renderEntity = baseSettings
+                      ? ({ ...entity, settings: baseSettings } as PositioningEntity)
+                      : entity;
+                    return (
+                      <EntityNode
+                        key={entity.id}
+                        entity={renderEntity}
+                        state={state}
+                        character={characters[entity.id]}
+                        classColor={entity.kind === "CLASS" ? classColors.get(entity.classId) : undefined}
+                        worldMarkers={worldMarkers}
+                        x={state.x * width}
+                        y={state.y * logicalHeight}
+                        hovered={hovered === entity.id}
+                        highlighted={
+                          highlightedIds.has(entity.id) &&
+                          !tool &&
+                          !state.locked &&
+                          (selectedIds.includes(entity.id) || eligible(entity.id))
+                        }
+                        draggable={canEdit && !state.locked && !tool && !targetMode}
+                        onSelect={onSelect}
+                        targetMode={targetMode}
+                        onTargetPick={onTargetPick}
+                        onHover={handleHover}
+                        onEditLabel={
+                          canEdit
+                            ? (id) => {
+                                const textState = document.frames[0].states.find((entry) => entry.entityId === id);
+                                if (textState) setEditingText({ id, value: textState.label });
+                              }
+                            : () => undefined
+                        }
+                        onMove={(node) => {
+                          const p = normalizePoint(node.position(), logical);
+                          setMove({ ...p, id: entity.id });
+                        }}
+                        onTransformStart={() => {
+                          transformBase.current.set(entity.id, entity.settings);
+                          setTransformingId(entity.id);
+                          onGestureStart();
+                        }}
+                        onCommit={(node, operation) => {
+                          const p = normalizePoint(node.position(), logical);
+                          const original = transformBase.current.get(entity.id) ?? entity.settings;
+                          const size =
+                            "width" in original && operation === "resize"
                               ? {
-                                  ...source.pin,
-                                  x: resolvedStates.get(source.pin.targetId)?.x ?? source.pin.x,
-                                  y: resolvedStates.get(source.pin.targetId)?.y ?? source.pin.y,
+                                  width: clamp(original.width * node.scaleX(), 4, 4000),
+                                  height: clamp(original.height * node.scaleY(), 4, 4000),
                                 }
-                              : source.pin,
-                          rotationDeg: source.facingId ? source.rotationDeg : node.rotation() % 360,
-                        },
-                        size,
-                      );
-                    }}
-                  />
-                ))}
+                              : undefined;
+                          if (size && entity.kind === "CREATURE") size.height = size.width;
+                          node.scale({ x: 1, y: 1 });
+                          node.position(
+                            operation === "rotate"
+                              ? { x: state.x * width, y: state.y * logicalHeight }
+                              : { x: p.x * width, y: p.y * logicalHeight },
+                          );
+                          setMove(null);
+                          onTransformPreview(
+                            {
+                              ...source,
+                              x: operation === "rotate" ? source.x : p.x,
+                              y: operation === "rotate" ? source.y : p.y,
+                              pin:
+                                source.pin && operation !== "rotate"
+                                  ? {
+                                      ...source.pin,
+                                      x: resolvedStates.get(source.pin.targetId)?.x ?? source.pin.x,
+                                      y: resolvedStates.get(source.pin.targetId)?.y ?? source.pin.y,
+                                    }
+                                  : source.pin,
+                              rotationDeg: source.facingId ? source.rotationDeg : node.rotation() % 360,
+                            },
+                            size,
+                          );
+                          transformBase.current.delete(entity.id);
+                          setTransformingId(null);
+                          onGestureCommit();
+                        }}
+                        onPreview={(node, operation) => {
+                          const p = normalizePoint(node.position(), logical);
+                          if (!transformBase.current.has(entity.id))
+                            transformBase.current.set(entity.id, entity.settings);
+                          const original = transformBase.current.get(entity.id) ?? entity.settings;
+                          const size =
+                            "width" in original && operation === "resize"
+                              ? {
+                                  width: clamp(original.width * node.scaleX(), 4, 4000),
+                                  height: clamp(original.height * node.scaleY(), 4, 4000),
+                                }
+                              : undefined;
+                          if (size && entity.kind === "CREATURE") size.height = size.width;
+                          onTransformPreview(
+                            {
+                              ...source,
+                              x: operation === "rotate" ? source.x : p.x,
+                              y: operation === "rotate" ? source.y : p.y,
+                              rotationDeg: source.facingId ? source.rotationDeg : node.rotation() % 360,
+                            },
+                            size,
+                          );
+                        }}
+                      />
+                    );
+                  })(),
+                )}
             </Group>
           </Layer>
           <Layer name="editor-overlay" listening={!tool && canEdit && !targetMode}>
@@ -642,18 +682,19 @@ export default function PositioningCanvas({
                 dash={tool?.kind === "PEN" || tool?.kind === "FADE_PEN" ? dashArray(brushSettings.dash) : undefined}
                 lineCap="round"
               />
-              {fading && (
-                <Line
-                  ref={fadeLine}
-                  {...fading.start}
-                  points={fading.points.flat()}
-                  listening={false}
-                  stroke={brushSettings.color}
-                  strokeWidth={brushSettings.strokeWidth}
-                  dash={dashArray(brushSettings.dash)}
-                  lineCap="round"
-                />
-              )}
+              {laserStrokes.map((stroke) => (
+                <Group key={stroke.id} x={stroke.start.x} y={stroke.start.y}>
+                  <Line
+                    points={stroke.points.flat()}
+                    listening={false}
+                    opacity={clamp(1 - (performance.now() - stroke.createdAt) / 1200, 0, 1)}
+                    stroke={brushSettings.color}
+                    strokeWidth={brushSettings.strokeWidth}
+                    dash={dashArray(brushSettings.dash)}
+                    lineCap="round"
+                  />
+                </Group>
+              ))}
             </Group>
             <Transformer
               ref={transformer}
@@ -662,11 +703,11 @@ export default function PositioningCanvas({
                 !selectedState?.facingId && selectedEntity?.kind !== "CIRCLE" && selectedEntity?.kind !== "CONE"
               }
               keepRatio={selectedEntity?.kind === "CREATURE" || (selectedState?.keepAspect ?? true)}
-              borderStroke="#818cf8"
-              borderStrokeWidth={1.5}
-              anchorStroke="#60a5fa"
+              borderStroke="#6E6DD9"
+              borderStrokeWidth={1}
+              anchorStroke="#6E6DD9"
               anchorFill="#ffffff"
-              anchorSize={8}
+              anchorSize={14}
               enabledAnchors={
                 selectedEntity && ["CIRCLE", "RECTANGLE", "TRIANGLE", "CONE"].includes(selectedEntity.kind)
                   ? [
@@ -691,7 +732,9 @@ export default function PositioningCanvas({
                   x={selectedState.x * width}
                   y={selectedState.y * logicalHeight}
                   onChange={(patch) => onShapeSettings(selectedEntity.id, patch)}
-                  onStateChange={(patch) => onTransform({ ...selectedState, ...patch })}
+                  onStateChange={(patch) => onTransformPreview({ ...selectedState, ...patch })}
+                  onGestureStart={onGestureStart}
+                  onGestureCommit={onGestureCommit}
                 />
               </Group>
             ) : null}
@@ -897,6 +940,8 @@ function ShapeHandles({
   y,
   onChange,
   onStateChange,
+  onGestureStart,
+  onGestureCommit,
 }: {
   entity: Extract<PositioningEntity, { kind: "CIRCLE" | "CONE" }>;
   state: PositioningState;
@@ -904,18 +949,32 @@ function ShapeHandles({
   y: number;
   onChange: (patch: Partial<PositioningEntity["settings"]>) => void;
   onStateChange: (patch: Partial<PositioningState>) => void;
+  onGestureStart: () => void;
+  onGestureCommit: () => void;
 }) {
-  const coneRotation = useRef(state.rotationDeg);
-  const handle = (cx: number, cy: number, onDrag: (x: number, y: number) => void) => (
+  const group = useRef<Konva.Group>(null);
+  const arcDrag = useRef<{
+    previousAngle: number;
+    totalDelta: number;
+    startSweep: number;
+    startedFull: boolean;
+  } | null>(null);
+  const coneDrag = useRef<{ startAngle: number; startRotation: number } | null>(null);
+  const handle = (
+    cx: number,
+    cy: number,
+    onStart: () => void,
+    onDrag: (point: Point) => Point | undefined,
+    onEnd?: () => void,
+  ) => (
     <CanvasCircle
       x={cx}
       y={cy}
-      radius={5}
+      radius={8}
       fill="#ffffff"
-      stroke="#60a5fa"
-      strokeWidth={1.5}
+      stroke="#6E6DD9"
+      strokeWidth={2}
       draggable
-      dragBoundFunc={(point) => point}
       onMouseDown={(event) => {
         event.cancelBubble = true;
       }}
@@ -924,7 +983,7 @@ function ShapeHandles({
       }}
       onDragStart={(event) => {
         event.cancelBubble = true;
-        coneRotation.current = state.rotationDeg;
+        onStart();
       }}
       onMouseEnter={(event) => {
         event.target.getStage()?.container().style.setProperty("cursor", "pointer");
@@ -933,25 +992,109 @@ function ShapeHandles({
         event.target.getStage()?.container().style.removeProperty("cursor");
       }}
       onDragMove={(event) => {
-        const point = event.target.position();
-        onDrag(point.x, point.y);
+        event.cancelBubble = true;
+        const pointer = event.target.getStage()?.getPointerPosition();
+        const transform = group.current?.getAbsoluteTransform().copy().invert();
+        if (pointer && transform) {
+          const next = onDrag(transform.point(pointer));
+          if (next) event.target.position(next);
+        }
+      }}
+      onDragEnd={(event) => {
+        event.cancelBubble = true;
+        onEnd?.();
+        onGestureCommit();
       }}
     />
   );
-  const sweepFromPoint = (px: number, py: number, maximum = 360) =>
-    clamp((Math.abs(Math.atan2(px, -py)) * 360) / Math.PI, 5, maximum);
+  const angleOf = ({ x: px, y: py }: Point) => ((Math.atan2(px, -py) * 180) / Math.PI + 360) % 360;
   if (entity.kind === "CIRCLE") {
     const size = entity.settings;
-    const radius = Math.min(size.width, size.height) / 2;
-    const inner = radius * size.innerRatio;
-    const sweep = size.sweep ?? 360;
-    const half = (sweep * Math.PI) / 360;
-    const arcX = sweep >= 359.9 ? 0 : (Math.sin(half) * size.width) / 2;
-    const arcY = sweep >= 359.9 ? -size.height / 2 : (-Math.cos(half) * size.height) / 2;
+    const radiusX = size.width / 2;
+    const radiusY = size.height / 2;
+    const start = size.arcStartDeg ?? 0;
+    const sweep = size.arcSweepDeg ?? size.sweep ?? 360;
+    const innerRatio = size.innerRatio;
+    const handleRatio = (1 + innerRatio) / 2;
+    const pointAt = (angle: number, ratio = handleRatio) => {
+      const radians = (angle * Math.PI) / 180;
+      return { x: Math.sin(radians) * radiusX * ratio, y: -Math.cos(radians) * radiusY * ratio };
+    };
+    const ellipseAngleOf = ({ x: px, y: py }: Point) =>
+      ((Math.atan2(px / Math.max(1, radiusX), -py / Math.max(1, radiusY)) * 180) / Math.PI + 360) % 360;
+    const innerAngle = size.innerAngleDeg ?? 0;
+    const innerRadians = (innerAngle * Math.PI) / 180;
+    const innerPoint = {
+      x: Math.sin(innerRadians) * radiusX * innerRatio,
+      y: -Math.cos(innerRadians) * radiusY * innerRatio,
+    };
+    const startPoint = pointAt(start);
+    const endPoint = pointAt(start + sweep);
+    const startHandle =
+      Math.abs(sweep) < 359.999
+        ? handle(startPoint.x, startPoint.y, onGestureStart, (point) => {
+            const angle = ellipseAngleOf(point);
+            onChange({ arcStartDeg: angle });
+            return pointAt(angle);
+          })
+        : null;
+    const arcHandle = handle(
+      endPoint.x,
+      endPoint.y,
+      () => {
+        onGestureStart();
+        const pointer = group.current?.getStage()?.getPointerPosition();
+        const transform = group.current?.getAbsoluteTransform().copy().invert();
+        const point = pointer && transform ? transform.point(pointer) : { x: 0, y: -radiusY * handleRatio };
+        arcDrag.current = {
+          previousAngle: ellipseAngleOf(point),
+          totalDelta: 0,
+          startSweep: sweep,
+          startedFull: Math.abs(sweep) >= 359.999,
+        };
+      },
+      (point) => {
+        const angle = ellipseAngleOf(point);
+        const drag = arcDrag.current;
+        if (!drag) return;
+        let delta = angle - drag.previousAngle;
+        if (delta > 180) delta -= 360;
+        if (delta < -180) delta += 360;
+        drag.previousAngle = angle;
+        drag.totalDelta += delta;
+        const minimum = 18;
+        let arcSweep = drag.startedFull
+          ? drag.totalDelta >= 0
+            ? -360 + drag.totalDelta
+            : 360 + drag.totalDelta
+          : drag.startSweep + drag.totalDelta;
+        if (arcSweep > 360) arcSweep = -360 + (arcSweep - 360);
+        if (arcSweep < -360) arcSweep = 360 + (arcSweep + 360);
+        if (Math.abs(arcSweep) < minimum) {
+          arcSweep = drag.startSweep < 0 && drag.totalDelta > 0 ? minimum : -minimum;
+        }
+        if (Math.abs(arcSweep) > 357) arcSweep = arcSweep < 0 ? -360 : 360;
+        onChange({ arcSweepDeg: arcSweep });
+        return pointAt(start + arcSweep);
+      },
+      () => {
+        arcDrag.current = null;
+      },
+    );
     return (
-      <Group x={x} y={y} rotation={state.rotationDeg}>
-        {handle(0, -inner, (px, py) => onChange({ innerRatio: clamp(Math.hypot(px, py) / radius, 0, 0.95) }))}
-        {handle(arcX, arcY, (px, py) => onChange({ sweep: sweepFromPoint(px, py) }))}
+      <Group ref={group} x={x} y={y} rotation={state.rotationDeg}>
+        {handle(innerPoint.x, innerPoint.y, onGestureStart, (point) => {
+          const normalizedDistance = Math.hypot(point.x / Math.max(1, radiusX), point.y / Math.max(1, radiusY));
+          const nextRatio = normalizedDistance <= 0.1 ? 0 : clamp(normalizedDistance, 0, 0.95);
+          const angle = ellipseAngleOf(point);
+          onChange({ innerRatio: nextRatio, innerAngleDeg: angle });
+          return {
+            x: Math.sin((angle * Math.PI) / 180) * radiusX * nextRatio,
+            y: -Math.cos((angle * Math.PI) / 180) * radiusY * nextRatio,
+          };
+        })}
+        {startHandle}
+        {arcHandle}
       </Group>
     );
   }
@@ -960,15 +1103,50 @@ function ShapeHandles({
   const edgeX = Math.sin(half) * size.width;
   const edgeY = -Math.cos(half) * size.height;
   return (
-    <Group x={x} y={y} rotation={state.rotationDeg}>
-      {handle(-edgeX, edgeY, (px, py) => onChange({ angle: sweepFromPoint(px, py, 350) }))}
-      {handle(edgeX, edgeY, (px, py) => onChange({ angle: sweepFromPoint(px, py, 350) }))}
-      {handle(0, -size.height, (px, py) => {
-        const radius = clamp(Math.hypot(px, py), 4, 4000);
-        const delta = (Math.atan2(px, -py) * 180) / Math.PI;
-        onChange({ width: radius, height: radius });
-        onStateChange({ rotationDeg: clamp(coneRotation.current + delta, -360, 360) });
+    <Group ref={group} x={x} y={y} rotation={state.rotationDeg}>
+      {handle(-edgeX, edgeY, onGestureStart, (point) => {
+        const halfAngle = clamp(Math.abs(((angleOf(point) + 180) % 360) - 180), 2.5, 175);
+        const angle = halfAngle * 2;
+        onChange({ angle });
+        return {
+          x: -Math.sin((halfAngle * Math.PI) / 180) * size.width,
+          y: -Math.cos((halfAngle * Math.PI) / 180) * size.height,
+        };
       })}
+      {handle(edgeX, edgeY, onGestureStart, (point) => {
+        const halfAngle = clamp(Math.abs(((angleOf(point) + 180) % 360) - 180), 2.5, 175);
+        const angle = halfAngle * 2;
+        onChange({ angle });
+        return {
+          x: Math.sin((halfAngle * Math.PI) / 180) * size.width,
+          y: -Math.cos((halfAngle * Math.PI) / 180) * size.height,
+        };
+      })}
+      {handle(
+        0,
+        -size.height,
+        () => {
+          onGestureStart();
+          const pointer = group.current?.getStage()?.getPointerPosition();
+          const transform = group.current?.getAbsoluteTransform().copy().invert();
+          const point = pointer && transform ? transform.point(pointer) : { x: 0, y: -size.height };
+          coneDrag.current = { startAngle: angleOf(point) + state.rotationDeg, startRotation: state.rotationDeg };
+        },
+        (point) => {
+          const radius = clamp(Math.hypot(point.x, point.y), 4, 4000);
+          const drag = coneDrag.current;
+          if (!drag) return;
+          let delta = angleOf(point) + state.rotationDeg - drag.startAngle;
+          if (delta > 180) delta -= 360;
+          if (delta < -180) delta += 360;
+          onChange({ width: radius, height: radius });
+          onStateChange({ rotationDeg: clamp(drag.startRotation + delta, -360, 360) });
+          return { x: 0, y: -radius };
+        },
+        () => {
+          coneDrag.current = null;
+        },
+      )}
     </Group>
   );
 }
@@ -990,6 +1168,8 @@ function EntityNode({
   onHover,
   onEditLabel,
   onCommit,
+  onPreview,
+  onTransformStart: onEntityTransformStart,
   onMove,
 }: {
   entity: PositioningEntity;
@@ -1008,6 +1188,8 @@ function EntityNode({
   onHover: (id: string | null) => void;
   onEditLabel: (id: string) => void;
   onCommit: (node: Konva.Node, operation: "move" | "resize" | "rotate") => void;
+  onPreview: (node: Konva.Node, operation: "move" | "resize" | "rotate") => void;
+  onTransformStart: () => void;
   onMove: (node: Konva.Node) => void;
 }) {
   const icon = useImage(entityIcon(entity, character, worldMarkers));
@@ -1091,18 +1273,29 @@ function EntityNode({
       }}
       onMouseEnter={() => onHover(entity.id)}
       onMouseLeave={() => onHover(null)}
-      onDragStart={() => onSelect(entity.id)}
-      onDragMove={(event) => onMove(event.currentTarget)}
+      onDragStart={() => {
+        onSelect(entity.id);
+        onEntityTransformStart();
+      }}
+      onDragMove={(event) => {
+        onMove(event.currentTarget);
+        onPreview(event.currentTarget, "move");
+      }}
       onDragEnd={(event) => {
         onCommit(event.currentTarget, "move");
         onHover(entity.id);
       }}
       onTransformStart={(event) => {
+        onEntityTransformStart();
         const tr = event.currentTarget.getStage()?.findOne("Transformer") as Konva.Transformer | undefined;
         rotating.current = tr?.getActiveAnchor() === "rotater";
       }}
       onTransform={(event) => {
         if (entity.kind === "CREATURE") upright.current?.rotation(-event.currentTarget.rotation());
+        const transformer = event.currentTarget.getStage()?.findOne("Transformer") as Konva.Transformer | undefined;
+        const anchor = transformer?.getActiveAnchor();
+        const operation = anchor === "rotater" ? "rotate" : "resize";
+        onPreview(event.currentTarget, operation);
       }}
       onTransformEnd={(event) => onCommit(event.currentTarget, rotating.current ? "rotate" : "resize")}
     >
@@ -1181,15 +1374,6 @@ function EntityNode({
             <Rect x={-size.width / 2} y={-size.height / 2} width={size.width} height={size.height} fill="transparent" />
           )
         ) : null}
-        {classRing && (entity.kind === "CLASS" || entity.kind === "SPEC" || entity.kind === "PLAYER") ? (
-          <Ellipse
-            radiusX={size.width / 2 - 1}
-            radiusY={size.height / 2 - 1}
-            stroke={classRing}
-            strokeWidth={2}
-            listening={false}
-          />
-        ) : null}
         {facing ? (
           <Group opacity={facing.opacity} listening={false}>
             {!facing.hidden && <Path data={facing.ring} stroke={facing.color} strokeWidth={3} lineCap="round" />}
@@ -1257,6 +1441,15 @@ function EntityNode({
             listening={false}
           />
         ) : null}
+        {classRing && (entity.kind === "CLASS" || entity.kind === "SPEC" || entity.kind === "PLAYER") ? (
+          <Ellipse
+            radiusX={size.width / 2 - 1}
+            radiusY={size.height / 2 - 1}
+            stroke={classRing}
+            strokeWidth={2}
+            listening={false}
+          />
+        ) : null}
         {label ? <EntityLabel text={label} style={labelLayout(entity, state, classColor ?? character?.color)} /> : null}
       </Group>
       {highlighted && (
@@ -1277,8 +1470,9 @@ function EntityOutline({
   state: PositioningState;
   hovered: boolean;
 }) {
-  const stroke = "#818cf8";
-  const strokeWidth = hovered ? 2.5 : 1.5;
+  if (entity.kind === "CONE") return null;
+  const stroke = "#6E6DD9";
+  const strokeWidth = hovered ? 2 : 1;
   const props = { stroke, strokeWidth, strokeScaleEnabled: false, listening: false };
   if (entity.kind === "PATH") return <Path data={linePath(entity)} {...props} strokeWidth={2} />;
   if (entity.kind === "TEXT") {

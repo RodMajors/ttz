@@ -14,6 +14,7 @@ import {
   Eye,
   EyeOff,
   ImageIcon,
+  Layers,
   LockKeyhole,
   LockKeyholeOpen,
   MoveUpRight,
@@ -21,7 +22,7 @@ import {
   Triangle,
   Type,
 } from "lucide-react";
-import { type DragEvent, useRef, useState } from "react";
+import { type DragEvent, Fragment, useRef, useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
 import { Button } from "@/components/ui/button";
 import type { BrushSettings, Placement } from "./board-store";
@@ -130,7 +131,7 @@ export function PositioningInspector({
         {editable && (tool?.kind === "PEN" || tool?.kind === "FADE_PEN") ? (
           <section className="mb-2 flex flex-col gap-1.5" aria-label="画笔属性">
             <h3 className="text-xs font-medium text-muted-foreground">
-              {tool.kind === "FADE_PEN" ? "淡出画笔" : "画笔"}
+              {tool.kind === "FADE_PEN" ? "激光笔" : "画笔"}
             </h3>
             <div className="grid grid-cols-[3.45rem_minmax(0,1fr)] items-center gap-1 text-xs">
               <span className="text-muted-foreground">线条</span>
@@ -288,123 +289,133 @@ export function PositioningInspector({
           {layers.map(({ entity, state }, index) => {
             const name = label(entity, state);
             const blocked = state.hidden || state.locked;
+            const group = document.groups?.find(({ entityIds }) => entityIds.includes(entity.id));
+            const groupStart = group?.entityIds[0] === entity.id;
             return (
-              <li
-                key={entity.id}
-                className={cn(
-                  "group relative flex min-w-0 items-center gap-0.5 rounded-md border-y border-transparent",
-                  selectedIds.includes(entity.id) && "bg-accent",
-                  editable && "cursor-grab active:cursor-grabbing",
-                  drop?.id === entity.id && (drop.above ? "border-t-primary" : "border-b-primary"),
-                )}
-                draggable={editable}
-                onPointerDownCapture={() => {
-                  actionPointer.current = false;
-                }}
-                onContextMenuCapture={() => onContextEntity(entity.id)}
-                onDragStart={(event) => {
-                  if (!editable || actionPointer.current) {
-                    event.preventDefault();
-                    return;
-                  }
-                  dragId.current = entity.id;
-                  event.dataTransfer.setData("text/plain", entity.id);
-                  event.dataTransfer.effectAllowed = "move";
-                  onHover(null);
-                }}
-                onDragEnd={finishDrag}
-                onMouseEnter={() => {
-                  if (!blocked) onHover(entity.id);
-                }}
-                onMouseLeave={() => onHover(null)}
-                onDragOver={(event) => {
-                  if (!editable || !dragId.current || dragId.current === entity.id) return;
-                  event.preventDefault();
-                  event.dataTransfer.dropEffect = "move";
-                  const above = edge(event);
-                  setDrop((current) =>
-                    current?.id === entity.id && current.above === above ? current : { id: entity.id, above },
-                  );
-                }}
-                onDrop={(event) => {
-                  if (!editable || !dragId.current) return;
-                  event.preventDefault();
-                  onReorder(dragId.current, entity.id, edge(event));
-                  finishDrag();
-                }}
-              >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  aria-disabled={!!blocked}
-                  onClick={() => {
-                    if (!blocked) onSelect(entity.id);
+              <Fragment key={entity.id}>
+                {groupStart ? (
+                  <li className="flex items-center gap-1 rounded-sm px-1 py-1 text-xs font-medium text-muted-foreground">
+                    <Layers className="size-3" />
+                    <span className="truncate">{group.name}</span>
+                  </li>
+                ) : null}
+                <li
+                  className={cn(
+                    "group relative flex min-w-0 items-center gap-0.5 rounded-md border-y border-transparent",
+                    group && "ml-3",
+                    selectedIds.includes(entity.id) && "bg-accent",
+                    editable && "cursor-grab active:cursor-grabbing",
+                    drop?.id === entity.id && (drop.above ? "border-t-primary" : "border-b-primary"),
+                  )}
+                  draggable={editable}
+                  onPointerDownCapture={() => {
+                    actionPointer.current = false;
                   }}
-                  title={editable ? "拖动排序，或按 Alt + ↑ / ↓" : undefined}
-                  onKeyDown={(event) => {
-                    if (!editable || !event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
-                    const above = event.key === "ArrowUp";
-                    const target = layers[index + (above ? -1 : 1)];
-                    if (!target) return;
-                    event.preventDefault();
-                    onReorder(entity.id, target.entity.id, above);
+                  onContextMenuCapture={() => onContextEntity(entity.id)}
+                  onDragStart={(event) => {
+                    if (!editable || actionPointer.current) {
+                      event.preventDefault();
+                      return;
+                    }
+                    dragId.current = entity.id;
+                    event.dataTransfer.setData("text/plain", entity.id);
+                    event.dataTransfer.effectAllowed = "move";
+                    onHover(null);
                   }}
-                  aria-pressed={selectedIds.includes(entity.id)}
-                  className={cn("min-w-0 flex-1 cursor-inherit justify-start px-1", state.hidden && "line-through")}
+                  onDragEnd={finishDrag}
+                  onMouseEnter={() => {
+                    if (!blocked) onHover(entity.id);
+                  }}
+                  onMouseLeave={() => onHover(null)}
+                  onDragOver={(event) => {
+                    if (!editable || !dragId.current || dragId.current === entity.id) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    const above = edge(event);
+                    setDrop((current) =>
+                      current?.id === entity.id && current.above === above ? current : { id: entity.id, above },
+                    );
+                  }}
+                  onDrop={(event) => {
+                    if (!editable || !dragId.current) return;
+                    event.preventDefault();
+                    onReorder(dragId.current, entity.id, edge(event));
+                    finishDrag();
+                  }}
                 >
-                  <LayerIcon
-                    entity={entity}
-                    state={state}
-                    src={entityIcon(entity, characters[entity.id], worldMarkers)}
-                  />
-                  <span title={name} className="truncate">
-                    {name}
-                  </span>
-                </Button>
-                {editable ? (
-                  <fieldset
-                    aria-label={`图层操作：${name}`}
-                    onPointerDown={() => {
-                      actionPointer.current = true;
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    aria-disabled={!!blocked}
+                    onClick={() => {
+                      if (!blocked) onSelect(entity.id);
                     }}
-                    onDragStart={(event) => event.preventDefault()}
-                    className={cn(
-                      "flex shrink-0 items-center gap-0.5 transition-opacity",
-                      !blocked &&
-                        "[@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
-                    )}
+                    title={editable ? "拖动排序，或按 Alt + ↑ / ↓" : undefined}
+                    onKeyDown={(event) => {
+                      if (!editable || !event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+                      const above = event.key === "ArrowUp";
+                      const target = layers[index + (above ? -1 : 1)];
+                      if (!target) return;
+                      event.preventDefault();
+                      onReorder(entity.id, target.entity.id, above);
+                    }}
+                    aria-pressed={selectedIds.includes(entity.id)}
+                    className={cn("min-w-0 flex-1 cursor-inherit justify-start px-1", state.hidden && "line-through")}
                   >
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={`${state.hidden ? "显示" : "隐藏"}：${name}`}
-                      aria-pressed={!!state.hidden}
-                      onClick={() => onState(entity.id, { hidden: !state.hidden })}
+                    <LayerIcon
+                      entity={entity}
+                      state={state}
+                      src={entityIcon(entity, characters[entity.id], worldMarkers)}
+                    />
+                    <span title={name} className="truncate">
+                      {name}
+                    </span>
+                  </Button>
+                  {editable ? (
+                    <fieldset
+                      aria-label={`图层操作：${name}`}
+                      onPointerDown={() => {
+                        actionPointer.current = true;
+                      }}
+                      onDragStart={(event) => event.preventDefault()}
+                      className={cn(
+                        "flex shrink-0 items-center gap-0.5 transition-opacity",
+                        !blocked &&
+                          "[@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+                      )}
                     >
-                      {state.hidden ? <EyeOff /> : <Eye />}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={`${state.locked ? "解锁" : "锁定"}：${name}`}
-                      aria-pressed={state.locked}
-                      onClick={() => onState(entity.id, { locked: !state.locked })}
-                    >
-                      {state.locked ? <LockKeyhole /> : <LockKeyholeOpen />}
-                    </Button>
-                  </fieldset>
-                ) : (
-                  blocked &&
-                  (state.hidden ? (
-                    <EyeOff className="size-3" aria-label="已隐藏" />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`${state.hidden ? "显示" : "隐藏"}：${name}`}
+                        aria-pressed={!!state.hidden}
+                        onClick={() => onState(entity.id, { hidden: !state.hidden })}
+                      >
+                        {state.hidden ? <EyeOff /> : <Eye />}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`${state.locked ? "解锁" : "锁定"}：${name}`}
+                        aria-pressed={state.locked}
+                        onClick={() => onState(entity.id, { locked: !state.locked })}
+                      >
+                        {state.locked ? <LockKeyhole /> : <LockKeyholeOpen />}
+                      </Button>
+                    </fieldset>
                   ) : (
-                    <LockKeyhole className="size-3" aria-label="已锁定" />
-                  ))
-                )}
-              </li>
+                    blocked &&
+                    (state.hidden ? (
+                      <EyeOff className="size-3" aria-label="已隐藏" />
+                    ) : (
+                      <LockKeyhole className="size-3" aria-label="已锁定" />
+                    ))
+                  )}
+                </li>
+              </Fragment>
             );
           })}
         </ul>

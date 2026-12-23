@@ -200,6 +200,14 @@ export const positioningEntitySchema = z.discriminatedUnion("kind", [
     settings: region.extend({
       innerRatio: z.number().min(0).max(0.95),
       sweep: z.number().min(5).max(360).optional(),
+      arcStartDeg: z.number().min(0).max(360).optional(),
+      arcSweepDeg: z
+        .number()
+        .min(-360)
+        .max(360)
+        .refine((value) => Math.abs(value) >= 18)
+        .optional(),
+      innerAngleDeg: z.number().min(-360).max(360).optional(),
       center: z.strictObject({ color, size: z.number().min(1).max(60) }).optional(),
       pulse: z.boolean().optional(),
     }),
@@ -268,6 +276,13 @@ const state = z.strictObject({
 });
 export type PositioningState = z.infer<typeof state>;
 
+const positioningGroupSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string().trim().min(1).max(64),
+  entityIds: z.array(z.uuid()).min(1).max(positioningEntityLimit),
+});
+export type PositioningGroup = z.infer<typeof positioningGroupSchema>;
+
 const frame = z.strictObject({
   id: z.uuid(),
   title: z.string().trim().min(1).max(128),
@@ -282,11 +297,13 @@ export const positioningDocumentSchema = z
   .strictObject({
     schemaVersion: z.literal(1),
     entities: z.array(positioningEntitySchema).max(positioningEntityLimit),
+    groups: z.array(positioningGroupSchema).max(100).optional(),
     // 保留稳定的帧/实体 ID；首期只开放单帧编辑。
     frames: z.tuple([frame]),
   })
   .superRefine((document, context) => {
     const entityIds = new Set(document.entities.map(({ id }) => id));
+    const groups = document.groups ?? [];
     const states = document.frames[0].states;
     const stateIds = new Set(states.map(({ entityId }) => entityId));
     if (
@@ -298,6 +315,22 @@ export const positioningDocumentSchema = z
       context.addIssue({ code: "custom", message: "站位图元存在重复 ID 或无效的帧引用" });
     }
     const byId = new Map(states.map((entry) => [entry.entityId, entry]));
+    const groupIds = new Set<string>();
+    const groupedEntityIds = new Set<string>();
+    for (const group of groups) {
+      if (groupIds.has(group.id)) {
+        context.addIssue({ code: "custom", message: "站位图层组存在重复 ID" });
+        break;
+      }
+      groupIds.add(group.id);
+      for (const entityId of group.entityIds) {
+        if (!entityIds.has(entityId) || groupedEntityIds.has(entityId)) {
+          context.addIssue({ code: "custom", message: "站位图层组包含无效或重复图元" });
+          break;
+        }
+        groupedEntityIds.add(entityId);
+      }
+    }
     const invalidRef = (id: string, ref?: string) => !!ref && (ref === id || !entityIds.has(ref));
     const visited = new Set<string>();
     for (const { entityId, pin, facingId, connections } of states) {

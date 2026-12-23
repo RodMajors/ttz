@@ -30,6 +30,7 @@ import {
   MousePointer2,
   PawPrint,
   PenLine,
+  PieChart,
   Ruler,
   Settings2,
   Square,
@@ -53,13 +54,13 @@ import { roleAssets } from "./scene";
 
 const tools = [
   { kind: "CIRCLE", label: "圆形 / 圆环", Icon: Circle },
-  { kind: "CONE", label: "扇形", Icon: Triangle },
+  { kind: "CONE", label: "扇形", Icon: PieChart },
   { kind: "TRIANGLE", label: "三角形", Icon: Triangle },
   { kind: "RECTANGLE", label: "矩形", Icon: Square },
   { kind: "LINE", label: "线段", Icon: Minus },
   { kind: "ARROW", label: "箭头", Icon: ArrowRight },
   { kind: "PEN", label: "画笔", Icon: PenLine },
-  { kind: "FADE_PEN", label: "淡出画笔", Icon: Highlighter },
+  { kind: "FADE_PEN", label: "激光笔", Icon: Highlighter },
   { kind: "TEXT", label: "文字", Icon: Type },
   { kind: "MEASURE", label: "测距", Icon: Ruler },
 ] as const;

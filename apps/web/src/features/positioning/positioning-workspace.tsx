@@ -184,11 +184,10 @@ function Editor({
     dash: "SOLID",
   });
   const [targetMode, setTargetMode] = useState<TargetMode | null>(null);
-  const [contextId, setContextId] = useState<string | null>(null);
-  const [clipboard, setClipboard] = useState<{
-    entity: PositioningDocument["entities"][number];
-    state: PositioningState;
-  } | null>(null);
+  const [contextIds, setContextIds] = useState<string[]>([]);
+  const [clipboard, setClipboard] = useState<
+    Array<{ entity: PositioningDocument["entities"][number]; state: PositioningState }>
+  >([]);
   const exporter = useRef<((copy: boolean) => void) | null>(null);
   const grabbed = useRef<Placement | null>(null);
   const [local, setLocal] = useState<PositioningSaveInput | null>(null);
@@ -356,6 +355,15 @@ function Editor({
   function apply(command: (value: PositioningDocument) => PositioningDocument) {
     if (editable) store.getState().change(command);
   }
+  function preview(command: (value: PositioningDocument) => PositioningDocument) {
+    if (editable) {
+      store.getState().beginGesture();
+      store.getState().preview(command);
+    }
+  }
+  function commitGesture() {
+    if (editable) store.getState().commitGesture();
+  }
   function patchState(id: string, patch: Partial<PositioningState>) {
     if (patch.hidden || patch.locked) {
       setSelection((ids) => ids.filter((entry) => entry !== id));
@@ -419,26 +427,31 @@ function Editor({
       ],
     });
   }
-  function removeEntity(id: string) {
-    if (document.frames[0].states.find(({ entityId }) => entityId === id)?.locked) return;
+  function removeEntities(ids: string[]) {
+    const remove = new Set(ids);
+    if (!remove.size) return;
+    if (document.frames[0].states.some(({ entityId, locked }) => remove.has(entityId) && locked)) return;
     apply((value) => {
       const scene = new Map(resolveScene(value).map((entry) => [entry.entity.id, entry]));
       return {
         ...value,
         entities: value.entities
-          .filter((entity) => entity.id !== id)
+          .filter((entity) => !remove.has(entity.id))
           .map((entity) => {
             if (entity.kind !== "PATH") return entity;
             const { startTargetId, endTargetId, points } = entity.settings;
-            if (startTargetId !== id && endTargetId !== id) return entity;
+            if (!remove.has(startTargetId ?? "") && !remove.has(endTargetId ?? "")) return entity;
             const resolved = scene.get(entity.id)?.entity;
             return updateEntitySettings(entity, {
-              startTargetId: startTargetId === id ? undefined : startTargetId,
-              endTargetId: endTargetId === id ? undefined : endTargetId,
+              startTargetId: remove.has(startTargetId ?? "") ? undefined : startTargetId,
+              endTargetId: remove.has(endTargetId ?? "") ? undefined : endTargetId,
               points: points.map((point, i) => {
                 if (
                   resolved?.kind !== "PATH" ||
-                  !((i === 0 && startTargetId === id) || (i === points.length - 1 && endTargetId === id))
+                  !(
+                    (i === 0 && remove.has(startTargetId ?? "")) ||
+                    (i === points.length - 1 && remove.has(endTargetId ?? ""))
+                  )
                 )
                   return point;
                 return [
@@ -452,59 +465,72 @@ function Editor({
           {
             ...value.frames[0],
             states: value.frames[0].states
-              .filter((state) => state.entityId !== id)
+              .filter((state) => !remove.has(state.entityId))
               .map((state) => {
                 const resolved = scene.get(state.entityId)?.state;
                 return {
                   ...state,
-                  ...(state.pin?.targetId === id
+                  ...(state.pin && remove.has(state.pin.targetId)
                     ? { pin: undefined, x: resolved?.x ?? state.x, y: resolved?.y ?? state.y }
                     : {}),
-                  ...(state.facingId === id
+                  ...(state.facingId && remove.has(state.facingId)
                     ? { facingId: undefined, rotationDeg: resolved?.rotationDeg ?? state.rotationDeg }
                     : {}),
-                  connections: state.connections?.filter(({ targetId }) => targetId !== id),
+                  connections: state.connections?.filter(({ targetId }) => !remove.has(targetId)),
                 };
               }),
+            groups: value.groups
+              ?.map((group) => ({ ...group, entityIds: group.entityIds.filter((entityId) => !remove.has(entityId)) }))
+              .filter((group) => group.entityIds.length > 0),
           },
         ],
       };
     });
-    setSelected(null);
+    setSelection((current) => current.filter((id) => !remove.has(id)));
+    setContextIds([]);
   }
-  function copyEntity(id: string, cut = false) {
-    const entry = resolveScene(document).find(({ entity }) => entity.id === id);
-    if (!entry) return;
-    setClipboard({ entity: entry.entity, state: entry.state });
-    if (cut && editable) removeEntity(id);
+  function copyEntities(ids: string[], cut = false) {
+    const selected = new Set(ids);
+    const entries = resolveScene(document)
+      .filter(({ entity }) => selected.has(entity.id))
+      .map(({ entity, state }) => ({ entity, state }));
+    if (!entries.length) return;
+    setClipboard(entries);
+    if (cut && editable) removeEntities(ids);
   }
   function pasteEntity() {
-    if (!editable || !clipboard || document.entities.length >= positioningEntityLimit) return;
-    const { entity: source, state: previous } = clipboard;
-    const id = crypto.randomUUID();
-    const entity = structuredClone(source);
-    entity.id = id;
-    if (entity.kind === "PATH") {
-      entity.settings.startTargetId = undefined;
-      entity.settings.endTargetId = undefined;
-    }
-    const state = {
-      ...structuredClone(previous),
-      entityId: id,
-      x: clamp(previous.x + 0.02, 0, 1),
-      y: clamp(previous.y + 0.02, 0, 1),
-      locked: false,
-      hidden: false,
-      pin: undefined,
-      facingId: undefined,
-      connections: undefined,
-    };
+    if (!editable || !clipboard.length || document.entities.length >= positioningEntityLimit) return;
+    const pasted = clipboard
+      .slice(0, positioningEntityLimit - document.entities.length)
+      .map(({ entity: source, state: previous }) => {
+        const id = crypto.randomUUID();
+        const entity = structuredClone(source);
+        entity.id = id;
+        if (entity.kind === "PATH") {
+          entity.settings.startTargetId = undefined;
+          entity.settings.endTargetId = undefined;
+        }
+        return {
+          entity,
+          state: {
+            ...structuredClone(previous),
+            entityId: id,
+            x: clamp(previous.x + 0.02, 0, 1),
+            y: clamp(previous.y + 0.02, 0, 1),
+            locked: false,
+            hidden: false,
+            pin: undefined,
+            facingId: undefined,
+            connections: undefined,
+          },
+        };
+      });
     apply((current) => ({
       ...current,
-      entities: [...current.entities, entity],
-      frames: [{ ...current.frames[0], states: [...current.frames[0].states, state] }],
+      entities: [...current.entities, ...pasted.map(({ entity }) => entity)],
+      frames: [{ ...current.frames[0], states: [...current.frames[0].states, ...pasted.map(({ state }) => state)] }],
     }));
-    setSelected(id);
+    setSelection(pasted.map(({ state }) => state.entityId));
   }
   function moveLayerTo(id: string, where: "TOP" | "UP" | "DOWN" | "BOTTOM") {
     apply((current) => {
@@ -537,6 +563,24 @@ function Editor({
       return { ...value, frames: [{ ...value.frames[0], manualOrder: true, states }] };
     });
   }
+  function groupEntities(ids: string[]) {
+    const unique = [...new Set(ids)].filter((id) => document.entities.some((entity) => entity.id === id));
+    if (!editable || unique.length < 2) return;
+    apply((value) => ({
+      ...value,
+      groups: [
+        ...(value.groups ?? []).filter((group) => !group.entityIds.some((entityId) => unique.includes(entityId))),
+        { id: crypto.randomUUID(), name: `组合 ${((value.groups?.length ?? 0) + 1).toString()}`, entityIds: unique },
+      ],
+    }));
+  }
+  function ungroupEntity(id: string) {
+    if (!editable) return;
+    apply((value) => ({
+      ...value,
+      groups: value.groups?.filter((group) => !group.entityIds.includes(id)),
+    }));
+  }
   function place(
     asset: Placement,
     point: Point,
@@ -561,8 +605,8 @@ function Editor({
     setSelected(entry.entity.id);
     if (asset.kind !== "PEN" && asset.kind !== "FADE_PEN") setTool(null);
   }
-  function transform(state: PositioningState, size?: { width: number; height: number }) {
-    apply((value) => {
+  function transformPreview(state: PositioningState, size?: { width: number; height: number }) {
+    preview((value) => {
       const existing = value.frames[0].states.find(({ entityId }) => entityId === state.entityId);
       if (!existing || existing.locked) return value;
       return {
@@ -697,9 +741,21 @@ function Editor({
       } else if (event.key === "Escape") {
         setTool(null);
         setSelected(null);
-      } else if (event.key === "Delete" && selected) {
+      } else if (event.key === "Delete" && selectedIds.length) {
         event.preventDefault();
-        removeEntity(selected);
+        removeEntities(selectedIds);
+      } else if (mod && event.key.toLowerCase() === "x" && selectedIds.length) {
+        event.preventDefault();
+        copyEntities(selectedIds, true);
+      } else if (mod && event.key.toLowerCase() === "c" && selectedIds.length) {
+        event.preventDefault();
+        copyEntities(selectedIds);
+      } else if (mod && event.key.toLowerCase() === "g" && event.shiftKey && selectedIds.length === 1) {
+        event.preventDefault();
+        ungroupEntity(selectedIds[0]);
+      } else if (mod && event.key.toLowerCase() === "g" && selectedIds.length > 1) {
+        event.preventDefault();
+        groupEntities(selectedIds);
       }
     };
     window.addEventListener("keydown", handler);
@@ -713,7 +769,9 @@ function Editor({
     const current = currentRoster.get(entity.signupId);
     if (current) characters[entity.id] = current;
   }
-  const contextState = document.frames[0].states.find(({ entityId }) => entityId === contextId);
+  const contextStates = document.frames[0].states.filter(({ entityId }) => contextIds.includes(entityId));
+  const contextState = contextStates.length === 1 ? contextStates[0] : undefined;
+  const contextEntityId = contextIds.length === 1 ? contextIds[0] : null;
   const activeMode = editable && targetMode?.sourceId === selected ? targetMode : null;
   const back = board.activityId
     ? `/dashboard/activities/${board.activityId}`
@@ -934,19 +992,22 @@ function Editor({
       ) : null}
       <PositioningContextMenu
         state={contextState}
+        states={contextStates}
         editable={editable}
-        canPaste={!!clipboard && document.entities.length < positioningEntityLimit}
-        onReset={() => setContextId(null)}
-        onCopy={(cut) => contextId && copyEntity(contextId, cut)}
+        canPaste={clipboard.length > 0 && document.entities.length < positioningEntityLimit}
+        onReset={() => setContextIds([])}
+        onCopy={(cut) => contextIds.length && copyEntities(contextIds, cut)}
         onPaste={pasteEntity}
-        onDelete={() => contextId && removeEntity(contextId)}
-        onLayer={(where) => contextId && moveLayerTo(contextId, where)}
-        onState={(patch) => contextId && patchState(contextId, patch)}
-        onTarget={(kind) => beginTarget(kind, contextId)}
+        onDelete={() => contextIds.length && removeEntities(contextIds)}
+        onGroup={() => groupEntities(contextIds)}
+        onUngroup={() => contextEntityId && ungroupEntity(contextEntityId)}
+        onLayer={(where) => contextEntityId && moveLayerTo(contextEntityId, where)}
+        onState={(patch) => contextEntityId && patchState(contextEntityId, patch)}
+        onTarget={(kind) => beginTarget(kind, contextEntityId)}
         onImage={(copy) => exporter.current?.(copy)}
       >
         <div
-          onContextMenuCapture={() => setContextId(null)}
+          onContextMenuCapture={() => setContextIds([])}
           className={
             board.canEdit
               ? "grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[16rem_minmax(0,1fr)_16rem] lg:grid-rows-[minmax(0,1fr)]"
@@ -996,20 +1057,30 @@ function Editor({
               onBoxSelect={setSelection}
               onHover={setHovered}
               onPlace={place}
-              onTransform={transform}
+              onTransformPreview={transformPreview}
               onShapeSettings={(id, patch) =>
-                apply((value) => ({
+                preview((value) => ({
                   ...value,
                   entities: value.entities.map((entity) =>
                     entity.id === id ? updateEntitySettings(entity, patch) : entity,
                   ),
                 }))
               }
+              onGestureStart={() => store.getState().beginGesture()}
+              onGestureCommit={commitGesture}
               onLabelChange={(id, label) => patchState(id, { label })}
               targetMode={activeMode}
               onTargetPick={pickTarget}
               exportImageRef={exporter}
-              onContextMenu={setContextId}
+              onContextMenu={(id) => {
+                if (!id) {
+                  setContextIds([]);
+                  return;
+                }
+                const next = selectedIds.includes(id) ? selectedIds : [id];
+                setSelection(next);
+                setContextIds(next);
+              }}
             />
           </div>
           <div className="order-3 flex h-80 min-h-0 flex-col overflow-hidden lg:order-0 lg:h-auto">
@@ -1039,7 +1110,11 @@ function Editor({
               }}
               targetMode={activeMode}
               onTarget={beginTarget}
-              onContextEntity={setContextId}
+              onContextEntity={(id) => {
+                const next = selectedIds.includes(id) ? selectedIds : [id];
+                setSelection(next);
+                setContextIds(next);
+              }}
               onReorder={moveLayerPosition}
               tool={tool}
               brushSettings={brushSettings}

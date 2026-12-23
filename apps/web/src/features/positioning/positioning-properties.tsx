@@ -21,7 +21,7 @@ import {
   Settings2,
   X,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
 import { ColorPicker } from "@/components/color-picker";
 import { Button } from "@/components/ui/button";
@@ -230,11 +230,22 @@ export function PositioningProperties({
                     </Row>
                     <Row label="弧度">
                       <NumberField
-                        label="圆弧角度"
-                        value={circle.sweep ?? 360}
-                        min={5}
+                        label="起始角度（顺时针，自正上方）"
+                        suffix="°"
+                        value={Math.round(circle.arcStartDeg ?? 0)}
                         max={360}
-                        onCommit={(sweep) => set({ sweep })}
+                        onCommit={(arcStartDeg) => set({ arcStartDeg })}
+                      />
+                      <NumberField
+                        label="弧线占比"
+                        suffix="%"
+                        value={Math.round(((circle.arcSweepDeg ?? circle.sweep ?? 360) / 360) * 100)}
+                        min={-100}
+                        max={100}
+                        onCommit={(percent) => {
+                          const direction = Math.sign(percent) || Math.sign(circle.arcSweepDeg ?? 1) || 1;
+                          set({ arcSweepDeg: direction * Math.max(18, (Math.abs(percent) / 100) * 360) });
+                        }}
                       />
                     </Row>
                     <Row label="中心点">
@@ -860,6 +871,11 @@ export function NumberField({
   className?: string;
   onCommit: (n: number) => void;
 }) {
+  const [draft, setDraft] = useState(value === null ? "" : String(value));
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!focused.current) setDraft(value === null ? "" : String(value));
+  }, [value]);
   return (
     <div className={cn("relative min-w-0 flex-1", className)}>
       {prefix && (
@@ -879,22 +895,27 @@ export function NumberField({
             step="any"
             min={min}
             max={max}
-            defaultValue={value ?? ""}
+            value={draft}
             placeholder={value === null ? "混合" : undefined}
             disabled={disabled}
+            onFocus={() => {
+              focused.current = true;
+            }}
             onKeyDown={blurOnEnter}
             onChange={(event) => {
+              setDraft(event.target.value);
               const parsed = event.target.valueAsNumber;
               if (Number.isFinite(parsed)) onCommit(clamp(parsed, min, max));
             }}
             onBlur={(event) => {
+              focused.current = false;
               const parsed = event.target.valueAsNumber;
               if (!Number.isFinite(parsed)) {
-                event.target.value = value === null ? "" : String(value);
+                setDraft(value === null ? "" : String(value));
                 return;
               }
               const n = clamp(parsed, min, max);
-              event.target.value = String(n);
+              setDraft(String(n));
               if (n !== value) onCommit(n);
             }}
           />

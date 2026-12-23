@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   Focus,
+  Group,
   ImageIcon,
   Layers,
   Link2,
@@ -19,6 +20,7 @@ import {
   LockKeyholeOpen,
   Scissors,
   Trash2,
+  Ungroup,
   Waypoints,
 } from "lucide-react";
 import type { ReactElement } from "react";
@@ -39,6 +41,7 @@ import type { TargetKind } from "./positioning-target";
 export function PositioningContextMenu({
   children,
   state,
+  states,
   editable,
   canPaste,
   onReset,
@@ -49,9 +52,12 @@ export function PositioningContextMenu({
   onState,
   onTarget,
   onImage,
+  onGroup,
+  onUngroup,
 }: {
   children: ReactElement;
   state?: PositioningState;
+  states?: PositioningState[];
   editable: boolean;
   canPaste: boolean;
   onReset: () => void;
@@ -62,9 +68,15 @@ export function PositioningContextMenu({
   onState: (patch: Partial<PositioningState>) => void;
   onTarget: (kind: TargetKind) => void;
   onImage: (copy: boolean) => void;
+  onGroup: () => void;
+  onUngroup: () => void;
 }) {
-  const mutable = !!state && editable && !state.locked && !state.hidden;
+  const selectedStates = states ?? (state ? [state] : []);
+  const multi = selectedStates.length > 1;
+  const mutable =
+    selectedStates.length > 0 && editable && selectedStates.every((entry) => !entry.locked && !entry.hidden);
   const item = "cursor-pointer rounded-sm py-1 text-xs";
+  const shortcut = (key: string) => <span className="ml-auto pl-4 text-[10px] text-muted-foreground">{key}</span>;
   return (
     <ContextMenu
       modal={false}
@@ -78,24 +90,42 @@ export function PositioningContextMenu({
           <ContextMenuItem className={item} disabled={!mutable} onSelect={() => onCopy(true)}>
             <Scissors />
             剪切
+            {shortcut("Ctrl+X")}
           </ContextMenuItem>
-          <ContextMenuItem className={item} disabled={!state} onSelect={() => onCopy(false)}>
+          <ContextMenuItem className={item} disabled={!selectedStates.length} onSelect={() => onCopy(false)}>
             <Copy />
             复制
+            {shortcut("Ctrl+C")}
           </ContextMenuItem>
-          <ContextMenuItem className={item} disabled={!editable || !state || !canPaste} onSelect={onPaste}>
+          <ContextMenuItem className={item} disabled={!editable || !canPaste} onSelect={onPaste}>
             <ClipboardPaste />
             粘贴
+            {shortcut("Ctrl+V")}
           </ContextMenuItem>
           <ContextMenuItem className={item} disabled={!mutable} onSelect={onDelete}>
             <Trash2 />
             删除
+            {shortcut("Delete")}
           </ContextMenuItem>
+          {multi ? (
+            <ContextMenuItem className={item} disabled={!editable || !mutable} onSelect={onGroup}>
+              <Group />
+              组合
+              {shortcut("Ctrl+G")}
+            </ContextMenuItem>
+          ) : null}
+          {!multi && selectedStates.length === 1 ? (
+            <ContextMenuItem className={item} disabled={!editable} onSelect={onUngroup}>
+              <Ungroup />
+              取消组合
+              {shortcut("Ctrl+Shift+G")}
+            </ContextMenuItem>
+          ) : null}
         </ContextMenuGroup>
         <ContextMenuSeparator />
         <ContextMenuGroup>
           <ContextMenuSub>
-            <ContextMenuSubTrigger className={item} disabled={!editable || !state}>
+            <ContextMenuSubTrigger className={item} disabled={!editable || !state || multi}>
               <Layers />
               图层
             </ContextMenuSubTrigger>

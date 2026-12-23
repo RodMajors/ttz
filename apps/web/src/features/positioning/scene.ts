@@ -164,23 +164,31 @@ export function regionPath(entity: Extract<PositioningEntity, { kind: "CIRCLE" |
     const edgeY = -Math.cos(half) * y * 2;
     return ["M 0 0 L", -edgeX, edgeY, "A", x * 2, y * 2, 0, half > Math.PI / 2 ? 1 : 0, 1, edgeX, edgeY, "Z"].join(" ");
   }
-  const sweep = entity.settings.sweep ?? 360;
-  if (sweep < 360) {
-    const half = (sweep * Math.PI) / 360;
-    const a = Math.sin(half) * x;
-    const b = -Math.cos(half) * y;
-    const i = entity.settings.innerRatio;
-    const large = sweep > 180 ? 1 : 0;
-    return i
-      ? `M ${-a} ${b} A ${x} ${y} 0 ${large} 1 ${a} ${b} L ${a * i} ${b * i} A ${x * i} ${y * i} 0 ${large} 0 ${-a * i} ${b * i} Z`
-      : `M 0 0 L ${-a} ${b} A ${x} ${y} 0 ${large} 1 ${a} ${b} Z`;
+  const start = entity.settings.arcStartDeg ?? 0;
+  const sweep = entity.settings.arcSweepDeg ?? entity.settings.sweep ?? 360;
+  const inner = entity.settings.innerRatio;
+  const point = (angle: number, rx: number, ry: number) => {
+    const radians = (angle * Math.PI) / 180;
+    return { x: Math.sin(radians) * rx, y: -Math.cos(radians) * ry };
+  };
+  if (Math.abs(sweep) >= 359.999) {
+    const outerStart = point(start, x, y);
+    const outerMid = point(start + 180, x, y);
+    const outer = `M ${outerStart.x} ${outerStart.y} A ${x} ${y} 0 1 1 ${outerMid.x} ${outerMid.y} A ${x} ${y} 0 1 1 ${outerStart.x} ${outerStart.y} Z`;
+    if (!inner) return outer;
+    const innerStart = point(start, x * inner, y * inner);
+    const innerMid = point(start + 180, x * inner, y * inner);
+    return `${outer} M ${innerStart.x} ${innerStart.y} A ${x * inner} ${y * inner} 0 1 0 ${innerMid.x} ${innerMid.y} A ${x * inner} ${y * inner} 0 1 0 ${innerStart.x} ${innerStart.y} Z`;
   }
-  const ellipse = (rx: number, ry: number, sweep: number) =>
-    ["M", -rx, 0, "A", rx, ry, 0, 1, sweep, rx, 0, "A", rx, ry, 0, 1, sweep, -rx, 0, "Z"].join(" ");
-  return (
-    ellipse(x, y, 0) +
-    (entity.settings.innerRatio ? ` ${ellipse(x * entity.settings.innerRatio, y * entity.settings.innerRatio, 1)}` : "")
-  );
+  const end = point(start + sweep, x, y);
+  const from = point(start, x, y);
+  const innerEnd = point(start + sweep, x * inner, y * inner);
+  const innerFrom = point(start, x * inner, y * inner);
+  const large = Math.abs(sweep) > 180 ? 1 : 0;
+  const direction = sweep > 0 ? 1 : 0;
+  return inner
+    ? `M ${from.x} ${from.y} A ${x} ${y} 0 ${large} ${direction} ${end.x} ${end.y} L ${innerEnd.x} ${innerEnd.y} A ${x * inner} ${y * inner} 0 ${large} ${direction ? 0 : 1} ${innerFrom.x} ${innerFrom.y} Z`
+    : `M 0 0 L ${from.x} ${from.y} A ${x} ${y} 0 ${large} ${direction} ${end.x} ${end.y} Z`;
 }
 
 export function linePath(entity: Extract<PositioningEntity, { kind: "PATH" }>) {

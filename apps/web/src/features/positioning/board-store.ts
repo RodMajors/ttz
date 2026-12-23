@@ -14,18 +14,23 @@ type EditorState = {
   document: PositioningDocument;
   past: PositioningDocument[];
   future: PositioningDocument[];
+  gestureStart: PositioningDocument | null;
   change: (command: BoardChange) => void;
+  beginGesture: () => void;
+  preview: (command: BoardChange) => void;
+  commitGesture: () => void;
   reset: (document: PositioningDocument) => void;
   undo: () => void;
   redo: () => void;
 };
 
-/** 高频交互不调用此 store；一次完整命令对应一次撤销。 */
+/** 连续指针手势只在结束时写入一次撤销历史，同时允许预览态实时渲染。 */
 export function createBoardStore(document: PositioningDocument) {
   return createStore<EditorState>((set) => ({
     document,
     past: [],
     future: [],
+    gestureStart: null,
     change: (command) =>
       set((state) => {
         const next = command(state.document);
@@ -33,9 +38,34 @@ export function createBoardStore(document: PositioningDocument) {
           ? state
           : { document: next, past: [...state.past.slice(-39), state.document], future: [] };
       }),
-    reset: (next) => set({ document: next, past: [], future: [] }),
+    beginGesture: () => set((state) => (state.gestureStart ? state : { ...state, gestureStart: state.document })),
+    preview: (command) =>
+      set((state) => {
+        const next = command(state.document);
+        return next === state.document
+          ? state
+          : {
+              document: next,
+              past: state.past,
+              future: state.future,
+              gestureStart: state.gestureStart ?? state.document,
+            };
+      }),
+    commitGesture: () =>
+      set((state) => {
+        const start = state.gestureStart;
+        if (!start) return state;
+        return {
+          document: state.document,
+          past: start === state.document ? state.past : [...state.past.slice(-39), start],
+          future: start === state.document ? state.future : [],
+          gestureStart: null,
+        };
+      }),
+    reset: (next) => set({ document: next, past: [], future: [], gestureStart: null }),
     undo: () =>
       set((state) => {
+        if (state.gestureStart) return state;
         const previous = state.past.at(-1);
         return previous
           ? { document: previous, past: state.past.slice(0, -1), future: [state.document, ...state.future] }
@@ -43,6 +73,7 @@ export function createBoardStore(document: PositioningDocument) {
       }),
     redo: () =>
       set((state) => {
+        if (state.gestureStart) return state;
         const next = state.future[0];
         return next ? { document: next, past: [...state.past, state.document], future: state.future.slice(1) } : state;
       }),
