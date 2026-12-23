@@ -41,6 +41,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { OpenPositioningTemplate } from "@/features/positioning/positioning-entry";
 import { apiRequest } from "@/lib/api-client";
 import { EncounterMechanicPicker, type EncounterMechanicSelection } from "./_components/encounter-mechanic-picker";
 
@@ -461,6 +462,9 @@ function StrategyItemRow({
       </div>
       {!item.archivedAt && strategy.status === "ACTIVE" ? (
         <div className="flex gap-2">
+          {item.kind === "POSITIONING" ? (
+            <OpenPositioningTemplate itemId={item.id} hasLegacyConfig={!!item.config} />
+          ) : null}
           <StrategyItemDialog strategy={strategy} item={item} onChanged={onChanged} />
           <Button
             size="icon-sm"

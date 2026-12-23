@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ActivityPositioningPreview } from "@/features/positioning/positioning-entry";
 import { apiRequest } from "@/lib/api-client";
 import { ActivityTaskExecutionEditor } from "./activity-task-execution-editor";
 
@@ -187,7 +188,18 @@ function StrategyItemPanel({
   item: WorkspaceItem;
   onSaved: () => Promise<void>;
 }) {
-  if (item.kind === "POSITIONING") return <PositioningPreset item={item} />;
+  if (item.kind === "POSITIONING") {
+    return (
+      <ActivityPositioningPreview
+        activityId={activity.id}
+        targetId={targetId}
+        itemId={item.id}
+        label={item.label}
+        description={item.description}
+        fallback={<PositioningPreset item={item} />}
+      />
+    );
+  }
   return (
     <TaskExecutionEditor canEdit={canEdit} activity={activity} targetId={targetId} item={item} onSaved={onSaved} />
   );

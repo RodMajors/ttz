@@ -902,7 +902,7 @@ describe("TacticsService", () => {
           id: 5n,
           creator: 7n,
           status: 1,
-          endAt: new Date("2026-12-18T12:00:00.000Z"),
+          endAt: new Date("2099-12-18T12:00:00.000Z"),
           rosterLockedAt: null,
         }),
       },

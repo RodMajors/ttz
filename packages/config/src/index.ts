@@ -16,6 +16,8 @@ export const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  RAIDPLAN_CATALOG_URL: z.string().url().default("https://raidplan.io/api/catalog/bosses"),
+  RAIDPLAN_CDN_BASE_URL: z.string().url().default("https://cdn.raidplan.io"),
   WECHAT_APP_ID: z.string().default(""),
   WECHAT_APP_SECRET: z.string().default(""),
   WCL_CLIENT_ID: z.string().default(""),

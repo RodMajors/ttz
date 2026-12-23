@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Link2,
   type LucideIcon,
+  Map as MapIcon,
   ScrollText,
   Settings2,
   Users,
@@ -53,6 +54,7 @@ export const sidebarItems: NavGroup[] = [
       { id: "activities", title: "活动", url: "/dashboard/activities", icon: CalendarDays },
       { id: "members", title: "成员", url: "/dashboard/members", icon: Users },
       { id: "raid-progress", title: "团本进度", url: "/dashboard/raid-progress", icon: ClipboardCheck },
+      { id: "positioning", title: "站位规划", url: "/positioning", icon: MapIcon },
       {
         id: "raid-strategy-management",
         title: "团本与战术",

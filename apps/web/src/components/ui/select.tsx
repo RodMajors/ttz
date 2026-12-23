@@ -133,14 +133,14 @@ function SelectContent({
       placement={placement}
       offset={offset}
       className={cn(
-        "z-50 w-(--trigger-width) overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-md outline-none ring-1 ring-foreground/10 duration-50 ease-out data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-entering:slide-in-from-top-1 data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95 data-exiting:slide-out-to-top-1 cursor-pointer",
+        "z-50 w-(--trigger-width) overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md outline-none ring-1 ring-foreground/10 duration-50 ease-out data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-entering:slide-in-from-top-1 data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95 data-exiting:slide-out-to-top-1 cursor-pointer",
         className,
       )}
       {...props}
     >
       <AriaListBox
         data-slot="select-list"
-        className="max-h-[min(var(--visual-viewport-height),20rem)] overflow-y-auto p-1 outline-none cursor-pointer"
+        className="max-h-[min(var(--visual-viewport-height),20rem)] overflow-y-auto p-0.5 text-xs outline-none cursor-pointer"
       >
         {children}
       </AriaListBox>
@@ -161,7 +161,7 @@ function SelectItem({
       id={value ?? props.id}
       textValue={textValue ?? (typeof children === "string" ? children : undefined)}
       className={cn(
-        "relative flex w-full items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none select-none data-focused:bg-accent data-focused:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 data-selected:bg-accent data-selected:text-accent-foreground cursor-pointer",
+        "relative flex w-full items-center gap-1.5 rounded-sm px-1.5 py-1 pr-6 text-xs outline-none select-none data-focused:bg-accent data-focused:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 data-selected:bg-accent data-selected:text-accent-foreground cursor-pointer",
         className,
       )}
       {...props}

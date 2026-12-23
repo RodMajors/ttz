@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { authUserSchema, raidCatalogSchema } from "@ttz/contracts";
-import { ArrowRight, CircleAlert, ScrollText } from "lucide-react";
+import { ArrowRight, CircleAlert, Map as MapIcon, ScrollText } from "lucide-react";
 import Link from "next/link";
 import { GameIcon } from "@/components/game-icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -56,7 +56,15 @@ export function RaidDirectoryScreen() {
       <header>
         <p className="text-sm text-muted-foreground">Boss playbooks</p>
         <h1 className="text-3xl font-semibold tracking-tight">团本目录</h1>
-        <p className="mt-1 text-sm text-muted-foreground">选择团本后，在独立页面维护各 Boss 的战术预案与内容项。</p>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">选择团本后，在独立页面维护各 Boss 的战术预案与内容项。</p>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/raids/maps">
+              <MapIcon />
+              站位底图管理
+            </Link>
+          </Button>
+        </div>
       </header>
       {catalog.length ? (
         <div className="grid gap-4 xl:grid-cols-2">

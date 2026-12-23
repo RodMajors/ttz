@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./mechanic-difficulty": "./src/mechanic-difficulty.ts",
-    "./mechanic-tree": "./src/mechanic-tree.ts"
+    "./mechanic-tree": "./src/mechanic-tree.ts",
+    "./positioning": "./src/positioning.ts",
+    "./positioning-map-sync": "./src/positioning-map-sync.ts"
   },
   "scripts": {
     "check": "tsc --noEmit",

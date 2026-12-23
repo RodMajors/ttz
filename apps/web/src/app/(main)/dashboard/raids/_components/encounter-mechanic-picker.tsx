@@ -15,6 +15,7 @@ import { Check, ChevronDown, ChevronRight, CircleAlert, ListTree, Search, X } fr
 import { useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/app-dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
+import { EncounterDescription } from "@/components/encounter-description";
 import { GameIcon } from "@/components/game-icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,6 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiRequest } from "@/lib/api-client";
-import { EncounterDescription } from "./encounter-description";
 
 export type EncounterMechanicSelection = Pick<Mechanic, "id" | "title" | "spellId" | "spellName" | "icon">;
 

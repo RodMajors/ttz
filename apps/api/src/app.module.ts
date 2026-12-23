@@ -13,6 +13,7 @@ import { RequestIdMiddleware } from "./common/request-id.middleware";
 import { DatabaseModule } from "./database/database.module";
 import { HealthController } from "./health.controller";
 import { MembersModule } from "./members/members.module";
+import { PositioningModule } from "./positioning/positioning.module";
 import { PublicModule } from "./public/public.module";
 import { RaidProgressModule } from "./raid-progress/raid-progress.module";
 import { TacticsModule } from "./tactics/tactics.module";
@@ -31,6 +32,7 @@ import { WarcraftLogsModule } from "./warcraft-logs/warcraft-logs.module";
     PublicModule,
     RaidProgressModule,
     TacticsModule,
+    PositioningModule,
   ],
   controllers: [HealthController],
   providers: [

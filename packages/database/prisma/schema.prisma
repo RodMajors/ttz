@@ -65,6 +65,9 @@ model User {
   createdBossStrategies                                                   BossStrategy[]
   updatedActivityBossNotes                                                ActivityBossNote[]              @relation("ActivityBossNoteUpdater")
   activityBossNoteDrafts                                                  ActivityBossNoteDraft[]         @relation("ActivityBossNoteDraftUser")
+  ownedPositioningBoards                                                   PositioningBoard[]              @relation("PositioningBoardOwner")
+  updatedPositioningBoards                                                 PositioningBoard[]              @relation("PositioningBoardUpdater")
+  requestedPositioningMapSyncRuns                                          PositioningMapSyncRun[]         @relation("PositioningMapSyncRequester")
   updatedActivityStrategyExecutions                                       ActivityStrategyTaskExecution[] @relation("ActivityStrategyExecutionUpdater")
   assignedActivityStrategyTaskEntries                                     ActivityStrategyTaskEntry[]     @relation("ActivityStrategyEntryAssigner")
   /// 用户锁定过的活动团队框架。
@@ -963,6 +966,7 @@ model BossStrategyItem {
   encounterSection      GameEncounterSection?           @relation(fields: [encounterSectionId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_strategy_item_section")
   playerSpell           GameSpell?                      @relation(fields: [playerSpellId], references: [spellId], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_strategy_item_spell")
   executions            ActivityStrategyTaskExecution[]
+  positioningBoards     PositioningBoard[]
 
   @@index([strategyId, archivedAt, orderIndex], map: "idx_boss_strategy_item_order")
   @@index([taskTypeId], map: "idx_boss_strategy_item_type")
@@ -985,6 +989,7 @@ model ActivityRaidTarget {
   strategy          BossStrategy?                   @relation(fields: [strategyId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_activity_raid_target_strategy")
   taskExecutions    ActivityStrategyTaskExecution[]
   bossNote          ActivityBossNote?
+  positioningBoards PositioningBoard[]
 
   @@unique([activityId, bossId], map: "uk_activity_raid_target_boss")
   @@index([activityId, orderIndex], map: "idx_activity_raid_target_order")
@@ -1490,6 +1495,157 @@ model activity_raid_ext {
   @@index([progress_plan_id], map: "idx_activity_raid_progress_plan")
 }
 
+/// 独立的预案/本场站位文档。本场板只在创建时复制一张已保存的预案板。
+model PositioningBoard {
+  /// 主键。
+  id                  String             @id @default(uuid()) @db.Char(36)
+  /// 唯一预案或活动内容项作用域。
+  scopeKey            String             @unique(map: "uk_positioning_scope_key") @map("scope_key") @db.VarChar(48)
+  /// 关联站位预案内容项。
+  strategyItemId      BigInt?            @map("strategy_item_id") @db.UnsignedBigInt
+  /// 当前工作台所属团本；自由模式直接使用此关系。
+  raidId              BigInt             @map("raid_id") @db.UnsignedBigInt
+  /// 当前工作台所属 Boss；自由模式直接使用此关系。
+  bossId              BigInt             @map("boss_id") @db.UnsignedBigInt
+  /// 活动 Boss 目标；预案板为空。
+  activityTargetId    BigInt?            @map("activity_target_id") @db.UnsignedBigInt
+  /// 创建者。
+  ownerUserId         BigInt             @map("owner_user_id") @db.UnsignedBigInt
+  /// 最后保存人。
+  updatedBy           BigInt?            @map("updated_by") @db.UnsignedBigInt
+  /// 创建本场图时的预案图 UUID。
+  sourceBoardId       String?            @map("source_board_id") @db.Char(36)
+  /// 创建本场图时复制的预案图修订号。
+  sourceBoardRevision Int?               @map("source_board_revision") @db.UnsignedInt
+  /// 站位图标题。
+  title               String             @db.VarChar(128)
+  /// 含结构版本的站位文档。
+  documentJson        Json               @map("document_json")
+  /// 服务端生成的已放置角色展示备份。
+  characterSnapshots  Json               @map("character_snapshots")
+  /// 乐观锁修订号。
+  revision            Int                @default(0) @db.UnsignedInt
+  /// 创建时间。
+  createdAt           DateTime           @default(now()) @map("created_at") @db.DateTime(0)
+  /// 最近保存时间。
+  updatedAt           DateTime           @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  item                BossStrategyItem?  @relation(fields: [strategyItemId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_positioning_board_item")
+  raid                raids               @relation(fields: [raidId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_positioning_board_raid")
+  boss                bosses              @relation(fields: [bossId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_positioning_board_boss")
+  activityTarget      ActivityRaidTarget? @relation(fields: [activityTargetId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_positioning_board_target")
+  owner               User               @relation("PositioningBoardOwner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_positioning_board_owner")
+  updater             User?              @relation("PositioningBoardUpdater", fields: [updatedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_positioning_board_updater")
+
+  @@index([strategyItemId], map: "idx_positioning_board_item")
+  @@index([raidId], map: "idx_positioning_board_raid")
+  @@index([bossId], map: "idx_positioning_board_boss")
+  @@index([activityTargetId], map: "idx_positioning_board_target")
+  @@index([ownerUserId], map: "idx_positioning_board_owner")
+  @@index([updatedBy], map: "idx_positioning_board_updater")
+  @@map("positioning_boards")
+}
+
+/// 只追加不覆盖的手动地图版本，关联一个 Boss，不接管旧 COS 资源。
+model PositioningMapVersion {
+  /// 主键。
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  /// 底图所属 Boss。
+  bossId     BigInt   @map("boss_id") @db.UnsignedBigInt
+  /// 来源地图资产；历史手工登记地图可以为空。
+  assetId    BigInt?  @map("asset_id") @db.UnsignedBigInt
+  /// 底图名称。
+  name       String   @db.VarChar(128)
+  /// 受管 COS 对象键，区分大小写。
+  objectKey  String   @map("object_key") @db.VarChar(512)
+  /// 原图内容 SHA-256；用于幂等导入。
+  sourceSha256 String? @map("source_sha256") @db.Char(64)
+  /// 生成该版本的来源地址。
+  sourceUrl  String?  @map("source_url") @db.VarChar(1024)
+  /// 原图像素宽度。
+  width      Int      @db.UnsignedInt
+  /// 原图像素高度。
+  height     Int      @db.UnsignedInt
+  /// 登记时间。
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(0)
+  boss       bosses   @relation(fields: [bossId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_positioning_map_boss")
+  asset      PositioningMapAsset? @relation(fields: [assetId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_positioning_map_asset")
+
+  @@index([bossId, id], map: "idx_positioning_map_boss")
+  @@index([assetId], map: "idx_positioning_map_asset")
+  @@map("positioning_map_versions")
+}
+
+/// RaidPlan 等地图目录的受管来源配置；来源路径由管理员明确绑定到 TTZ 团本。
+model PositioningMapSource {
+  /// 关联 TTZ 团本，当前一个团本只维护一个 RaidPlan 来源。
+  raidId     BigInt   @id @map("raid_id") @db.UnsignedBigInt
+  /// 来源提供方。
+  provider   String   @default("RAIDPLAN") @db.VarChar(24)
+  /// RaidPlan catalog 使用的 raid path。
+  sourcePath String   @map("source_path") @db.VarChar(128)
+  /// 是否允许新同步。
+  enabled    Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(0)
+  raid       raids    @relation(fields: [raidId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_positioning_map_source_raid")
+  assets     PositioningMapAsset[]
+  runs       PositioningMapSyncRun[]
+
+  @@unique([provider, sourcePath], map: "uk_positioning_map_source_provider_path")
+  @@map("positioning_map_sources")
+}
+
+/// 目录中的稳定地图资产。它可以先处于待审核/未匹配状态，再由显式 Apply 生成 COS 版本。
+model PositioningMapAsset {
+  id             BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  sourceId       BigInt   @map("source_id") @db.UnsignedBigInt
+  bossId         BigInt?  @map("boss_id") @db.UnsignedBigInt
+  sourceBossKey  String   @map("source_boss_key") @db.VarChar(128)
+  sourceMapSlug  String   @map("source_map_slug") @db.VarChar(128)
+  name           String   @db.VarChar(128)
+  sourceUrl      String   @map("source_url") @db.VarChar(1024)
+  yards          Float?
+  worldMapId     Int?     @map("world_map_id") @db.UnsignedInt
+  worldX         Float?   @map("world_x")
+  worldY         Float?   @map("world_y")
+  worldYaw       Float?   @map("world_yaw")
+  worldHeight    Float?   @map("world_height")
+  hidden         Boolean  @default(false)
+  status         String   @default("PENDING") @db.VarChar(16)
+  firstSeenAt    DateTime @default(now()) @map("first_seen_at") @db.DateTime(0)
+  lastSeenAt     DateTime @default(now()) @map("last_seen_at") @db.DateTime(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(0)
+  source         PositioningMapSource @relation(fields: [sourceId], references: [raidId], onDelete: Cascade, onUpdate: Restrict, map: "fk_positioning_map_asset_source")
+  boss           bosses?  @relation(fields: [bossId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_positioning_map_asset_boss")
+  versions       PositioningMapVersion[]
+
+  @@unique([sourceId, sourceBossKey, sourceMapSlug], map: "uk_positioning_map_asset_source_key")
+  @@index([bossId, status], map: "idx_positioning_map_asset_boss_status")
+  @@map("positioning_map_assets")
+}
+
+/// 一次目录预览或地图应用运行的审计记录。
+model PositioningMapSyncRun {
+  id             BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  sourceId       BigInt   @map("source_id") @db.UnsignedBigInt
+  requestedBy    BigInt?  @map("requested_by") @db.UnsignedBigInt
+  jobId          String?  @map("job_id") @db.VarChar(128)
+  mode           String   @db.VarChar(16)
+  status         String   @db.VarChar(16)
+  summary        Json?
+  errorMessage   String?  @map("error_message") @db.MediumText
+  startedAt      DateTime? @map("started_at") @db.DateTime(0)
+  completedAt    DateTime? @map("completed_at") @db.DateTime(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(0)
+  source         PositioningMapSource @relation(fields: [sourceId], references: [raidId], onDelete: Cascade, onUpdate: Restrict, map: "fk_positioning_map_sync_source")
+  requester      User?    @relation("PositioningMapSyncRequester", fields: [requestedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_positioning_map_sync_requester")
+
+  @@index([sourceId, createdAt], map: "idx_positioning_map_sync_source_time")
+  @@index([jobId], map: "idx_positioning_map_sync_job")
+  @@map("positioning_map_sync_runs")
+}
+
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model bosses {
   id                  BigInt               @id @default(autoincrement()) @db.UnsignedBigInt
@@ -1510,6 +1666,9 @@ model bosses {
   gameDataMapping     BossGameDataMapping?
   defaultStrategy     BossStrategy?        @relation("BossDefaultStrategy", fields: [defaultStrategyId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_default_strategy")
   activityTargets     ActivityRaidTarget[]
+  positioningMaps     PositioningMapVersion[]
+  positioningMapAssets PositioningMapAsset[]
+  positioningBoards   PositioningBoard[]
   raids               raids                @relation(fields: [raid_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_boss_raid")
 
   @@unique([raid_id, name], map: "uk_raid_boss")
@@ -1591,6 +1750,8 @@ model raids {
   bosses              bosses[]
   progressPlans       RaidProgressPlan[]
   gameInstanceMapping RaidGameInstanceMapping?
+  positioningMapSource PositioningMapSource?
+  positioningBoards PositioningBoard[]
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments

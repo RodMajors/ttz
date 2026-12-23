@@ -1,9 +1,15 @@
+import type { Server } from "node:http";
+import { createBullBoard } from "@bull-board/api";
+import { BullMQAdapter } from "@bull-board/api/bullMQAdapter";
+import { ExpressAdapter } from "@bull-board/express";
 import { parseEnv } from "@ttz/config";
 import { PrismaClient } from "@ttz/database";
 import { WarcraftLogsClient } from "@ttz/warcraft-logs";
 import { Queue, Worker } from "bullmq";
+import express from "express";
 import IORedis from "ioredis";
 import { runActivityAttendancePoll, runActivityMaintenance, syncGuildAttendanceForPlans } from "./activity-maintenance";
+import { type PositioningMapSyncJob, runPositioningMapSync } from "./positioning-map-sync";
 import { syncGuildRaidProgress } from "./raid-progress-sync";
 import { matchVerifiedWclActor } from "./wcl-character-matching";
 
@@ -20,6 +26,7 @@ const wcl = new WarcraftLogsClient(process.env.WCL_CLIENT_ID ?? "", process.env.
 const progressQueue = new Queue("ttz-raid-progress", { connection });
 const importQueue = new Queue("ttz-wcl-import", { connection });
 const activityMaintenanceQueue = new Queue("ttz-activity-maintenance", { connection });
+const positioningMapQueue = new Queue("ttz-positioning-map-sync", { connection });
 const env = parseEnv(process.env);
 const targetedWclActivityId = process.env.TTZ_WCL_ACTIVITY_ID ? BigInt(process.env.TTZ_WCL_ACTIVITY_ID) : undefined;
 const targetedWclPlanId = process.env.TTZ_WCL_PLAN_ID ? BigInt(process.env.TTZ_WCL_PLAN_ID) : undefined;
@@ -204,6 +211,18 @@ const activityMaintenanceWorker = new Worker(
   { connection, concurrency: 1 },
 );
 
+const positioningMapWorker = new Worker(
+  "ttz-positioning-map-sync",
+  async (job) =>
+    runPositioningMapSync(prisma, job.data as PositioningMapSyncJob, (progress) => job.updateProgress(progress)),
+  { connection, concurrency: 1 },
+);
+
+let bullBoardServer: Server | undefined;
+if (process.env.BULL_BOARD_ENABLED === "true") {
+  bullBoardServer = startBullBoard([progressQueue, importQueue, activityMaintenanceQueue, positioningMapQueue]);
+}
+
 if (!targetedWclActivityId && !targetedWclPlanId) {
   void startProgressWorker().catch((error: unknown) => {
     process.stderr.write(`Unable to start raid progress worker: ${String(error)}\n`);
@@ -301,6 +320,10 @@ activityMaintenanceWorker.on("failed", (job, error) => {
   process.stderr.write(`activity-maintenance-failed job=${String(job?.id)} error=${error.message}\n`);
 });
 
+positioningMapWorker.on("failed", (job, error) => {
+  process.stderr.write(`positioning-map-sync-failed job=${String(job?.id)} error=${error.message}\n`);
+});
+
 worker.on("failed", (job, error) => {
   process.stderr.write(`${JSON.stringify({ event: "wcl-import-failed", jobId: job?.id, message: error.message })}\n`);
 });
@@ -309,12 +332,55 @@ async function shutdown() {
   await worker.close();
   await progressWorker.close();
   await activityMaintenanceWorker.close();
+  await positioningMapWorker.close();
   await progressQueue.close();
   await importQueue.close();
   await activityMaintenanceQueue.close();
+  await positioningMapQueue.close();
+  await new Promise<void>((resolve, reject) => {
+    if (!bullBoardServer) return resolve();
+    bullBoardServer.close((error) => (error ? reject(error) : resolve()));
+  });
   await connection.quit();
   await prisma.$disconnect();
 }
 
 process.on("SIGINT", () => void shutdown());
 process.on("SIGTERM", () => void shutdown());
+
+function startBullBoard(queues: Queue[]) {
+  const username = process.env.BULL_BOARD_USER?.trim();
+  const password = process.env.BULL_BOARD_PASSWORD?.trim();
+  if (!username || !password)
+    throw new Error("BULL_BOARD_ENABLED=true 时必须配置 BULL_BOARD_USER 和 BULL_BOARD_PASSWORD");
+  const host = process.env.BULL_BOARD_HOST?.trim() || "127.0.0.1";
+  const port = Number(process.env.BULL_BOARD_PORT || 3002);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("BULL_BOARD_PORT 不合法");
+
+  const adapter = new ExpressAdapter();
+  adapter.setBasePath("/bull-board");
+  createBullBoard({ queues: queues.map((queue) => new BullMQAdapter(queue)), serverAdapter: adapter });
+  const app = express();
+  app.use("/bull-board", (request, response, next) => {
+    const authorization = request.headers.authorization;
+    if (!authorization?.startsWith("Basic ")) {
+      response.setHeader("WWW-Authenticate", 'Basic realm="TTZ Bull Board"');
+      response.status(401).send("Authentication required");
+      return;
+    }
+    const credentials = Buffer.from(authorization.slice(6), "base64").toString("utf8");
+    const separator = credentials.indexOf(":");
+    const providedUser = separator < 0 ? credentials : credentials.slice(0, separator);
+    const providedPassword = separator < 0 ? "" : credentials.slice(separator + 1);
+    if (providedUser !== username || providedPassword !== password) {
+      response.status(403).send("Forbidden");
+      return;
+    }
+    next();
+  });
+  app.use("/bull-board", adapter.getRouter());
+  const server = app.listen(port, host, () =>
+    process.stdout.write(`Bull Board listening at http://${host}:${port}/bull-board\n`),
+  );
+  return server;
+}
