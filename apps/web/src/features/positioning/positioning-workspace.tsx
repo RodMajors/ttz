@@ -768,7 +768,7 @@ function Editor({
                   catalog.data.map((entry) => (
                     <SelectItem key={entry.id} value={entry.id} textValue={entry.name}>
                       <span className="flex items-center gap-2">
-                        <PositioningIcon src={entry.icon} className="size-5" />
+                        <PositioningIcon src={entry.icon} className="w-10" />
                         {entry.name}
                       </span>
                     </SelectItem>
@@ -787,8 +787,8 @@ function Editor({
             isDisabled={board.scope !== "FREE" || !editable || !freeRaid}
             onValueChange={(value) => chooseContext(context.raidId, value)}
           >
-            <SelectTrigger aria-label="Boss" className="w-44 border-transparent bg-transparent shadow-none">
-              <PositioningIcon src={board.scope === "FREE" ? freeBoss?.icon : board.bossIcon} className="size-5" />
+            <SelectTrigger aria-label="Boss" className="w-50 border-transparent bg-transparent shadow-none">
+              <PositioningIcon src={board.scope === "FREE" ? freeBoss?.icon : board.bossIcon} className="w-10" />
               <SelectValue>
                 {() => (board.scope === "FREE" ? (freeBoss?.name ?? "选择 Boss") : board.bossName)}
               </SelectValue>
@@ -799,7 +799,7 @@ function Editor({
                   freeRaid.bosses.map((entry) => (
                     <SelectItem key={entry.id} value={entry.id} textValue={entry.name}>
                       <span className="flex items-center gap-2">
-                        <PositioningIcon src={entry.icon} className="size-5" />
+                        <PositioningIcon src={entry.icon} className="w-10" />
                         {entry.name}
                       </span>
                     </SelectItem>
