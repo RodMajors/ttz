@@ -154,6 +154,9 @@ type Props = {
     brush?: BrushSettings,
   ) => void;
   onTransformPreview: (state: PositioningState, size?: { width: number; height: number }) => void;
+  onTransformSelectionPreview: (
+    changes: Array<{ state: PositioningState; size?: { width: number; height: number } }>,
+  ) => void;
   onShapeSettings: (id: string, patch: Partial<PositioningEntity["settings"]>) => void;
   onGestureStart: () => void;
   onGestureCommit: () => void;
@@ -184,6 +187,7 @@ export default function PositioningCanvas({
   onHover,
   onPlace,
   onTransformPreview,
+  onTransformSelectionPreview,
   onShapeSettings,
   onGestureStart,
   onGestureCommit,
@@ -197,7 +201,7 @@ export default function PositioningCanvas({
   const transformer = useRef<Konva.Transformer>(null);
   const stage = useRef<Konva.Stage>(null);
   const [move, setMove] = useState<(Point & { id: string }) | null>(null);
-  const [transformingId, setTransformingId] = useState<string | null>(null);
+  const [transformingIds, setTransformingIds] = useState<Set<string>>(new Set());
   const transformBase = useRef(new Map<string, PositioningEntity["settings"]>());
   const trace = useRef<Konva.Line>(null);
   const brush = useRef<{ start: Point; points: [number, number][]; placement: Placement } | null>(null);
@@ -214,7 +218,10 @@ export default function PositioningCanvas({
   const map = useImage(mapUrl);
   const width = document.frames[0].aspect * logicalHeight;
   const logical = { width, height: logicalHeight };
-  const camera = fitCamera(view, logical);
+  const baseCamera = fitCamera(view, logical);
+  const [camera, setCamera] = useState<Camera>(baseCamera);
+  const pan = useRef<{ pointer: Point; camera: Camera } | null>(null);
+  const spaceHeld = useRef(false);
   const selectedState = document.frames[0].states.find(({ entityId }) => entityId === selected);
   const selectedEntity = document.entities.find(({ id }) => id === selected);
   const scene = resolveScene(document, move);
@@ -228,6 +235,91 @@ export default function PositioningCanvas({
   const handleHover = (id: string | null) => {
     onHover(id && eligible(id) ? id : null);
   };
+
+  useEffect(() => {
+    setCamera(baseCamera);
+  }, [baseCamera.scale, baseCamera.x, baseCamera.y]);
+
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      const target = event.target;
+      const inField =
+        target instanceof HTMLElement &&
+        (target.isContentEditable || target.closest("input, textarea, select, [role=dialog], [role=listbox]"));
+      if (event.code === "Space" && !inField) {
+        event.preventDefault();
+        spaceHeld.current = true;
+      }
+    };
+    const up = (event: KeyboardEvent) => {
+      if (event.code === "Space") spaceHeld.current = false;
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, []);
+
+  const clampCamera = (next: Camera): Camera => {
+    const minX = view.width - logical.width * next.scale;
+    const minY = view.height - logical.height * next.scale;
+    return {
+      ...next,
+      x: next.scale <= baseCamera.scale + 0.0001 ? baseCamera.x : clamp(next.x, minX, 0),
+      y: next.scale <= baseCamera.scale + 0.0001 ? baseCamera.y : clamp(next.y, minY, 0),
+    };
+  };
+
+  const zoomAt = (screen: Point, direction: number) => {
+    setCamera((current) => {
+      const scale = clamp(current.scale * (direction > 0 ? 1.12 : 1 / 1.12), baseCamera.scale, baseCamera.scale * 4);
+      const logicalPoint = screenToCanvas(screen, current);
+      return clampCamera({
+        scale,
+        x: screen.x - logicalPoint.x * scale,
+        y: screen.y - logicalPoint.y * scale,
+      });
+    });
+  };
+
+  function readSelectionTransformChanges(operation: "move" | "resize" | "rotate" = "resize") {
+    return selectedIds.flatMap((id) => {
+      const node = stage.current?.findOne(`#${id}`);
+      const source = document.frames[0].states.find((state) => state.entityId === id);
+      const entity = document.entities.find((entry) => entry.id === id);
+      const original = transformBase.current.get(id) ?? entity?.settings;
+      if (!node || !source || !entity || !original) return [];
+      const point = normalizePoint(node.position(), logical);
+      const size =
+        "width" in original && operation === "resize"
+          ? {
+              width: clamp(original.width * node.scaleX(), 4, 4000),
+              height: clamp(original.height * node.scaleY(), 4, 4000),
+            }
+          : undefined;
+      if (size && entity.kind === "CREATURE") size.height = size.width;
+      return [
+        {
+          state: {
+            ...source,
+            x: point.x,
+            y: point.y,
+            rotationDeg: source.facingId ? source.rotationDeg : node.rotation() % 360,
+            pin: source.pin
+              ? {
+                  ...source.pin,
+                  x: resolvedStates.get(source.pin.targetId)?.x ?? source.pin.x,
+                  y: resolvedStates.get(source.pin.targetId)?.y ?? source.pin.y,
+                }
+              : undefined,
+          },
+          size,
+        },
+      ];
+    });
+  }
 
   useEffect(() => {
     if (!exportImageRef) return;
@@ -281,16 +373,22 @@ export default function PositioningCanvas({
   }, [exportImageRef, width, camera.x, camera.y, camera.scale, map, mapUrl]);
 
   useEffect(() => {
-    if (host.current) {
-      host.current.style.cursor = targetMode
-        ? hoveredState
-          ? "pointer"
-          : "crosshair"
-        : hoveredState && !hoveredState.locked && !hoveredState.hidden && !tool
-          ? "move"
-          : "";
+    const cursor = targetMode
+      ? hoveredState
+        ? "pointer"
+        : "crosshair"
+      : hoveredState && !hoveredState.locked && !hoveredState.hidden && !tool
+        ? "move"
+        : "";
+    host.current?.style.setProperty("cursor", cursor);
+    stage.current?.container().style.setProperty("cursor", cursor);
+  }, [hoveredState, selectedIds.join("|"), tool, targetMode]);
+
+  useEffect(() => {
+    if (selectedIds.length <= 1 || !canEdit || tool || targetMode) {
+      stage.current?.container().style.removeProperty("cursor");
     }
-  }, [hoveredState, tool, targetMode]);
+  }, [selectedIds.length, canEdit, tool, targetMode]);
 
   useEffect(() => {
     if (!host.current) return;
@@ -304,14 +402,31 @@ export default function PositioningCanvas({
   useEffect(() => {
     const tr = transformer.current;
     if (!tr) return;
-    const entityNode =
-      selected && canEdit && !tool && !targetMode && !selectedState?.locked && selectedEntity?.kind !== "CONE"
-        ? stage.current?.findOne(`#${selected}`)
-        : null;
-    tr.nodes(entityNode ? [entityNode] : []);
+    if (transformingIds.size > 0) return;
+    const nodes =
+      canEdit && !tool && !targetMode
+        ? selectedIds.flatMap((id) => {
+            const state = document.frames[0].states.find((entry) => entry.entityId === id);
+            const entity = document.entities.find((entry) => entry.id === id);
+            if (!state || state.locked || entity?.kind === "CONE") return [];
+            const node = stage.current?.findOne(`#${id}`);
+            return node ? [node] : [];
+          })
+        : [];
+    tr.nodes(nodes);
     tr.forceUpdate();
     tr.getLayer()?.batchDraw();
-  }, [selected, canEdit, selectedState?.locked, selectedEntity?.id, selectedEntity?.kind, tool, targetMode]);
+  }, [
+    document,
+    transformingIds.size,
+    selectedIds.join("|"),
+    canEdit,
+    tool,
+    targetMode,
+    selected,
+    selectedState?.locked,
+    selectedEntity?.id,
+  ]);
 
   useEffect(() => {
     if (!laserStrokes.length) return;
@@ -392,6 +507,7 @@ export default function PositioningCanvas({
       {targetMode && <WorkspaceMessage>{targetGuide[targetMode.kind]} · 按 Esc 取消</WorkspaceMessage>}
       <section
         ref={host}
+        role="application"
         aria-label="站位画布"
         className={
           tool
@@ -425,6 +541,12 @@ export default function PositioningCanvas({
           const point = screenToCanvas({ x: event.clientX - box.left, y: event.clientY - box.top }, camera);
           if (inside(point)) onPlace(asset, normalizePoint(point, logical));
         }}
+        onWheel={(event) => {
+          if (!event.ctrlKey) return;
+          event.preventDefault();
+          const box = event.currentTarget.getBoundingClientRect();
+          zoomAt({ x: event.clientX - box.left, y: event.clientY - box.top }, event.deltaY < 0 ? 1 : -1);
+        }}
       >
         <Stage
           ref={stage}
@@ -433,6 +555,10 @@ export default function PositioningCanvas({
           onPointerDown={(event) => {
             const p = pointer();
             if (!p) return;
+            if (event.evt.button === 1 || spaceHeld.current) {
+              pan.current = { pointer: p, camera };
+              return;
+            }
             if (event.evt.button !== 0) return;
             if (targetMode) return;
             const logicalPoint = screenToCanvas(p, camera);
@@ -449,6 +575,18 @@ export default function PositioningCanvas({
           onPointerMove={() => {
             const p = pointer();
             if (!p) return;
+            if (pan.current) {
+              const dx = p.x - pan.current.pointer.x;
+              const dy = p.y - pan.current.pointer.y;
+              setCamera(
+                clampCamera({
+                  ...pan.current.camera,
+                  x: pan.current.camera.x + dx,
+                  y: pan.current.camera.y + dy,
+                }),
+              );
+              return;
+            }
             const active = brush.current;
             const point = screenToCanvas(p, camera);
             if (!active && selectionStart.current) {
@@ -472,6 +610,10 @@ export default function PositioningCanvas({
             trace.current?.visible(["PEN", "FADE_PEN", "ARROW", "LINE"].includes(active.placement.kind));
           }}
           onPointerUp={() => {
+            if (pan.current) {
+              pan.current = null;
+              return;
+            }
             if (brush.current) {
               endGesture();
               return;
@@ -507,6 +649,7 @@ export default function PositioningCanvas({
             setSelectionRect(null);
           }}
           onPointerCancel={() => {
+            pan.current = null;
             brush.current = null;
             selectionStart.current = null;
             setSelectionRect(null);
@@ -559,8 +702,9 @@ export default function PositioningCanvas({
                 .filter(({ state }) => !state.hidden)
                 .map(({ entity, state, source }) =>
                   (() => {
-                    const baseSettings =
-                      transformingId === entity.id ? transformBase.current.get(entity.id) : undefined;
+                    const baseSettings = transformingIds.has(entity.id)
+                      ? transformBase.current.get(entity.id)
+                      : undefined;
                     const renderEntity = baseSettings
                       ? ({ ...entity, settings: baseSettings } as PositioningEntity)
                       : entity;
@@ -575,6 +719,8 @@ export default function PositioningCanvas({
                         x={state.x * width}
                         y={state.y * logicalHeight}
                         hovered={hovered === entity.id}
+                        selected={selectedIds.includes(entity.id)}
+                        multiSelected={selectedIds.length > 1}
                         highlighted={
                           highlightedIds.has(entity.id) &&
                           !tool &&
@@ -598,12 +744,15 @@ export default function PositioningCanvas({
                           const p = normalizePoint(node.position(), logical);
                           setMove({ ...p, id: entity.id });
                         }}
+                        multiTransform={selectedIds.length > 1}
                         onTransformStart={() => {
+                          if (selectedIds.length > 1) return;
                           transformBase.current.set(entity.id, entity.settings);
-                          setTransformingId(entity.id);
+                          setTransformingIds(new Set([entity.id]));
                           onGestureStart();
                         }}
                         onCommit={(node, operation) => {
+                          if (selectedIds.length > 1) return;
                           const p = normalizePoint(node.position(), logical);
                           const original = transformBase.current.get(entity.id) ?? entity.settings;
                           const size =
@@ -639,10 +788,11 @@ export default function PositioningCanvas({
                             size,
                           );
                           transformBase.current.delete(entity.id);
-                          setTransformingId(null);
+                          setTransformingIds(new Set());
                           onGestureCommit();
                         }}
                         onPreview={(node, operation) => {
+                          if (selectedIds.length > 1) return;
                           const p = normalizePoint(node.position(), logical);
                           if (!transformBase.current.has(entity.id))
                             transformBase.current.set(entity.id, entity.settings);
@@ -698,18 +848,42 @@ export default function PositioningCanvas({
             </Group>
             <Transformer
               ref={transformer}
-              resizeEnabled={!!selectedEntity && "width" in selectedEntity.settings && selectedEntity.kind !== "CONE"}
-              rotateEnabled={
-                !selectedState?.facingId && selectedEntity?.kind !== "CIRCLE" && selectedEntity?.kind !== "CONE"
+              resizeEnabled={
+                selectedIds.length > 0 &&
+                selectedIds.every((id) => {
+                  const entity = document.entities.find((entry) => entry.id === id);
+                  return !!entity && "width" in entity.settings && entity.kind !== "CONE";
+                })
               }
-              keepRatio={selectedEntity?.kind === "CREATURE" || (selectedState?.keepAspect ?? true)}
+              rotateEnabled={
+                selectedIds.length > 1 ||
+                (selectedIds.length === 1 &&
+                  selectedIds.every((id) => {
+                    const state = document.frames[0].states.find((entry) => entry.entityId === id);
+                    const entity = document.entities.find((entry) => entry.id === id);
+                    return !state?.facingId && entity?.kind !== "CIRCLE" && entity?.kind !== "CONE";
+                  }))
+              }
+              keepRatio={
+                selectedIds.length > 1
+                  ? false
+                  : selectedIds.some(
+                      (id) => document.entities.find((entity) => entity.id === id)?.kind === "CREATURE",
+                    ) ||
+                    selectedIds.every(
+                      (id) => document.frames[0].states.find((state) => state.entityId === id)?.keepAspect ?? true,
+                    )
+              }
               borderStroke="#6E6DD9"
               borderStrokeWidth={1}
               anchorStroke="#6E6DD9"
               anchorFill="#ffffff"
               anchorSize={14}
               enabledAnchors={
-                selectedEntity && ["CIRCLE", "RECTANGLE", "TRIANGLE", "CONE"].includes(selectedEntity.kind)
+                selectedIds.length > 1 ||
+                (selectedIds.length === 1 &&
+                  selectedEntity &&
+                  ["CIRCLE", "RECTANGLE", "TRIANGLE", "CONE"].includes(selectedEntity.kind))
                   ? [
                       "top-left",
                       "top-center",
@@ -723,6 +897,67 @@ export default function PositioningCanvas({
                   : ["top-left", "top-right", "bottom-left", "bottom-right"]
               }
               flipEnabled={false}
+              useSingleNodeRotation={selectedIds.length === 1}
+              draggable={canEdit && selectedIds.length > 1}
+              shouldOverdrawWholeArea={selectedIds.length > 1}
+              onMouseEnter={() => {
+                if (selectedIds.length > 1) stage.current?.container().style.setProperty("cursor", "move");
+              }}
+              onMouseLeave={() => {
+                stage.current?.container().style.removeProperty("cursor");
+                host.current?.style.removeProperty("cursor");
+              }}
+              onTransformStart={() => {
+                if (selectedIds.length <= 1) return;
+                transformBase.current = new Map(
+                  selectedIds.flatMap((id) => {
+                    const entity = document.entities.find((entry) => entry.id === id);
+                    return entity ? [[id, entity.settings] as const] : [];
+                  }),
+                );
+                setTransformingIds(new Set(selectedIds));
+                onGestureStart();
+              }}
+              onTransform={() => {
+                if (selectedIds.length <= 1) return;
+                const operation = transformer.current?.getActiveAnchor() === "rotater" ? "rotate" : "resize";
+                onTransformSelectionPreview(readSelectionTransformChanges(operation));
+              }}
+              onDragStart={() => {
+                if (selectedIds.length <= 1) return;
+                transformBase.current = new Map(
+                  selectedIds.flatMap((id) => {
+                    const entity = document.entities.find((entry) => entry.id === id);
+                    return entity ? [[id, entity.settings] as const] : [];
+                  }),
+                );
+                setTransformingIds(new Set(selectedIds));
+                onGestureStart();
+              }}
+              onDragMove={() => {
+                if (selectedIds.length <= 1) return;
+                onTransformSelectionPreview(readSelectionTransformChanges("move"));
+              }}
+              onDragEnd={() => {
+                if (selectedIds.length <= 1) return;
+                onTransformSelectionPreview(readSelectionTransformChanges("move"));
+                transformBase.current.clear();
+                setTransformingIds(new Set());
+                onGestureCommit();
+              }}
+              onTransformEnd={() => {
+                if (selectedIds.length <= 1) return;
+                const operation = transformer.current?.getActiveAnchor() === "rotater" ? "rotate" : "resize";
+                const changes = readSelectionTransformChanges(operation);
+                for (const id of selectedIds) {
+                  const node = stage.current?.findOne(`#${id}`);
+                  node?.scale({ x: 1, y: 1 });
+                }
+                onTransformSelectionPreview(changes);
+                transformBase.current.clear();
+                setTransformingIds(new Set());
+                onGestureCommit();
+              }}
             />
             {selectedEntity && selectedState && (selectedEntity.kind === "CIRCLE" || selectedEntity.kind === "CONE") ? (
               <Group {...cameraProps(camera)} listening={!targetMode}>
@@ -1160,6 +1395,8 @@ function EntityNode({
   x,
   y,
   hovered,
+  selected,
+  multiSelected,
   highlighted,
   draggable,
   onSelect,
@@ -1171,6 +1408,7 @@ function EntityNode({
   onPreview,
   onTransformStart: onEntityTransformStart,
   onMove,
+  multiTransform,
 }: {
   entity: PositioningEntity;
   state: PositioningState;
@@ -1180,6 +1418,8 @@ function EntityNode({
   x: number;
   y: number;
   hovered: boolean;
+  selected: boolean;
+  multiSelected: boolean;
   highlighted: boolean;
   draggable: boolean;
   onSelect: (id: string) => void;
@@ -1191,6 +1431,7 @@ function EntityNode({
   onPreview: (node: Konva.Node, operation: "move" | "resize" | "rotate") => void;
   onTransformStart: () => void;
   onMove: (node: Konva.Node) => void;
+  multiTransform: boolean;
 }) {
   const icon = useImage(entityIcon(entity, character, worldMarkers));
   const token = isIcon(entity);
@@ -1239,7 +1480,7 @@ function EntityNode({
     <Group
       id={entity.id}
       ref={
-        entity.kind === "CREATURE"
+        "width" in entity.settings
           ? (group) => {
               if (!group) return;
               const original = group.getClientRect;
@@ -1274,8 +1515,10 @@ function EntityNode({
       onMouseEnter={() => onHover(entity.id)}
       onMouseLeave={() => onHover(null)}
       onDragStart={() => {
-        onSelect(entity.id);
-        onEntityTransformStart();
+        if (!multiTransform) {
+          onSelect(entity.id);
+          onEntityTransformStart();
+        }
       }}
       onDragMove={(event) => {
         onMove(event.currentTarget);
@@ -1286,11 +1529,13 @@ function EntityNode({
         onHover(entity.id);
       }}
       onTransformStart={(event) => {
+        if (multiTransform) return;
         onEntityTransformStart();
         const tr = event.currentTarget.getStage()?.findOne("Transformer") as Konva.Transformer | undefined;
         rotating.current = tr?.getActiveAnchor() === "rotater";
       }}
       onTransform={(event) => {
+        if (multiTransform) return;
         if (entity.kind === "CREATURE") upright.current?.rotation(-event.currentTarget.rotation());
         const transformer = event.currentTarget.getStage()?.findOne("Transformer") as Konva.Transformer | undefined;
         const anchor = transformer?.getActiveAnchor();
@@ -1352,7 +1597,7 @@ function EntityNode({
             />
           </>
         ) : null}
-        {entity.kind === "CREATURE" && (
+        {"width" in entity.settings && (
           <Rect
             ref={tokenBounds}
             x={-size.width / 2}
@@ -1452,7 +1697,7 @@ function EntityNode({
         ) : null}
         {label ? <EntityLabel text={label} style={labelLayout(entity, state, classColor ?? character?.color)} /> : null}
       </Group>
-      {highlighted && (
+      {highlighted && (!selected || multiSelected) && (
         <Group name="editor-overlay">
           <EntityOutline entity={entity} state={state} hovered={hovered} />
         </Group>

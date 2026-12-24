@@ -5,6 +5,7 @@ import { raidCatalogSchema } from "@ttz/contracts";
 import {
   type PositioningBoard,
   type PositioningDocument,
+  type PositioningEntity,
   type PositioningSaveInput,
   type PositioningState,
   positioningBoardSchema,
@@ -17,7 +18,7 @@ import {
   positioningSaveSchema,
   positioningWorldMarkerDefinitions,
 } from "@ttz/contracts/positioning";
-import { ArrowLeft, CircleAlert, Link2, Save } from "lucide-react";
+import { ArrowLeft, CircleAlert, Copy, Eraser, Keyboard, Link2, MoreHorizontal, Save } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,6 +30,14 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError, apiRequest } from "@/lib/api-client";
@@ -194,6 +203,7 @@ function Editor({
   const [draftReady, setDraftReady] = useState(!initial.canEdit);
   const [conflict, setConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const contextChanged = context.raidId !== board.raidId || context.bossId !== board.bossId;
   const dirty = document !== baseline.document || title !== baseline.title || contextChanged;
   const draftKey = `${userId}:${initial.id || "free-new"}`;
@@ -385,7 +395,12 @@ function Editor({
       };
     });
   }
-  function patchSelection(patch: Pick<Partial<PositioningState>, "opacity" | "locked">) {
+  function patchSelection(
+    patch: Pick<
+      Partial<PositioningState>,
+      "opacity" | "locked" | "color" | "rotationDeg" | "iconShape" | "targetMarker"
+    >,
+  ) {
     if (patch.locked) {
       setSelection([]);
       setHovered(null);
@@ -623,6 +638,36 @@ function Editor({
       };
     });
   }
+  function transformSelectionPreview(
+    changes: Array<{ state: PositioningState; size?: { width: number; height: number } }>,
+  ) {
+    preview((value) => {
+      let next = value;
+      for (const change of changes) {
+        const existing = next.frames[0].states.find(({ entityId }) => entityId === change.state.entityId);
+        if (!existing || existing.locked) continue;
+        next = {
+          ...next,
+          entities: change.size
+            ? next.entities.map((entity) =>
+                entity.id === change.state.entityId
+                  ? updateEntitySettings(entity, change.size as Partial<PositioningEntity["settings"]>)
+                  : entity,
+              )
+            : next.entities,
+          frames: [
+            {
+              ...next.frames[0],
+              states: next.frames[0].states.map((state) =>
+                state.entityId === change.state.entityId ? change.state : state,
+              ),
+            },
+          ],
+        };
+      }
+      return next;
+    });
+  }
   function beginTarget(kind: TargetKind, sourceId = selected) {
     if (!editable || !sourceId) return;
     const source = document.frames[0].states.find(({ entityId }) => entityId === sourceId);
@@ -683,6 +728,31 @@ function Editor({
     if (isNew) create.mutate(packet.data);
     else save.mutate(packet.data);
   }
+  function clearBoard() {
+    if (!editable || !document.entities.length) return;
+    if (!window.confirm("确定清空当前画板吗？此操作可以通过撤销恢复。")) return;
+    apply((value) => ({
+      ...value,
+      entities: [],
+      groups: [],
+      frames: [{ ...value.frames[0], states: [], manualOrder: false }],
+    }));
+    setSelection([]);
+  }
+  async function copyBoard() {
+    // 复制是“创建自己的新站位”，不应要求当前页面对源站位拥有保存权限。
+    // 服务端仍会按当前用户对源站位的可见性进行鉴权。
+    if (!board.id) return;
+    try {
+      const result = await apiRequest(`/positioning/boards/${board.id}/copy`, positioningOpenResultSchema, {
+        method: "POST",
+      });
+      toast.success("已复制站位图");
+      router.push(`/positioning/${result.id}`);
+    } catch (error) {
+      toast.error("复制站位图失败", { description: error instanceof Error ? error.message : String(error) });
+    }
+  }
   async function reload() {
     setReloading(true);
     try {
@@ -712,50 +782,135 @@ function Editor({
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (!editable || event.defaultPrevented) return;
-      if (
-        event.key === "Escape" &&
-        targetMode &&
-        !(event.target instanceof Element && event.target.closest("[role=menu], [role=dialog], [role=listbox]"))
-      ) {
-        setTargetMode(null);
-        return;
-      }
       const isField =
         event.target instanceof HTMLElement &&
         (event.target.isContentEditable ||
           event.target.closest(
-            "input, textarea, select, [data-slot=select], [role=listbox], [role=menu], [role=dialog]",
+            "input, textarea, select, button, [data-slot=select], [role=button], [role=listbox], [role=menu], [role=dialog]",
           ));
       if (isField) return;
       const mod = event.ctrlKey || event.metaKey;
-      if (mod && event.key.toLowerCase() === "s") {
+      const key = event.key.toLowerCase();
+      const visibleIds = orderedStates(document)
+        .map(({ entityId }) => entityId)
+        .filter((id) => {
+          const state = document.frames[0].states.find((entry) => entry.entityId === id);
+          return state && !state.hidden && !state.locked;
+        });
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setTargetMode(null);
+        setTool(null);
+        setSelected(null);
+      } else if (mod && key === "s") {
         event.preventDefault();
         submit();
-      } else if (mod && event.key.toLowerCase() === "z") {
+      } else if (mod && key === "z") {
         event.preventDefault();
         if (event.shiftKey) store.getState().redo();
         else store.getState().undo();
-      } else if (mod && event.key.toLowerCase() === "y") {
+      } else if (mod && key === "y") {
         event.preventDefault();
         store.getState().redo();
-      } else if (event.key === "Escape") {
-        setTool(null);
-        setSelected(null);
-      } else if (event.key === "Delete" && selectedIds.length) {
+      } else if (mod && key === "a") {
         event.preventDefault();
-        removeEntities(selectedIds);
-      } else if (mod && event.key.toLowerCase() === "x" && selectedIds.length) {
+        setSelection(visibleIds);
+        setContextIds([]);
+      } else if (event.key === "Tab" && visibleIds.length) {
+        event.preventDefault();
+        const current = selectedIds[0];
+        const index = current ? visibleIds.indexOf(current) : event.shiftKey ? 0 : -1;
+        const next = visibleIds[(index + (event.shiftKey ? -1 : 1) + visibleIds.length) % visibleIds.length];
+        setSelection([next]);
+        setContextIds([]);
+      } else if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault();
+        if (selectedIds.length) removeEntities(selectedIds);
+      } else if (mod && key === "x" && selectedIds.length) {
         event.preventDefault();
         copyEntities(selectedIds, true);
-      } else if (mod && event.key.toLowerCase() === "c" && selectedIds.length) {
+      } else if (mod && key === "c" && selectedIds.length) {
         event.preventDefault();
         copyEntities(selectedIds);
-      } else if (mod && event.key.toLowerCase() === "g" && event.shiftKey && selectedIds.length === 1) {
+      } else if (mod && key === "v") {
+        event.preventDefault();
+        pasteEntity();
+      } else if (mod && event.shiftKey && key === "g" && selectedIds.length === 1) {
         event.preventDefault();
         ungroupEntity(selectedIds[0]);
-      } else if (mod && event.key.toLowerCase() === "g" && selectedIds.length > 1) {
+      } else if (mod && key === "g" && selectedIds.length > 1) {
         event.preventDefault();
         groupEntities(selectedIds);
+      } else if (mod && event.shiftKey && key === "l" && selectedIds.length) {
+        event.preventDefault();
+        patchSelection({ locked: true });
+      } else if (mod && event.shiftKey && key === "h" && selectedIds.length) {
+        event.preventDefault();
+        apply((value) => ({
+          ...value,
+          frames: [
+            {
+              ...value.frames[0],
+              states: value.frames[0].states.map((state) =>
+                selectedIds.includes(state.entityId) ? { ...state, hidden: true } : state,
+              ),
+            },
+          ],
+        }));
+        setSelection([]);
+      } else if (mod && (event.key === "ArrowUp" || event.key === "ArrowDown") && selectedIds.length) {
+        event.preventDefault();
+        moveLayerTo(selectedIds[0], event.key === "ArrowUp" ? "UP" : "DOWN");
+      } else if (
+        event.key === "ArrowUp" ||
+        event.key === "ArrowDown" ||
+        event.key === "ArrowLeft" ||
+        event.key === "ArrowRight"
+      ) {
+        if (!selectedIds.length) return;
+        event.preventDefault();
+        const step = event.shiftKey ? 0.01 : 0.005;
+        const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
+        const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
+        apply((value) => ({
+          ...value,
+          frames: [
+            {
+              ...value.frames[0],
+              states: value.frames[0].states.map((state) =>
+                selectedIds.includes(state.entityId)
+                  ? { ...state, x: clamp(state.x + dx, 0, 1), y: clamp(state.y + dy, 0, 1) }
+                  : state,
+              ),
+            },
+          ],
+        }));
+      } else if (!mod && !event.altKey && !event.shiftKey) {
+        const tools: Record<string, Placement["kind"]> = {
+          l: "LINE",
+          r: "RECTANGLE",
+          o: "CIRCLE",
+          c: "CONE",
+          p: "PEN",
+          t: "TEXT",
+        };
+        const kind = tools[key];
+        if (kind) {
+          event.preventDefault();
+          setTargetMode(null);
+          setTool({ kind } as Placement);
+        }
+      } else if (!mod && event.shiftKey && key === "l") {
+        event.preventDefault();
+        setTargetMode(null);
+        setTool({ kind: "ARROW" });
+      } else if (!mod && event.shiftKey && key === "t") {
+        event.preventDefault();
+        beginTarget("pin");
+      } else if (!mod && event.shiftKey && key === "f") {
+        event.preventDefault();
+        beginTarget("facing");
       }
     };
     window.addEventListener("keydown", handler);
@@ -942,8 +1097,42 @@ function Editor({
           ) : (
             <Badge variant="secondary">只读</Badge>
           )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" size="icon-sm" variant="ghost" aria-label="更多站位操作">
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem disabled={!editable || !document.entities.length} onSelect={clearBoard}>
+                <Eraser />
+                清空画板
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!board.id} onSelect={() => void copyBoard()}>
+                <Copy />
+                复制站位
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
+                <Keyboard />
+                快捷键
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
+      <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
+        <DialogContent
+          className="max-h-[min(82dvh,48rem)] w-[min(92vw,60rem)] max-w-5xl! overflow-y-auto"
+          style={{ width: "min(92vw, 60rem)", maxWidth: "60rem" }}
+        >
+          <DialogHeader>
+            <DialogTitle>站位工作台快捷键</DialogTitle>
+            <DialogDescription>快捷键只在画布工作台获得焦点时生效。</DialogDescription>
+          </DialogHeader>
+          <ShortcutGuide />
+        </DialogContent>
+      </Dialog>
       {local ? (
         <Alert className="rounded-none border-x-0">
           <CircleAlert />
@@ -1058,6 +1247,7 @@ function Editor({
               onHover={setHovered}
               onPlace={place}
               onTransformPreview={transformPreview}
+              onTransformSelectionPreview={transformSelectionPreview}
               onShapeSettings={(id, patch) =>
                 preview((value) => ({
                   ...value,
@@ -1097,13 +1287,16 @@ function Editor({
               onHover={setHovered}
               onState={patchState}
               onSelectionState={patchSelection}
-              onSelectionFill={(fillColor) => {
+              onSelectionFill={(fillColor, fillOpacity) => {
                 const ids = new Set(selectedIds);
                 apply((value) => ({
                   ...value,
                   entities: value.entities.map((entity) =>
                     ids.has(entity.id) && "fillOpacity" in entity.settings
-                      ? updateEntitySettings(entity, { fillColor })
+                      ? updateEntitySettings(entity, {
+                          fillColor,
+                          ...(fillOpacity === undefined ? {} : { fillOpacity }),
+                        })
                       : entity,
                   ),
                 }));
@@ -1140,4 +1333,87 @@ function downloadDraft(draft: PositioningSaveInput) {
   link.download = "ttz-positioning-draft.json";
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const shortcutGroups = [
+  {
+    title: "工具",
+    items: [
+      ["Esc", "返回选择工具"],
+      ["Shift + L", "箭头"],
+      ["L", "直线"],
+      ["R", "矩形"],
+      ["O", "圆形"],
+      ["C", "扇形"],
+      ["P", "自由绘制"],
+      ["T", "文字"],
+      ["E", "表情符号（暂未支持）"],
+      ["S", "位置槽（暂未支持）"],
+    ],
+  },
+  {
+    title: "画布",
+    items: [
+      ["Ctrl + 滚轮", "缩放画布"],
+      ["Space / 鼠标中键", "拖动平移画布"],
+    ],
+  },
+  {
+    title: "编辑",
+    items: [
+      ["Ctrl + A", "全选当前步骤对象"],
+      ["Tab / Shift + Tab", "选择下一个 / 上一个对象"],
+      ["Esc", "清除当前选择"],
+      ["Ctrl + X", "剪切"],
+      ["Ctrl + C", "复制"],
+      ["Ctrl + V", "粘贴"],
+      ["Ctrl + Z / Ctrl + Shift + Z", "撤销 / 重做"],
+      ["Ctrl + Y", "重做"],
+      ["Delete / Backspace", "删除"],
+    ],
+  },
+  {
+    title: "排列",
+    items: [
+      ["方向键", "微调位置"],
+      ["Ctrl + ↑ / ↓", "移动图层"],
+      ["Shift", "忽略宽高比"],
+      ["Ctrl + G / Ctrl + Shift + G", "组合 / 取消组合"],
+      ["Ctrl + Shift + L", "锁定 / 解锁"],
+      ["Ctrl + Shift + H", "隐藏"],
+    ],
+  },
+  {
+    title: "关联",
+    items: [
+      ["Shift + T", "链接到对象"],
+      ["Shift + F", "面向对象"],
+      ["Esc", "停止选择目标"],
+    ],
+  },
+] as const;
+
+function ShortcutGuide() {
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
+      {shortcutGroups.map((group) => (
+        <section key={group.title} className="rounded-lg border bg-muted/20 p-3">
+          <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground">{group.title}</h3>
+          <div className="space-y-1.5">
+            {group.items.map(([key, label]) => (
+              <div
+                key={`${key}-${label}`}
+                className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-sm"
+              >
+                <span className="min-w-0 truncate whitespace-nowrap text-muted-foreground">{label}</span>
+                <kbd className="shrink-0 rounded-md border bg-background px-1.5 py-0.5 font-mono text-[11px] shadow-sm">
+                  {key}
+                </kbd>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
 }

@@ -257,6 +257,55 @@ export class PositioningService {
     });
   }
 
+  /** 将可见站位图复制为当前用户拥有的自由工作台。 */
+  async copy(boardId: string, viewer: AuthUser) {
+    return this.transaction(async (db) => {
+      const board = await this.findBoard(db, boardId);
+      await this.authorize(db, board, undefined, viewer);
+      const source = positioningDocumentSchema.parse(board.documentJson);
+      const removed = new Set(
+        source.entities.filter(({ kind }) => kind === "PLAYER").map(({ id: entityId }) => entityId),
+      );
+      const document = positioningDocumentSchema.parse({
+        ...source,
+        entities: source.entities.filter(({ id: entityId }) => !removed.has(entityId)),
+        groups: source.groups
+          ?.map((group) => ({ ...group, entityIds: group.entityIds.filter((entityId) => !removed.has(entityId)) }))
+          .filter((group) => group.entityIds.length),
+        frames: [
+          {
+            ...source.frames[0],
+            states: source.frames[0].states
+              .filter(({ entityId }) => !removed.has(entityId))
+              .map((state) => ({
+                ...state,
+                pin: state.pin && removed.has(state.pin.targetId) ? undefined : state.pin,
+                facingId: state.facingId && removed.has(state.facingId) ? undefined : state.facingId,
+                connections: state.connections?.filter(({ targetId }) => !removed.has(targetId)),
+              })),
+          },
+        ],
+      });
+      const id = randomUUID();
+      const created = await db.positioningBoard.create({
+        data: {
+          id,
+          scopeKey: `F:${id}`,
+          raidId: board.raidId,
+          bossId: board.bossId,
+          ownerUserId: viewer.id,
+          title: `${board.title} - 副本`,
+          sourceBoardId: board.id,
+          sourceBoardRevision: board.revision,
+          documentJson: document,
+          characterSnapshots: {},
+        },
+        select: { id: true },
+      });
+      return created;
+    });
+  }
+
   /**
    * 返回当前工作台所属 Boss 的受管底图。
    *

@@ -10,6 +10,8 @@ import type {
 } from "@ttz/contracts/positioning";
 import { cn } from "cn";
 import {
+  ChevronDown,
+  ChevronRight,
   Circle,
   Eye,
   EyeOff,
@@ -22,15 +24,16 @@ import {
   Triangle,
   Type,
 } from "lucide-react";
-import { type DragEvent, Fragment, useRef, useState } from "react";
+import { type DragEvent, Fragment, type ReactNode, useRef, useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/app-select";
 import { Button } from "@/components/ui/button";
 import type { BrushSettings, Placement } from "./board-store";
+import { updateEntitySettings } from "./board-store";
 import { clamp } from "./geometry";
 import { PositioningIcon } from "./positioning-icon";
 import { Color, NumberField, PositioningProperties, Row } from "./positioning-properties";
 import type { TargetKind, TargetMode } from "./positioning-target";
-import { entityIcon, entityName, isRoundIcon, resolveScene } from "./scene";
+import { entityIcon, entityName, isRoundIcon, markerOf, resolveScene } from "./scene";
 
 type Props = {
   document: PositioningDocument;
@@ -44,8 +47,13 @@ type Props = {
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
   onState: (id: string, change: Partial<PositioningState>) => void;
-  onSelectionState: (change: Pick<Partial<PositioningState>, "opacity" | "locked">) => void;
-  onSelectionFill: (color: string) => void;
+  onSelectionState: (
+    change: Pick<
+      Partial<PositioningState>,
+      "opacity" | "locked" | "color" | "rotationDeg" | "iconShape" | "targetMarker"
+    >,
+  ) => void;
+  onSelectionFill: (color: string, opacity?: number) => void;
   onSetting: (entity: PositioningEntity) => void;
   targetMode: TargetMode | null;
   onTarget: (mode: TargetKind) => void;
@@ -87,6 +95,7 @@ export function PositioningInspector({
   const character = selected ? characters[selected] : undefined;
   const panelRef = useRef<HTMLElement>(null);
   const [layersRatio, setLayersRatio] = useState(0.28);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const dragId = useRef<string | null>(null);
   const actionPointer = useRef(false);
   const [drop, setDrop] = useState<{ id: string; above: boolean } | null>(null);
@@ -178,30 +187,17 @@ export function PositioningInspector({
         ) : null}
         {!(editable && (tool?.kind === "PEN" || tool?.kind === "FADE_PEN")) && selectedStates.length > 1 ? (
           editable ? (
-            <div className="flex flex-col gap-1.5">
-              <Row label="不透明度">
-                <NumberField
-                  label="不透明度 %"
-                  value={sharedOpacity === null ? null : Math.round(sharedOpacity * 100)}
-                  max={100}
-                  onCommit={(opacity) => onSelectionState({ opacity: opacity / 100 })}
-                />
-              </Row>
-              {fillColors.every((color) => color !== null) && (
-                <Row label="填充颜色">
-                  <Color
-                    label="所选图元的填充颜色"
-                    value={commonFill}
-                    colors={classes.map(({ name, color }) => ({ name, color }))}
-                    onChange={onSelectionFill}
-                  />
-                  {!commonFill && <span className="text-muted-foreground">混合</span>}
-                </Row>
-              )}
-              <Button size="xs" variant="outline" onClick={() => onSelectionState({ locked: true })}>
-                锁定所选图元
-              </Button>
-            </div>
+            <SharedSelectionProperties
+              entries={selectedStates}
+              classes={classes}
+              markers={worldMarkers}
+              opacity={sharedOpacity}
+              commonFill={commonFill}
+              fillColors={fillColors}
+              onState={onSelectionState}
+              onSetting={onSetting}
+              onFill={onSelectionFill}
+            />
           ) : null
         ) : !(editable && (tool?.kind === "PEN" || tool?.kind === "FADE_PEN")) && entity && entry ? (
           <>
@@ -290,137 +286,344 @@ export function PositioningInspector({
             const name = label(entity, state);
             const blocked = state.hidden || state.locked;
             const group = document.groups?.find(({ entityIds }) => entityIds.includes(entity.id));
-            const groupStart = group?.entityIds[0] === entity.id;
+            const groupStart = group
+              ? layers.find(({ entity: layerEntity }) => group.entityIds.includes(layerEntity.id))?.entity.id ===
+                entity.id
+              : false;
+            const groupExpanded = group ? expandedGroups.has(group.id) : true;
             return (
               <Fragment key={entity.id}>
-                {groupStart ? (
-                  <li className="flex items-center gap-1 rounded-sm px-1 py-1 text-xs font-medium text-muted-foreground">
-                    <Layers className="size-3" />
-                    <span className="truncate">{group.name}</span>
+                {groupStart && group ? (
+                  <li>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-1 rounded-sm px-1 py-1 text-left text-xs font-medium text-muted-foreground hover:bg-accent/60"
+                      aria-expanded={groupExpanded}
+                      onClick={() =>
+                        setExpandedGroups((current) => {
+                          const next = new Set(current);
+                          if (next.has(group.id)) next.delete(group.id);
+                          else next.add(group.id);
+                          return next;
+                        })
+                      }
+                    >
+                      {groupExpanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+                      <Layers className="size-3" />
+                      <span className="truncate">{group.name}</span>
+                    </button>
                   </li>
                 ) : null}
-                <li
-                  className={cn(
-                    "group relative flex min-w-0 items-center gap-0.5 rounded-md border-y border-transparent",
-                    group && "ml-3",
-                    selectedIds.includes(entity.id) && "bg-accent",
-                    editable && "cursor-grab active:cursor-grabbing",
-                    drop?.id === entity.id && (drop.above ? "border-t-primary" : "border-b-primary"),
-                  )}
-                  draggable={editable}
-                  onPointerDownCapture={() => {
-                    actionPointer.current = false;
-                  }}
-                  onContextMenuCapture={() => onContextEntity(entity.id)}
-                  onDragStart={(event) => {
-                    if (!editable || actionPointer.current) {
-                      event.preventDefault();
-                      return;
-                    }
-                    dragId.current = entity.id;
-                    event.dataTransfer.setData("text/plain", entity.id);
-                    event.dataTransfer.effectAllowed = "move";
-                    onHover(null);
-                  }}
-                  onDragEnd={finishDrag}
-                  onMouseEnter={() => {
-                    if (!blocked) onHover(entity.id);
-                  }}
-                  onMouseLeave={() => onHover(null)}
-                  onDragOver={(event) => {
-                    if (!editable || !dragId.current || dragId.current === entity.id) return;
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "move";
-                    const above = edge(event);
-                    setDrop((current) =>
-                      current?.id === entity.id && current.above === above ? current : { id: entity.id, above },
-                    );
-                  }}
-                  onDrop={(event) => {
-                    if (!editable || !dragId.current) return;
-                    event.preventDefault();
-                    onReorder(dragId.current, entity.id, edge(event));
-                    finishDrag();
-                  }}
-                >
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    aria-disabled={!!blocked}
-                    onClick={() => {
-                      if (!blocked) onSelect(entity.id);
+                {!group || groupExpanded ? (
+                  <li
+                    className={cn(
+                      "group relative flex min-w-0 items-center gap-0.5 rounded-md border-y border-transparent",
+                      group && "ml-3",
+                      selectedIds.includes(entity.id) && "bg-accent",
+                      editable && "cursor-grab active:cursor-grabbing",
+                      drop?.id === entity.id && (drop.above ? "border-t-primary" : "border-b-primary"),
+                    )}
+                    draggable={editable}
+                    onPointerDownCapture={() => {
+                      actionPointer.current = false;
                     }}
-                    title={editable ? "拖动排序，或按 Alt + ↑ / ↓" : undefined}
-                    onKeyDown={(event) => {
-                      if (!editable || !event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
-                      const above = event.key === "ArrowUp";
-                      const target = layers[index + (above ? -1 : 1)];
-                      if (!target) return;
-                      event.preventDefault();
-                      onReorder(entity.id, target.entity.id, above);
+                    onContextMenuCapture={() => onContextEntity(entity.id)}
+                    onDragStart={(event) => {
+                      if (!editable || actionPointer.current) {
+                        event.preventDefault();
+                        return;
+                      }
+                      dragId.current = entity.id;
+                      event.dataTransfer.setData("text/plain", entity.id);
+                      event.dataTransfer.effectAllowed = "move";
+                      onHover(null);
                     }}
-                    aria-pressed={selectedIds.includes(entity.id)}
-                    className={cn("min-w-0 flex-1 cursor-inherit justify-start px-1", state.hidden && "line-through")}
+                    onDragEnd={finishDrag}
+                    onMouseEnter={() => {
+                      if (!blocked) onHover(entity.id);
+                    }}
+                    onMouseLeave={() => onHover(null)}
+                    onDragOver={(event) => {
+                      if (!editable || !dragId.current || dragId.current === entity.id) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = "move";
+                      const above = edge(event);
+                      setDrop((current) =>
+                        current?.id === entity.id && current.above === above ? current : { id: entity.id, above },
+                      );
+                    }}
+                    onDrop={(event) => {
+                      if (!editable || !dragId.current) return;
+                      event.preventDefault();
+                      onReorder(dragId.current, entity.id, edge(event));
+                      finishDrag();
+                    }}
                   >
-                    <LayerIcon
-                      entity={entity}
-                      state={state}
-                      src={entityIcon(entity, characters[entity.id], worldMarkers)}
-                    />
-                    <span title={name} className="truncate">
-                      {name}
-                    </span>
-                  </Button>
-                  {editable ? (
-                    <fieldset
-                      aria-label={`图层操作：${name}`}
-                      onPointerDown={() => {
-                        actionPointer.current = true;
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      aria-disabled={!!blocked}
+                      onClick={() => {
+                        if (!blocked) onSelect(entity.id);
                       }}
-                      onDragStart={(event) => event.preventDefault()}
-                      className={cn(
-                        "flex shrink-0 items-center gap-0.5 transition-opacity",
-                        !blocked &&
-                          "[@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
-                      )}
+                      title={editable ? "拖动排序，或按 Alt + ↑ / ↓" : undefined}
+                      onKeyDown={(event) => {
+                        if (!editable || !event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown"))
+                          return;
+                        const above = event.key === "ArrowUp";
+                        const target = layers[index + (above ? -1 : 1)];
+                        if (!target) return;
+                        event.preventDefault();
+                        onReorder(entity.id, target.entity.id, above);
+                      }}
+                      aria-pressed={selectedIds.includes(entity.id)}
+                      className={cn("min-w-0 flex-1 cursor-inherit justify-start px-1", state.hidden && "line-through")}
                     >
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={`${state.hidden ? "显示" : "隐藏"}：${name}`}
-                        aria-pressed={!!state.hidden}
-                        onClick={() => onState(entity.id, { hidden: !state.hidden })}
+                      <LayerIcon
+                        entity={entity}
+                        state={state}
+                        src={entityIcon(entity, characters[entity.id], worldMarkers)}
+                      />
+                      <span title={name} className="truncate">
+                        {name}
+                      </span>
+                    </Button>
+                    {editable ? (
+                      <fieldset
+                        aria-label={`图层操作：${name}`}
+                        onPointerDown={() => {
+                          actionPointer.current = true;
+                        }}
+                        onDragStart={(event) => event.preventDefault()}
+                        className={cn(
+                          "flex shrink-0 items-center gap-0.5 transition-opacity",
+                          !blocked &&
+                            "[@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+                        )}
                       >
-                        {state.hidden ? <EyeOff /> : <Eye />}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={`${state.locked ? "解锁" : "锁定"}：${name}`}
-                        aria-pressed={state.locked}
-                        onClick={() => onState(entity.id, { locked: !state.locked })}
-                      >
-                        {state.locked ? <LockKeyhole /> : <LockKeyholeOpen />}
-                      </Button>
-                    </fieldset>
-                  ) : (
-                    blocked &&
-                    (state.hidden ? (
-                      <EyeOff className="size-3" aria-label="已隐藏" />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`${state.hidden ? "显示" : "隐藏"}：${name}`}
+                          aria-pressed={!!state.hidden}
+                          onClick={() => onState(entity.id, { hidden: !state.hidden })}
+                        >
+                          {state.hidden ? <EyeOff /> : <Eye />}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`${state.locked ? "解锁" : "锁定"}：${name}`}
+                          aria-pressed={state.locked}
+                          onClick={() => onState(entity.id, { locked: !state.locked })}
+                        >
+                          {state.locked ? <LockKeyhole /> : <LockKeyholeOpen />}
+                        </Button>
+                      </fieldset>
                     ) : (
-                      <LockKeyhole className="size-3" aria-label="已锁定" />
-                    ))
-                  )}
-                </li>
+                      blocked &&
+                      (state.hidden ? (
+                        <EyeOff className="size-3" aria-label="已隐藏" />
+                      ) : (
+                        <LockKeyhole className="size-3" aria-label="已锁定" />
+                      ))
+                    )}
+                  </li>
+                ) : null}
               </Fragment>
             );
           })}
         </ul>
       </section>
     </aside>
+  );
+}
+
+function SharedSelectionProperties({
+  entries,
+  classes,
+  markers,
+  opacity,
+  commonFill,
+  fillColors,
+  onState,
+  onSetting,
+  onFill,
+}: {
+  entries: Array<ReturnType<typeof resolveScene>[number]>;
+  classes: PositioningClass[];
+  markers: PositioningWorldMarkerView[];
+  opacity: number | null;
+  commonFill: string | null;
+  fillColors: Array<string | null>;
+  onState: (
+    change: Pick<
+      Partial<PositioningState>,
+      "opacity" | "locked" | "color" | "rotationDeg" | "iconShape" | "targetMarker"
+    >,
+  ) => void;
+  onSetting: (entity: PositioningEntity) => void;
+  onFill: (color: string, opacity?: number) => void;
+}) {
+  const common = <T,>(values: T[]) =>
+    values.length && values.every((value) => value === values[0]) ? values[0] : null;
+  const sized = entries.every(({ entity }) => "width" in entity.settings);
+  const icons = entries.every(({ entity }) =>
+    ["ROLE", "PLAYER", "CLASS", "SPEC", "SPELL", "WORLD_MARKER"].includes(entity.kind),
+  );
+  const regions = entries.every(({ entity }) => "fillOpacity" in entity.settings);
+  const width = sized
+    ? common(entries.map(({ entity }) => ("width" in entity.settings ? entity.settings.width : null)))
+    : null;
+  const height = sized
+    ? common(entries.map(({ entity }) => ("height" in entity.settings ? entity.settings.height : null)))
+    : null;
+  const rotation = common(entries.map(({ state }) => state.rotationDeg));
+  const color = common(entries.map(({ state }) => state.color));
+  const marker = icons ? common(entries.map(({ entity, state }) => markerOf(entity, state))) : null;
+  const patchSettings = (patch: Partial<PositioningEntity["settings"]>) => {
+    for (const { entity } of entries) onSetting(updateEntitySettings(entity, patch));
+  };
+  const patchPosition = (axis: "x" | "y", value: number) => onState({ [axis]: value / 100 });
+
+  return (
+    <div className="flex flex-col gap-2">
+      <PropertyGroup title="共有属性">
+        <Row label="不透明度">
+          <NumberField
+            label="不透明度 %"
+            value={opacity === null ? null : Math.round(opacity * 100)}
+            max={100}
+            onCommit={(value) => onState({ opacity: value / 100 })}
+          />
+        </Row>
+        <Row label="颜色">
+          <Color
+            label="所选图元颜色"
+            value={color}
+            colors={classes.map(({ name, color }) => ({ name, color }))}
+            onChange={(nextColor, nextOpacity) => onState({ color: nextColor, opacity: nextOpacity })}
+          />
+        </Row>
+        {icons ? (
+          <Row label="目标标记">
+            <Select
+              value={marker === null ? "__none__" : String(marker)}
+              onValueChange={(value) => onState({ targetMarker: value === "__none__" ? null : Number(value) })}
+            >
+              <SelectTrigger size="sm" className="h-6 rounded-sm text-xs">
+                <SelectValue placeholder="混合" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__" textValue="无标记">
+                  无标记
+                </SelectItem>
+                {markers.map((entry) => (
+                  <SelectItem key={entry.number} value={String(entry.number)} textValue={entry.label}>
+                    <span className="flex items-center gap-1">
+                      {entry.iconUrl ? <PositioningIcon src={entry.iconUrl} className="size-4" /> : null}
+                      {entry.label}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
+        ) : null}
+      </PropertyGroup>
+      {sized ? (
+        <PropertyGroup title="位置大小">
+          <Row label="位置" columns>
+            <NumberField
+              prefix="X"
+              label="横向 %"
+              value={
+                common(entries.map(({ state }) => state.x)) === null
+                  ? null
+                  : Math.round((common(entries.map(({ state }) => state.x)) ?? 0) * 1000) / 10
+              }
+              max={100}
+              onCommit={(value) => patchPosition("x", value)}
+            />
+            <NumberField
+              prefix="Y"
+              label="纵向 %"
+              value={
+                common(entries.map(({ state }) => state.y)) === null
+                  ? null
+                  : Math.round((common(entries.map(({ state }) => state.y)) ?? 0) * 1000) / 10
+              }
+              max={100}
+              onCommit={(value) => patchPosition("y", value)}
+            />
+          </Row>
+          <Row label="大小" columns>
+            <NumberField
+              label="宽度"
+              prefix="W"
+              value={width}
+              min={4}
+              max={4000}
+              onCommit={(value) => patchSettings({ width: value })}
+            />
+            <NumberField
+              label="高度"
+              prefix="H"
+              value={height}
+              min={4}
+              max={4000}
+              onCommit={(value) => patchSettings({ height: value })}
+            />
+          </Row>
+          <Row label="旋转">
+            <NumberField
+              label="旋转角度"
+              suffix="°"
+              value={rotation}
+              min={-360}
+              max={360}
+              onCommit={(value) => onState({ rotationDeg: value })}
+            />
+          </Row>
+        </PropertyGroup>
+      ) : null}
+      {regions ? (
+        <PropertyGroup title="形状">
+          <Row label="填充">
+            <Color
+              label="所选图元填充颜色"
+              value={commonFill}
+              opacity={
+                common(
+                  entries.map(({ entity }) => ("fillOpacity" in entity.settings ? entity.settings.fillOpacity : null)),
+                ) ?? undefined
+              }
+              colors={classes.map(({ name, color }) => ({ name, color }))}
+              onChange={onFill}
+            />
+            {fillColors.some((value) => value === null) ? <span className="text-muted-foreground">混合</span> : null}
+          </Row>
+          <Row label="描边">
+            <span className="text-xs text-muted-foreground">可在单个图元中继续调整描边</span>
+          </Row>
+        </PropertyGroup>
+      ) : null}
+      <Button size="xs" variant="outline" onClick={() => onState({ locked: true })}>
+        锁定所选图元
+      </Button>
+    </div>
+  );
+}
+
+function PropertyGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-1.5">
+      <h3 className="text-[11px] font-medium text-muted-foreground">{title}</h3>
+      {children}
+    </section>
   );
 }
 

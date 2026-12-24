@@ -153,6 +153,13 @@ export class PositioningController {
     return this.service.save(id, input, viewer);
   }
 
+  @Post("boards/:id/copy")
+  @ApiOperation({ summary: "复制站位图为当前用户拥有的新工作台" })
+  @apiSuccessResponse(201, toOpenApiSchema(positioningOpenResultSchema), "新站位工作台标识")
+  copy(@Param("id", new ZodValidationPipe(positioningBoardIdSchema)) id: string, @CurrentUser() viewer: AuthUser) {
+    return this.service.copy(id, viewer);
+  }
+
   /**
    * 查看该工作台 Boss 的底图版本。
    *
