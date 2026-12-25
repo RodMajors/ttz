@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { DatabaseModule } from "../database/database.module";
 import { ActivityNoteImageStorageService } from "./activity-note-image-storage.service";
+import { EncounterCreatureGifStorageService } from "./encounter-creature-gif-storage.service";
 import { TacticsController } from "./tactics.controller";
 import { TacticsService } from "./tactics.service";
 
@@ -8,6 +9,6 @@ import { TacticsService } from "./tactics.service";
 @Module({
   imports: [DatabaseModule],
   controllers: [TacticsController],
-  providers: [TacticsService, ActivityNoteImageStorageService],
+  providers: [TacticsService, ActivityNoteImageStorageService, EncounterCreatureGifStorageService],
 })
 export class TacticsModule {}

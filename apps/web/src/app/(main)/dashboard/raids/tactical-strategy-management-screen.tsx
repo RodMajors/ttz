@@ -16,7 +16,19 @@ import {
   raidCatalogSchema,
   strategyTaskCatalogSchema,
 } from "@ttz/contracts";
-import { Archive, ArrowLeft, Check, CircleAlert, Pencil, Plus, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  Archive,
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  Pencil,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useDeferredValue, useState } from "react";
 import { toast } from "sonner";
@@ -35,6 +47,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -193,24 +206,77 @@ function RaidSection({
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         {raid.bosses.map((boss) => (
-          <section key={boss.id} className="flex flex-col gap-3 border-t pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <GameIcon src={boss.icon} className="w-20 object-contain" />
-                <div>
-                  <h3 className="text-lg font-semibold">{boss.name}</h3>
-                  <p className="text-sm text-muted-foreground">{strategies.get(boss.id)?.length ?? 0} 套预案</p>
-                </div>
-              </div>
-              <CreateStrategyDialog bossId={boss.id} onChanged={onChanged} />
-            </div>
-            {(strategies.get(boss.id) ?? []).map((strategy) => (
-              <StrategyCard key={strategy.id} raidId={raid.id} strategy={strategy} onChanged={onChanged} />
-            ))}
-          </section>
+          <BossStrategyGroup
+            key={boss.id}
+            raidId={raid.id}
+            boss={boss}
+            strategies={strategies.get(boss.id) ?? []}
+            onChanged={onChanged}
+          />
         ))}
       </CardContent>
     </Card>
+  );
+}
+
+function BossStrategyGroup({
+  raidId,
+  boss,
+  strategies,
+  onChanged,
+}: {
+  raidId: string;
+  boss: Raid["bosses"][number];
+  strategies: ManagedStrategy[];
+  onChanged: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="border-t pt-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <CollapsibleTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            aria-expanded={open}
+            className="h-auto min-w-0 flex-1 justify-start gap-3 rounded-md py-2 text-left"
+          >
+            {open ? (
+              <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+            ) : (
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            )}
+            <GameIcon src={boss.icon} className="w-16 shrink-0 object-contain" />
+            <span className="min-w-0">
+              <span className="block truncate text-base font-semibold">{boss.name}</span>
+              <span className="block text-sm text-muted-foreground">{strategies.length} 套预案 · 点击展开</span>
+            </span>
+          </Button>
+        </CollapsibleTrigger>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/dashboard/raids/${encodeURIComponent(raidId)}/bosses/${encodeURIComponent(boss.id)}`}>
+              Boss 管理
+            </Link>
+          </Button>
+          <CreateStrategyDialog bossId={boss.id} onChanged={onChanged} />
+        </div>
+      </div>
+      <CollapsibleContent>
+        <div className="mt-3 flex flex-col gap-1.5 pl-7">
+          {strategies.length ? (
+            strategies.map((strategy) => (
+              <StrategyCard key={strategy.id} raidId={raidId} strategy={strategy} onChanged={onChanged} />
+            ))
+          ) : (
+            <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
+              该 Boss 尚无战术预案
+            </p>
+          )}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -223,7 +289,6 @@ function StrategyCard({
   strategy: ManagedStrategy;
   onChanged: () => Promise<void>;
 }) {
-  const [error, setError] = useState<string>();
   const changeStatus = useMutation({
     mutationFn: (status: "ACTIVE" | "ARCHIVED") =>
       apiRequest(`/tactics/strategies/${strategy.id}/status`, bossStrategyStatusDtoSchema, {
@@ -234,10 +299,7 @@ function StrategyCard({
       toast.success(strategy.status === "ACTIVE" ? "预案已归档" : "预案已恢复");
       await onChanged();
     },
-    onError: (reason) => {
-      setError(reason.message);
-      toast.error("预案状态更新失败", { description: reason.message });
-    },
+    onError: (reason) => toast.error("预案状态更新失败", { description: reason.message }),
   });
   const setDefault = useMutation({
     mutationFn: (strategyId: string | null) =>
@@ -253,73 +315,61 @@ function StrategyCard({
   });
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h4 className="font-semibold">{strategy.name}</h4>
-            <Badge variant={strategy.status === "ACTIVE" ? "outline" : "secondary"}>
-              {strategy.status === "ACTIVE" ? "启用" : "已归档"}
-            </Badge>
-            {strategy.isDefault ? (
-              <Badge>
-                <Check data-icon="inline-start" />
-                默认
-              </Badge>
-            ) : null}
-          </div>
-          {strategy.description ? <p className="mt-1 text-sm text-muted-foreground">{strategy.description}</p> : null}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <StrategyInfoDialog strategy={strategy} onChanged={onChanged} />
-          {strategy.status === "ACTIVE" && !strategy.isDefault ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={setDefault.isPending}
-              onClick={() => setDefault.mutate(strategy.id)}
-            >
-              <Check data-icon="inline-start" />
-              设为默认
-            </Button>
-          ) : null}
-          {strategy.status === "ACTIVE" ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={changeStatus.isPending}
-              onClick={() => changeStatus.mutate("ARCHIVED")}
-            >
-              {changeStatus.isPending ? <Spinner data-icon="inline-start" /> : <Archive data-icon="inline-start" />}
-              归档
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={changeStatus.isPending}
-              onClick={() => changeStatus.mutate("ACTIVE")}
-            >
-              {changeStatus.isPending ? <Spinner data-icon="inline-start" /> : <RotateCcw data-icon="inline-start" />}
-              恢复
-            </Button>
-          )}
-        </div>
+    <div className="flex min-w-[42rem] items-center justify-between gap-3 rounded-md border bg-card px-3 py-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <Link
+          className="truncate font-medium underline-offset-4 hover:underline"
+          href={`/dashboard/raids/${encodeURIComponent(raidId)}/strategies/${encodeURIComponent(strategy.id)}`}
+        >
+          {strategy.name}
+        </Link>
+        <Badge variant={strategy.status === "ACTIVE" ? "outline" : "secondary"}>
+          {strategy.status === "ACTIVE" ? "启用" : "已归档"}
+        </Badge>
+        {strategy.isDefault ? (
+          <Badge>
+            <Check data-icon="inline-start" />
+            默认
+          </Badge>
+        ) : null}
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {strategy.items.filter((item) => !item.archivedAt).length} 项
+        </span>
       </div>
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-        <p className="text-sm text-muted-foreground">
-          {strategy.items.filter((item) => !item.archivedAt).length} 个有效内容项
-        </p>
-        <Button asChild size="sm" variant="outline">
-          <Link href={`/dashboard/raids/${encodeURIComponent(raidId)}/strategies/${encodeURIComponent(strategy.id)}`}>
-            管理预案内容
-          </Link>
-        </Button>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <StrategyInfoDialog strategy={strategy} onChanged={onChanged} />
+        {strategy.status === "ACTIVE" && !strategy.isDefault ? (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={setDefault.isPending}
+            onClick={() => setDefault.mutate(strategy.id)}
+          >
+            <Check data-icon="inline-start" />
+            设为默认
+          </Button>
+        ) : null}
+        {strategy.status === "ACTIVE" ? (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={changeStatus.isPending}
+            onClick={() => changeStatus.mutate("ARCHIVED")}
+          >
+            {changeStatus.isPending ? <Spinner data-icon="inline-start" /> : <Archive data-icon="inline-start" />}
+            归档
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={changeStatus.isPending}
+            onClick={() => changeStatus.mutate("ACTIVE")}
+          >
+            {changeStatus.isPending ? <Spinner data-icon="inline-start" /> : <RotateCcw data-icon="inline-start" />}
+            恢复
+          </Button>
+        )}
       </div>
     </div>
   );

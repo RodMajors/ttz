@@ -20,6 +20,7 @@ import {
   type TiptapNoteDocument,
   tiptapNoteDocumentSchema,
 } from "@ttz/contracts";
+import { bossEncounterCreatureSchema, bossEncounterCreaturesSchema } from "@ttz/contracts/positioning";
 import { Prisma } from "@ttz/database";
 import type { AuthUser } from "../auth/auth.types";
 import { assetUrl } from "../common/asset-url";
@@ -157,6 +158,79 @@ export class TacticsService {
         archivedAt: item.archivedAt?.toISOString() ?? null,
       })),
     }));
+  }
+
+  /** 列出指定 Boss 对应 JournalEncounter 的生物及模型 GIF 管理信息。 */
+  async listBossCreaturesForManagement(bossId: bigint) {
+    const mapping = await this.prisma.bossGameDataMapping.findUnique({
+      where: { bossId },
+      select: { journalEncounterId: true },
+    });
+    if (!mapping) {
+      const boss = await this.prisma.bosses.findUnique({ where: { id: bossId }, select: { id: true } });
+      if (!boss) throw new NotFoundException({ code: "RAID_BOSS_NOT_FOUND", message: "Boss 不存在" });
+      return [];
+    }
+    const creatures = await this.prisma.gameEncounterCreature.findMany({
+      where: { journalEncounterId: mapping.journalEncounterId },
+      include: { model: { select: { modelFileDataId: true } } },
+      orderBy: [{ orderIndex: "asc" }, { id: "asc" }],
+    });
+    return bossEncounterCreaturesSchema.parse(
+      creatures.map((creature) => ({
+        id: creature.id,
+        name: creature.name,
+        description: creature.description,
+        orderIndex: creature.orderIndex,
+        modelId: creature.modelId,
+        modelFileDataId: creature.model?.modelFileDataId ?? null,
+        gifUrl: assetUrl(creature.gifAssetKey),
+      })),
+    );
+  }
+
+  /** 校验生物 ID 确实隶属于当前 Boss 的游戏遭遇战。 */
+  async requireBossEncounterCreature(bossId: bigint, creatureId: number) {
+    const mapping = await this.prisma.bossGameDataMapping.findUnique({
+      where: { bossId },
+      select: { journalEncounterId: true },
+    });
+    if (!mapping)
+      throw new NotFoundException({ code: "BOSS_GAME_MAPPING_MISSING", message: "Boss 尚未关联游戏遭遇战" });
+    const creature = await this.prisma.gameEncounterCreature.findFirst({
+      where: { id: creatureId, journalEncounterId: mapping.journalEncounterId },
+      select: { id: true },
+    });
+    if (!creature) throw new NotFoundException({ code: "BOSS_CREATURE_NOT_FOUND", message: "该生物不属于当前 Boss" });
+  }
+
+  /** 仅写入已完成 COS 上传并通过 Boss 归属校验的 GIF 对象键。 */
+  async setBossEncounterCreatureGif(bossId: bigint, creatureId: number, gifAssetKey: string | null) {
+    const mapping = await this.prisma.bossGameDataMapping.findUnique({
+      where: { bossId },
+      select: { journalEncounterId: true },
+    });
+    if (!mapping)
+      throw new NotFoundException({ code: "BOSS_GAME_MAPPING_MISSING", message: "Boss 尚未关联游戏遭遇战" });
+    const creature = await this.prisma.gameEncounterCreature.findFirst({
+      where: { id: creatureId, journalEncounterId: mapping.journalEncounterId },
+      include: { model: { select: { modelFileDataId: true } } },
+    });
+    if (!creature) throw new NotFoundException({ code: "BOSS_CREATURE_NOT_FOUND", message: "该生物不属于当前 Boss" });
+    const updated = await this.prisma.gameEncounterCreature.update({
+      where: { id: creature.id },
+      data: { gifAssetKey },
+      include: { model: { select: { modelFileDataId: true } } },
+    });
+    return bossEncounterCreatureSchema.parse({
+      id: updated.id,
+      name: updated.name,
+      description: updated.description,
+      orderIndex: updated.orderIndex,
+      modelId: updated.modelId,
+      modelFileDataId: updated.model?.modelFileDataId ?? null,
+      gifUrl: assetUrl(updated.gifAssetKey),
+    });
   }
 
   /** 批量查询团本内各 Boss 的启用预案，供活动创建表单单次加载。 */

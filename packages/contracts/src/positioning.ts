@@ -35,6 +35,18 @@ export const positioningCreatureSchema = z.object({
 });
 export const positioningCreaturesSchema = z.array(positioningCreatureSchema);
 export type PositioningCreature = z.infer<typeof positioningCreatureSchema>;
+export const bossEncounterCreatureSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  description: z.string().nullable(),
+  orderIndex: z.number().int().nonnegative(),
+  modelId: z.number().int().nullable(),
+  modelFileDataId: z.number().int().nullable(),
+  gifUrl: z.string().url().nullable(),
+});
+export type BossEncounterCreature = z.infer<typeof bossEncounterCreatureSchema>;
+export const bossEncounterCreaturesSchema = z.array(bossEncounterCreatureSchema);
+export const bossEncounterCreatureIdSchema = z.coerce.number().int().positive().max(4_294_967_295);
 /** 固定的游戏内置团队光柱；客户端源路径与已核实的 COS key 分开记录，不作为可编辑业务数据。 */
 export const positioningWorldMarkerDefinitions = [
   {
@@ -168,6 +180,9 @@ export const positioningEntitySchema = z.discriminatedUnion("kind", [
     name: z.string().trim().min(1).max(128),
     gifUrl: z.string().url().nullable(),
     settings: geometry.extend({
+      /** 是否让透明 GIF 直接透出底图；默认 false，显示可配置的灰色底。 */
+      transparentBackground: z.boolean().optional(),
+      backgroundColor: color.optional(),
       facing: z
         .strictObject({
           hidden: z.boolean().optional(),

@@ -133,7 +133,7 @@ export function PositioningPreview({ board }: { board: PositioningBoard }) {
               {facing && (
                 <g opacity={facing.opacity}>
                   {!facing.hidden && (
-                    <path d={facing.ring} stroke={facing.color} strokeWidth="3" strokeLinecap="round" fill="none" />
+                    <path d={facing.ring} stroke={facing.color} strokeWidth="5" strokeLinecap="round" fill="none" />
                   )}
                   {!facing.hidePointer && <path d={facing.pointer} fill={facing.color} />}
                 </g>
@@ -152,6 +152,13 @@ export function PositioningPreview({ board }: { board: PositioningBoard }) {
                       )}
                     </clipPath>
                   </defs>
+                  {entity.kind === "CREATURE" && !entity.settings.transparentBackground && (
+                    <ellipse
+                      rx={size.width / 2}
+                      ry={size.height / 2}
+                      fill={entity.settings.backgroundColor ?? "#000000"}
+                    />
+                  )}
                   {icon ? (
                     <image
                       href={icon}
@@ -165,6 +172,15 @@ export function PositioningPreview({ board }: { board: PositioningBoard }) {
                     <text y="7" textAnchor="middle" fill="#ffffff" fontSize="18">
                       {entityName(entity, player, board.worldMarkers).slice(0, 4)}
                     </text>
+                  )}
+                  {entity.kind === "CREATURE" && (
+                    <ellipse
+                      rx={Math.max(0, size.width / 2 - 0.5)}
+                      ry={Math.max(0, size.height / 2 - 0.5)}
+                      fill="none"
+                      stroke="#000000"
+                      strokeWidth="1"
+                    />
                   )}
                 </g>
               )}

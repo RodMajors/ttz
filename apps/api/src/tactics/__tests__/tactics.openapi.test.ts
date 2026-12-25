@@ -2,12 +2,16 @@ import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { describe, expect, it } from "vitest";
+import { EncounterCreatureGifStorageService } from "../encounter-creature-gif-storage.service";
 import { TacticsController } from "../tactics.controller";
 import { TacticsService } from "../tactics.service";
 
 @Module({
   controllers: [TacticsController],
-  providers: [{ provide: TacticsService, useValue: {} }],
+  providers: [
+    { provide: TacticsService, useValue: {} },
+    { provide: EncounterCreatureGifStorageService, useValue: {} },
+  ],
 })
 class TacticsOpenApiTestModule {}
 
@@ -29,7 +33,7 @@ describe("tactics OpenAPI contract", () => {
       const mechanicTree = document.paths["/tactics/bosses/{bossId}/mechanic-tree"]?.get;
       const spells = document.paths["/tactics/spells"]?.get;
 
-      expect(Object.keys(document.paths)).toHaveLength(18);
+      expect(Object.keys(document.paths)).toHaveLength(20);
       expect(strategies?.summary).toBe("按 Boss 查询战术预案");
       expect(strategies?.security).toEqual([{ sessionCookie: [] }, { sessionBearer: [] }]);
       expect(strategies?.responses["200"]).toBeDefined();
@@ -57,6 +61,13 @@ describe("tactics OpenAPI contract", () => {
       });
       expect(spells?.responses["200"]).toBeDefined();
       expect(document.paths["/tactics/bosses/{bossId}/strategies"]?.post?.responses["201"]).toBeDefined();
+      expect(document.paths["/tactics/bosses/{bossId}/creatures"]?.get?.responses["200"]).toBeDefined();
+      expect(
+        document.paths["/tactics/bosses/{bossId}/creatures/{creatureId}/gif"]?.post?.responses["201"],
+      ).toBeDefined();
+      expect(
+        document.paths["/tactics/bosses/{bossId}/creatures/{creatureId}/gif"]?.delete?.responses["200"],
+      ).toBeDefined();
       expect(document.paths["/tactics/strategies/{strategyId}"]?.patch?.responses["200"]).toBeDefined();
       expect(document.paths["/tactics/strategies/{strategyId}/status"]?.patch?.responses["200"]).toBeDefined();
       expect(document.paths["/tactics/bosses/{bossId}/default-strategy"]?.put?.responses["200"]).toBeDefined();

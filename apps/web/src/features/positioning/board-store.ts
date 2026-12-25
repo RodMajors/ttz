@@ -166,7 +166,13 @@ export function makePlacement(
         creatureId: tool.creatureId,
         name: tool.name,
         gifUrl: tool.gifUrl,
-        settings: { width: 56, height: 56, marker: null },
+        settings: {
+          width: 88,
+          height: 88,
+          marker: null,
+          transparentBackground: false,
+          backgroundColor: "#000000",
+        },
       };
       break;
     case "SPELL":

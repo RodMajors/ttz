@@ -9,7 +9,7 @@ import type {
   PositioningState,
 } from "@ttz/contracts/positioning";
 import type Konva from "konva";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { createElement, type ImgHTMLAttributes, type RefObject, useEffect, useRef, useState } from "react";
 import {
   Circle as CanvasCircle,
   Image as CanvasImage,
@@ -1114,6 +1114,7 @@ export default function PositioningCanvas({
             </Layer>
           ) : null}
         </Stage>
+        <CreatureGifOverlay scene={scene} camera={camera} width={width} />
         {editingText &&
           (() => {
             const textState = document.frames[0].states.find(({ entityId }) => entityId === editingText.id);
@@ -1386,6 +1387,58 @@ function ShapeHandles({
   );
 }
 
+function CreatureGifOverlay({
+  scene,
+  camera,
+  width,
+}: {
+  scene: ReturnType<typeof resolveScene>;
+  camera: Camera;
+  width: number;
+}) {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">
+      {scene.map(({ entity, state }) => {
+        if (entity.kind !== "CREATURE" || !entity.gifUrl || state.hidden) return null;
+        const size = entity.settings;
+        return (
+          <AnimatedGifImage
+            key={entity.id}
+            src={entity.gifUrl}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            width={Math.max(1, Math.round(size.width * camera.scale))}
+            height={Math.max(1, Math.round(size.height * camera.scale))}
+            style={{
+              position: "absolute",
+              left: camera.x + state.x * width * camera.scale,
+              top: camera.y + state.y * logicalHeight * camera.scale,
+              width: size.width * camera.scale,
+              height: size.height * camera.scale,
+              opacity: state.opacity,
+              transform: "translate(-50%, -50%)",
+              borderRadius: "50%",
+              background: entity.settings.transparentBackground
+                ? "transparent"
+                : (entity.settings.backgroundColor ?? "#000000"),
+              border: "1px solid #000000",
+              boxSizing: "border-box",
+              objectFit: "fill",
+              display: "block",
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/** 保持浏览器原生 GIF 播放，不经过 Next 图片优化。 */
+function AnimatedGifImage(props: ImgHTMLAttributes<HTMLImageElement>) {
+  return createElement("img", props);
+}
+
 function EntityNode({
   entity,
   state,
@@ -1433,7 +1486,9 @@ function EntityNode({
   onMove: (node: Konva.Node) => void;
   multiTransform: boolean;
 }) {
-  const icon = useImage(entityIcon(entity, character, worldMarkers));
+  const iconUrl = entity.kind === "CREATURE" ? null : entityIcon(entity, character, worldMarkers);
+  const staticIcon = useImage(iconUrl);
+  const icon = staticIcon;
   const token = isIcon(entity);
   const area =
     entity.kind === "CIRCLE" || entity.kind === "CONE" || entity.kind === "RECTANGLE" || entity.kind === "TRIANGLE";
@@ -1448,6 +1503,7 @@ function EntityNode({
   const rotating = useRef(false);
   const round = isRoundIcon(entity, state);
   const facing = entity.kind === "CREATURE" ? creatureFacing(entity) : null;
+  const iconDimensions = icon ? { width: icon.naturalWidth, height: icon.naturalHeight } : null;
   const classRing =
     entity.kind === "CLASS"
       ? classColor
@@ -1621,7 +1677,7 @@ function EntityNode({
         ) : null}
         {facing ? (
           <Group opacity={facing.opacity} listening={false}>
-            {!facing.hidden && <Path data={facing.ring} stroke={facing.color} strokeWidth={3} lineCap="round" />}
+            {!facing.hidden && <Path data={facing.ring} stroke={facing.color} strokeWidth={5} lineCap="round" />}
             {!facing.hidePointer && <Path data={facing.pointer} fill={facing.color} />}
           </Group>
         ) : null}
@@ -1638,6 +1694,14 @@ function EntityNode({
                 : undefined
             }
           >
+            {entity.kind === "CREATURE" && !entity.settings.transparentBackground && (
+              <Ellipse
+                radiusX={size.width / 2}
+                radiusY={size.height / 2}
+                fill={entity.settings.backgroundColor ?? "#000000"}
+                listening={false}
+              />
+            )}
             {icon ? (
               <CanvasImage
                 image={icon}
@@ -1645,15 +1709,19 @@ function EntityNode({
                 y={-size.height / 2}
                 width={size.width}
                 height={size.height}
-                crop={{
-                  x: icon.naturalWidth * crop,
-                  y: icon.naturalHeight * crop,
-                  width: icon.naturalWidth * (1 - 2 * crop),
-                  height: icon.naturalHeight * (1 - 2 * crop),
-                }}
+                crop={
+                  iconDimensions
+                    ? {
+                        x: iconDimensions.width * crop,
+                        y: iconDimensions.height * crop,
+                        width: iconDimensions.width * (1 - 2 * crop),
+                        height: iconDimensions.height * (1 - 2 * crop),
+                      }
+                    : undefined
+                }
                 listening={false}
               />
-            ) : (
+            ) : entity.kind === "CREATURE" && entity.gifUrl ? null : (
               <Text
                 x={-size.width / 2}
                 y={-10}

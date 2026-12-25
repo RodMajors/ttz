@@ -16,6 +16,38 @@ type RaidPlanMap = {
 type RaidPlanBoss = { id?: string; cdnId?: string; encounter?: number; maps?: RaidPlanMap[] };
 type RaidPlanRaid = { path?: string; cdnId?: string; bosses?: RaidPlanBoss[] };
 type RaidPlanResponse = { raids?: RaidPlanRaid[] };
+type LocalBossEncounterMapping = {
+  id: bigint;
+  gameDataMapping: {
+    encounter: { dungeonEncounterId: number | null; journalInstanceId: number | null };
+  } | null;
+};
+
+/** 只按当前团本 JournalInstance 内唯一的 WCL DungeonEncounterID 匹配，歧义 fail closed。 */
+export function mapBossIdsByDungeonEncounter(
+  bosses: LocalBossEncounterMapping[],
+  expectedJournalInstanceId: number | null,
+) {
+  const candidates = new Map<number, bigint[]>();
+  if (expectedJournalInstanceId === null) return new Map<number, bigint>();
+  for (const boss of bosses) {
+    const encounter = boss.gameDataMapping?.encounter;
+    if (
+      encounter?.dungeonEncounterId === null ||
+      encounter?.dungeonEncounterId === undefined ||
+      encounter.journalInstanceId !== expectedJournalInstanceId
+    ) {
+      continue;
+    }
+    candidates.set(encounter.dungeonEncounterId, [...(candidates.get(encounter.dungeonEncounterId) ?? []), boss.id]);
+  }
+  const mapped: Array<[number, bigint]> = [];
+  for (const [encounterId, bossIds] of candidates) {
+    const bossId = bossIds.length === 1 ? bossIds[0] : undefined;
+    if (bossId !== undefined) mapped.push([encounterId, bossId]);
+  }
+  return new Map(mapped);
+}
 export type PositioningMapSyncJob =
   | { mode: "PREVIEW"; runId: string; sourceId: string }
   | { mode: "APPLY"; runId: string; sourceId: string; assetIds: string[] };
@@ -72,14 +104,7 @@ async function previewMaps(
   const remoteRaid = catalog.raids?.find((raid) => raid.path === source.sourcePath);
   if (!remoteRaid) throw new Error(`RaidPlan 目录中不存在 ${source.sourcePath}`);
   const expectedInstance = source.raid.gameInstanceMapping?.journalInstanceId;
-  const localBossByEncounter = new Map<number, bigint>();
-  for (const boss of source.raid.bosses) {
-    const encounter = boss.gameDataMapping?.encounter;
-    if (encounter?.dungeonEncounterId == null) continue;
-    if (expectedInstance != null && encounter.journalInstanceId !== expectedInstance) continue;
-    if (!localBossByEncounter.has(encounter.dungeonEncounterId))
-      localBossByEncounter.set(encounter.dungeonEncounterId, boss.id);
-  }
+  const localBossByEncounter = mapBossIdsByDungeonEncounter(source.raid.bosses, expectedInstance ?? null);
   const seenKeys: string[] = [];
   let matched = 0;
   let unmatched = 0;

@@ -434,6 +434,26 @@ export function PositioningProperties({
       {model && entity.kind === "CREATURE" && (
         <>
           <PropertySection title="实体模型">
+            <Row label="背景">
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Check
+                  label="透明背景"
+                  checked={entity.settings.transparentBackground ?? false}
+                  onChange={(transparentBackground) => set({ transparentBackground })}
+                />{" "}
+                透明背景
+              </div>
+            </Row>
+            {!entity.settings.transparentBackground && (
+              <Row label="底色">
+                {paletteColor({
+                  label: "生物 GIF 底色",
+                  value: entity.settings.backgroundColor ?? "#000000",
+                  opacity: 1,
+                  onChange: (backgroundColor) => set({ backgroundColor }),
+                })}
+              </Row>
+            )}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Check

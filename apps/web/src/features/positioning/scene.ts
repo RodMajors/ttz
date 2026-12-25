@@ -282,7 +282,7 @@ export function creatureFacing(entity: Extract<PositioningEntity, { kind: "CREAT
   return {
     hidden: config?.hidden ?? false,
     hidePointer: config?.hidePointer ?? false,
-    color: config?.color ?? "#fbbf24",
+    color: config?.color ?? "#ef4444",
     opacity: config?.opacity ?? 0.9,
     ring:
       sweep === 360

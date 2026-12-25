@@ -205,8 +205,7 @@ export function PositioningPalette({
               dragged.current = placement;
               event.dataTransfer.effectAllowed = "copy";
               event.dataTransfer.setData("text/plain", label);
-              const icon = event.currentTarget.querySelector<HTMLElement>("[data-positioning-icon]");
-              if (icon) event.dataTransfer.setDragImage(icon, icon.offsetWidth / 2, icon.offsetHeight / 2);
+              setEntityDragImage(event.dataTransfer, placement, src, event.currentTarget);
             }}
             onDragEnd={() => {
               dragged.current = null;
@@ -252,8 +251,7 @@ export function PositioningPalette({
               dragged.current = placement;
               event.dataTransfer.effectAllowed = "copy";
               event.dataTransfer.setData("text/plain", label);
-              const icon = event.currentTarget.querySelector<HTMLElement>("[data-positioning-icon]");
-              if (icon) event.dataTransfer.setDragImage(icon, icon.offsetWidth / 2, icon.offsetHeight / 2);
+              setEntityDragImage(event.dataTransfer, placement, node.icon, event.currentTarget);
             }}
             onDragEnd={() => {
               dragged.current = null;
@@ -540,6 +538,63 @@ export function PositioningPalette({
       </aside>
     </TooltipProvider>
   );
+}
+
+/** 为原生拖放构造和画布实体一致的图标预览，而不是只拖动素材按钮里的小图标。 */
+function setEntityDragImage(transfer: DataTransfer, placement: Placement, src: string | null, source: HTMLElement) {
+  const size = placement.kind === "CREATURE" ? 88 : placement.kind === "WORLD_MARKER" ? 44 : 48;
+  const round = ["CREATURE", "PLAYER", "SPEC", "CLASS"].includes(placement.kind);
+  const color =
+    placement.kind === "CREATURE"
+      ? "#000000"
+      : placement.kind === "PLAYER"
+        ? placement.color
+        : placement.kind === "SPEC"
+          ? (placement.classColor ?? undefined)
+          : placement.kind === "CLASS"
+            ? (placement.color ?? undefined)
+            : undefined;
+  const ghost = document.createElement("div");
+  Object.assign(ghost.style, {
+    position: "fixed",
+    left: "-10000px",
+    top: "0",
+    width: `${size}px`,
+    height: `${size}px`,
+    display: "grid",
+    placeItems: "center",
+    overflow: "hidden",
+    borderRadius: round ? "50%" : "4px",
+    background: placement.kind === "CREATURE" ? "#000000" : "transparent",
+    border: placement.kind === "CREATURE" ? "1px solid #000000" : color ? `2px solid ${color}` : "none",
+    boxSizing: "border-box",
+  });
+
+  const original = source.querySelector<HTMLImageElement>("[data-positioning-icon] img");
+  if (src) {
+    const image = (original?.cloneNode(false) as HTMLImageElement | undefined) ?? document.createElement("img");
+    image.src = src;
+    image.alt = "";
+    image.draggable = false;
+    Object.assign(image.style, {
+      width: "100%",
+      height: "100%",
+      objectFit: placement.kind === "CREATURE" ? "fill" : "contain",
+      transform: placement.kind === "CREATURE" || placement.kind === "WORLD_MARKER" ? "none" : "scale(1.14)",
+      borderRadius: round ? "50%" : "0",
+    });
+    ghost.append(image);
+  } else {
+    const fallback = document.createElement("span");
+    fallback.textContent = placement.kind === "CREATURE" ? placement.name.slice(0, 2) : "";
+    fallback.style.color = "white";
+    fallback.style.fontSize = "12px";
+    ghost.append(fallback);
+  }
+
+  document.body.append(ghost);
+  transfer.setDragImage(ghost, size / 2, size / 2);
+  window.setTimeout(() => ghost.remove(), 0);
 }
 
 function MechanicAssetNode({
