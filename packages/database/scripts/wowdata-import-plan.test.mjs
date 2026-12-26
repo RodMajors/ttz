@@ -69,6 +69,22 @@ function fixtureDatasets() {
           IconFileDataID: "100",
           DifficultyMask: "-1",
         },
+        {
+          ID: "52",
+          JournalEncounterID: "10",
+          ParentSectionID: "0",
+          FirstChildSectionID: "0",
+          NextSiblingSectionID: "0",
+          OrderIndex: "2",
+          Type: "1",
+          Title_lang: "场地召唤物",
+          BodyText_lang: "场地中的实体",
+          IconCreatureDisplayInfoID: "30",
+          UiModelSceneID: "70",
+          SpellID: "0",
+          IconFileDataID: "0",
+          DifficultyMask: "-1",
+        },
       ],
     },
     "spell.csv": {
@@ -115,7 +131,7 @@ test("projects verified ListFile references to exact case-preserving COS object 
   assert.equal(plan.rowCounts.encounters, 1);
   assert.equal(plan.rowCounts.creatureModels, 1);
   assert.equal(plan.rowCounts.encounterCreatures, 1);
-  assert.equal(plan.rowCounts.encounterSections, 1);
+  assert.equal(plan.rowCounts.encounterSections, 2);
   assert.equal(plan.rowCounts.spells, 2);
   assert.equal(plan.rowCounts.spellVariants, 2);
   assert.deepEqual(plan.sourceCounts, {
@@ -129,6 +145,9 @@ test("projects verified ListFile references to exact case-preserving COS object 
   assert.equal(plan.rows.spells[0].sourceType, "ENCOUNTER");
   assert.equal(plan.rows.journalInstances[0].backgroundAssetKey, "Interface/ICONS/TEST.png");
   assert.equal(plan.rows.encounterSections[0].iconAssetKey, "Interface/ICONS/TEST.png");
+  assert.equal(plan.rows.encounterSections[1].iconCreatureDisplayInfoId, 30);
+  assert.equal(plan.rows.encounterSections[1].modelId, 40);
+  assert.equal(plan.rows.encounterSections[1].gifAssetKey, null);
   assert.equal(plan.rows.spells[0].iconAssetKey, "Interface/ICONS/TEST.png");
   assert.equal(plan.rows.spells[1].sourceType, "UNCLASSIFIED");
   assert.equal(plan.rows.spells[1].isSearchable, true);

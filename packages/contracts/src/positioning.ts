@@ -27,8 +27,11 @@ export const positioningClassSchema = z.object({
 });
 export const positioningClassesSchema = z.array(positioningClassSchema);
 export type PositioningClass = z.infer<typeof positioningClassSchema>;
+export const positioningCreatureSourceSchema = z.enum(["CREATURE", "SECTION"]);
+export type PositioningCreatureSource = z.infer<typeof positioningCreatureSourceSchema>;
 export const positioningCreatureSchema = z.object({
   id: z.number().int().positive(),
+  source: positioningCreatureSourceSchema,
   name: z.string(),
   gifUrl: z.string().url().nullable(),
   modelId: z.number().int().nullable(),
@@ -37,6 +40,7 @@ export const positioningCreaturesSchema = z.array(positioningCreatureSchema);
 export type PositioningCreature = z.infer<typeof positioningCreatureSchema>;
 export const bossEncounterCreatureSchema = z.object({
   id: z.number().int().positive(),
+  source: positioningCreatureSourceSchema,
   name: z.string(),
   description: z.string().nullable(),
   orderIndex: z.number().int().nonnegative(),
@@ -177,6 +181,7 @@ export const positioningEntitySchema = z.discriminatedUnion("kind", [
     id: z.uuid(),
     kind: z.literal("CREATURE"),
     creatureId: z.number().int().positive(),
+    creatureSource: positioningCreatureSourceSchema.optional(),
     name: z.string().trim().min(1).max(128),
     gifUrl: z.string().url().nullable(),
     settings: geometry.extend({

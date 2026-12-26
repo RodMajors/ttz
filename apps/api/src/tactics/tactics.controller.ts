@@ -69,6 +69,7 @@ import {
   bossEncounterCreatureIdSchema,
   bossEncounterCreatureSchema,
   bossEncounterCreaturesSchema,
+  positioningCreatureSourceSchema,
 } from "@ttz/contracts/positioning";
 import { CurrentUser, MinPrivilege } from "../auth/auth.decorators";
 import type { AuthUser } from "../auth/auth.types";
@@ -267,49 +268,53 @@ export class TacticsController {
     return this.service.listStrategiesForBoss(BigInt(bossId));
   }
 
-  /** 管理员读取指定 Boss 的遭遇生物、模型 ID 和 GIF 预览地址。 */
+  /** 管理员读取指定 Boss 的遭遇生物、模型 ID 和动画预览地址。 */
   @Get("bosses/:bossId/creatures")
   @MinPrivilege(1)
-  @ApiOperation({ summary: "查询 Boss 战斗生物模型资源" })
+  @ApiOperation({ summary: "查询 Boss JournalEncounterSection.Type=1 生物模型资源" })
   @ApiParam({ name: "bossId", description: "TTZ Boss 主键" })
   @apiSuccessResponse(200, toOpenApiSchema(bossEncounterCreaturesSchema), "Boss 战斗生物与 GIF 管理信息")
   manageBossCreatures(@Param("bossId", new ZodValidationPipe(idSchema)) bossId: string) {
     return this.service.listBossCreaturesForManagement(BigInt(bossId));
   }
 
-  /** 上传或替换指定 Boss 战斗生物的 GIF 模型预览。 */
-  @Post("bosses/:bossId/creatures/:creatureId/gif")
+  /** 上传或替换指定 Boss 战斗生物的图片模型预览。 */
+  @Post("bosses/:bossId/creatures/:source/:creatureId/gif")
   @MinPrivilege(1)
   @UseInterceptors(FileInterceptor("gif", { limits: { fileSize: 32 * 1024 * 1024 } }))
-  @ApiOperation({ summary: "上传 Boss 战斗生物 GIF 模型" })
+  @ApiOperation({ summary: "上传 Boss Type=1 生物章节图片模型" })
   @ApiConsumes("multipart/form-data")
   @ApiParam({ name: "bossId", description: "TTZ Boss 主键" })
-  @ApiParam({ name: "creatureId", description: "JournalEncounterCreature 主键" })
+  @ApiParam({ name: "source", description: "生物数据来源表", enum: ["CREATURE", "SECTION"] })
+  @ApiParam({ name: "creatureId", description: "来源表中的生物主键" })
   @ApiBody({ schema: { type: "object", properties: { gif: { type: "string", format: "binary" } }, required: ["gif"] } })
   @apiSuccessResponse(201, toOpenApiSchema(bossEncounterCreatureSchema), "上传后的 Boss 战斗生物资源")
   async uploadBossCreatureGif(
     @Param("bossId", new ZodValidationPipe(idSchema)) bossId: string,
+    @Param("source", new ZodValidationPipe(positioningCreatureSourceSchema)) source: "CREATURE" | "SECTION",
     @Param("creatureId", new ZodValidationPipe(bossEncounterCreatureIdSchema)) creatureId: number,
     @UploadedFile() file: EncounterCreatureGifFile | undefined,
   ) {
-    if (!file) throw new BadRequestException("请选择 GIF 文件");
-    await this.service.requireBossEncounterCreature(BigInt(bossId), creatureId);
-    const key = await this.creatureGifStorage.upload(creatureId, file);
-    return this.service.setBossEncounterCreatureGif(BigInt(bossId), creatureId, key);
+    if (!file) throw new BadRequestException("请选择 GIF、PNG、JPEG 或 WebP 图片");
+    await this.service.requireBossEncounterCreature(BigInt(bossId), source, creatureId);
+    const key = await this.creatureGifStorage.upload(source, creatureId, file);
+    return this.service.setBossEncounterCreatureGif(BigInt(bossId), source, creatureId, key);
   }
 
-  /** 解除 GIF 资源关联；不会删除 COS 对象，避免破坏其他引用或缓存。 */
-  @Delete("bosses/:bossId/creatures/:creatureId/gif")
+  /** 解除动画资源关联；不会删除 COS 对象，避免破坏其他引用或缓存。 */
+  @Delete("bosses/:bossId/creatures/:source/:creatureId/gif")
   @MinPrivilege(1)
   @ApiOperation({ summary: "清除 Boss 战斗生物 GIF 关联" })
   @ApiParam({ name: "bossId", description: "TTZ Boss 主键" })
-  @ApiParam({ name: "creatureId", description: "JournalEncounterCreature 主键" })
+  @ApiParam({ name: "source", description: "生物数据来源表", enum: ["CREATURE", "SECTION"] })
+  @ApiParam({ name: "creatureId", description: "来源表中的生物主键" })
   @apiSuccessResponse(200, toOpenApiSchema(bossEncounterCreatureSchema), "已清除 GIF 关联的 Boss 战斗生物")
   removeBossCreatureGif(
     @Param("bossId", new ZodValidationPipe(idSchema)) bossId: string,
+    @Param("source", new ZodValidationPipe(positioningCreatureSourceSchema)) source: "CREATURE" | "SECTION",
     @Param("creatureId", new ZodValidationPipe(bossEncounterCreatureIdSchema)) creatureId: number,
   ) {
-    return this.service.setBossEncounterCreatureGif(BigInt(bossId), creatureId, null);
+    return this.service.setBossEncounterCreatureGif(BigInt(bossId), source, creatureId, null);
   }
 
   /** 创建指定 Boss 的预案。 */

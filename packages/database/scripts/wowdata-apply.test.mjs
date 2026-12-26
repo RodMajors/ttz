@@ -404,11 +404,11 @@ test("pruning skips records that carry user-authored content or are still refere
   assert.match(query("encounterSections"), /AND NOT \(EXISTS \(SELECT 1 FROM boss_strategy_items/);
   assert.match(
     query("encounters"),
-    /AND NOT \(EXISTS \(SELECT 1 FROM boss_game_data_mappings[\s\S]* OR EXISTS \(SELECT 1 FROM game_encounter_creatures/,
+    /AND NOT \(EXISTS \(SELECT 1 FROM bosses AS preserved_boss[\s\S]* OR EXISTS \(SELECT 1 FROM game_encounter_creatures/,
   );
   assert.match(
     query("journalInstances"),
-    /AND NOT \(EXISTS \(SELECT 1 FROM raid_game_instance_mappings[\s\S]* OR EXISTS \(SELECT 1 FROM game_encounters AS preserved_encounter INNER JOIN game_encounter_creatures/,
+    /AND NOT \(EXISTS \(SELECT 1 FROM raids AS preserved_raid[\s\S]* OR EXISTS \(SELECT 1 FROM game_encounters AS preserved_encounter INNER JOIN game_encounter_creatures/,
   );
 });
 
@@ -496,6 +496,51 @@ test("rejects a concurrent current-build change after rollback archive verificat
   );
   assert.equal(failedRuns[0].status, "FAILED");
   assert.equal(failedRuns[0].summary.phase, "ATOMIC_APPLY_ROLLED_BACK");
+});
+
+test("allows the same source manifest when the reviewed import projection changed", async () => {
+  const importPlan = {
+    applyEligible: true,
+    planSha256: "a".repeat(64),
+    importRowsSha256: "d".repeat(64),
+    manifestSha256: "b".repeat(64),
+    clientBuild: "12.0.1.12345",
+    locale: "zhCN",
+    rowCounts: {},
+    rows: {},
+    maxStagedPayloadBytes: 0,
+  };
+  const tx = {
+    $queryRawUnsafe: async (sql) => {
+      if (sql.includes("FROM raids ORDER BY id LIMIT 1 FOR UPDATE")) return [{ id: 1n }];
+      if (sql.includes("@@max_allowed_packet")) return [{ max_packet: 1024 }];
+      return [];
+    },
+    $executeRawUnsafe: async () => 0,
+    gameDataSyncRun: {
+      findFirst: async () => ({
+        id: 7n,
+        manifestSha256: importPlan.manifestSha256,
+        summary: { importRowsSha256: "previous-projection" },
+      }),
+    },
+  };
+  const failedRuns = [];
+  const prisma = {
+    $transaction: async (callback) => callback(tx),
+    gameDataSyncRun: { create: async ({ data }) => failedRuns.push(data) },
+  };
+
+  await assert.rejects(
+    applyWowDataPlan(prisma, importPlan, {
+      expectedCurrentRunId: "7",
+      expectedCurrentManifestSha256: importPlan.manifestSha256,
+      recomputedRowsSha256: importPlan.importRowsSha256,
+    }),
+    /max_allowed_packet/,
+  );
+  assert.equal(failedRuns[0].status, "FAILED");
+  assert.doesNotMatch(failedRuns[0].errorMessage, /already the current applied dataset/);
 });
 
 test("manual PLAYER spell classification and searchable/active flags survive Blizzard upsert", async () => {

@@ -23,6 +23,7 @@ import { z } from "zod";
 import { activityStatusToCode, roleToCode, signupStatusToCode } from "../../activities/activity.constants";
 import type { AuthUser } from "../../auth/auth.types";
 import { assetUrl } from "../../common/asset-url";
+import { mergeEncounterCreatureAssets } from "../../common/encounter-creature-assets";
 import { PrismaService } from "../../database/prisma.service";
 import { createPositioningDocument } from "./legacy-positioning";
 
@@ -56,8 +57,8 @@ type Database = Pick<
   | "positioningMapVersion"
   | "bosses"
   | "classes"
-  | "bossGameDataMapping"
   | "gameEncounterCreature"
+  | "gameEncounterSection"
 >;
 type Scope = { itemId: bigint; targetId?: bigint; activityId?: bigint };
 
@@ -427,21 +428,34 @@ export class PositioningService {
     }
     const creatures = document.entities.filter((entity) => entity.kind === "CREATURE");
     if (creatures.length) {
-      const mapping = await db.bossGameDataMapping.findUnique({
-        where: { bossId },
-        select: { journalEncounterId: true },
-      });
-      const items = mapping
-        ? await db.gameEncounterCreature.findMany({
-            where: {
-              journalEncounterId: mapping.journalEncounterId,
-              id: { in: creatures.map(({ creatureId }) => creatureId) },
-            },
-          })
-        : [];
+      const boss = await db.bosses.findUnique({ where: { id: bossId }, select: { journalEncounterId: true } });
+      const [creatureRows, sectionRows] =
+        boss?.journalEncounterId != null
+          ? await Promise.all([
+              db.gameEncounterCreature.findMany({
+                where: { journalEncounterId: boss.journalEncounterId },
+                include: { model: { select: { modelFileDataId: true } } },
+              }),
+              db.gameEncounterSection.findMany({
+                where: { journalEncounterId: boss.journalEncounterId, sourceType: 1 },
+                include: { model: { select: { modelFileDataId: true } } },
+              }),
+            ])
+          : [[], []];
+      const items = mergeEncounterCreatureAssets(creatureRows, sectionRows);
       for (const token of creatures) {
-        const creature = items.find(({ id }) => id === token.creatureId);
+        const sourceMatches = token.creatureSource
+          ? items.filter(({ id, source }) => id === token.creatureId && source === token.creatureSource)
+          : items.filter(
+              ({ creatureIds, sectionIds }) =>
+                creatureIds.includes(token.creatureId) || sectionIds.includes(token.creatureId),
+            );
+        const namedMatches = sourceMatches.filter(({ name }) => name === token.name);
+        const creature =
+          namedMatches.length === 1 ? namedMatches[0] : sourceMatches.length === 1 ? sourceMatches[0] : null;
         if (!creature) throw new BadRequestException("生物素材不属于此首领");
+        token.creatureId = creature.id;
+        token.creatureSource = creature.source;
         token.name = creature.name;
         token.gifUrl = assetUrl(creature.gifAssetKey);
       }
@@ -450,17 +464,23 @@ export class PositioningService {
   }
 
   async listCreatures(bossId: bigint) {
-    const mapping = await this.prisma.bossGameDataMapping.findUnique({
-      where: { bossId },
-      select: { journalEncounterId: true },
-    });
-    if (!mapping) return [];
-    const creatures = await this.prisma.gameEncounterCreature.findMany({
-      where: { journalEncounterId: mapping.journalEncounterId },
-      orderBy: { orderIndex: "asc" },
-    });
-    return creatures.map((creature) => ({
+    const boss = await this.prisma.bosses.findUnique({ where: { id: bossId }, select: { journalEncounterId: true } });
+    if (boss?.journalEncounterId == null) return [];
+    const [creatures, sections] = await Promise.all([
+      this.prisma.gameEncounterCreature.findMany({
+        where: { journalEncounterId: boss.journalEncounterId },
+        include: { model: { select: { modelFileDataId: true } } },
+        orderBy: [{ orderIndex: "asc" }, { id: "asc" }],
+      }),
+      this.prisma.gameEncounterSection.findMany({
+        where: { journalEncounterId: boss.journalEncounterId, sourceType: 1 },
+        include: { model: { select: { modelFileDataId: true } } },
+        orderBy: [{ orderIndex: "asc" }, { id: "asc" }],
+      }),
+    ]);
+    return mergeEncounterCreatureAssets(creatures, sections).map((creature) => ({
       id: creature.id,
+      source: creature.source,
       name: creature.name,
       gifUrl: assetUrl(creature.gifAssetKey),
       modelId: creature.modelId,
@@ -647,7 +667,7 @@ export class PositioningService {
 function serializeMap(map: PositioningMapRecord) {
   return {
     id: map.id.toString(),
-    name: map.name,
+    name: map.asset?.name ?? map.name,
     width: map.width,
     height: map.height,
     url: assetUrl(map.objectKey),

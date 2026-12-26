@@ -123,29 +123,29 @@ export async function syncGuildRaidProgress(
   return results;
 }
 
-async function ensurePlans(prisma: PrismaClient, zone: WclRaidZoneInfo, season: string) {
+export async function ensurePlans(prisma: PrismaClient, zone: WclRaidZoneInfo, season: string) {
   return prisma.$transaction(
     async (tx) => {
       const oldRaid = await tx.raids.findFirst({
-        where: { OR: [{ wclZoneId: zone.id }, { wcl_id: zone.id }] },
-        orderBy: [{ wclZoneId: "desc" }, { id: "asc" }],
+        where: { wclZoneId: zone.id },
+        orderBy: { id: "asc" },
       });
       const raid = oldRaid
         ? await tx.raids.update({
             where: { id: oldRaid.id },
             data: { wclZoneId: zone.id, name: zone.name, is_active: 1 },
           })
-        : await tx.raids.create({ data: { wclZoneId: zone.id, wcl_id: zone.id, name: zone.name, is_active: 1 } });
+        : await tx.raids.create({ data: { wclZoneId: zone.id, name: zone.name, is_active: 1 } });
       const bosses = [];
       for (const [i, encounter] of zone.encounters.entries()) {
         const fields = { name: encounter.name, order_index: i + 1, is_final: i === zone.encounters.length - 1 ? 1 : 0 };
-        bosses.push(
-          await tx.bosses.upsert({
-            where: { raid_id_wcl_id: { raid_id: raid.id, wcl_id: encounter.id } },
-            create: { raid_id: raid.id, wcl_id: encounter.id, short_name: encounter.name, ...fields },
-            update: fields,
-          }),
-        );
+        const existingBoss = await tx.bosses.findUnique({ where: { wcl_id: encounter.id } });
+        const boss = existingBoss
+          ? await tx.bosses.update({ where: { id: existingBoss.id }, data: fields })
+          : await tx.bosses.create({
+              data: { raid_id: raid.id, wcl_id: encounter.id, short_name: encounter.name, ...fields },
+            });
+        bosses.push(boss);
       }
       const plans = [];
       for (const mode of modes) {

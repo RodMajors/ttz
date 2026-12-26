@@ -614,7 +614,7 @@ model GameJournalInstance {
   /// 名称与说明的导出语言。
   locale             String                    @db.VarChar(16)
   encounters         GameEncounter[]
-  raidMappings       RaidGameInstanceMapping[]
+  raids              raids[]
 
   @@index([mapId], map: "idx_game_journal_instance_map")
   @@map("game_journal_instances")
@@ -643,7 +643,7 @@ model GameEncounter {
   /// 名称与说明的导出语言。
   locale             String                  @db.VarChar(16)
   journalInstance    GameJournalInstance?    @relation(fields: [journalInstanceId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_game_encounter_instance")
-  bossMappings       BossGameDataMapping[]
+  mappedBosses       bosses[]
   creatures          GameEncounterCreature[]
   sections           GameEncounterSection[]
 
@@ -667,41 +667,9 @@ model GameCreatureModel {
   /// 资料来源客户端 build。
   sourceBuild        String                  @map("source_build") @db.VarChar(32)
   encounterCreatures GameEncounterCreature[]
+  encounterSections  GameEncounterSection[]
 
   @@map("game_creature_models")
-}
-
-/// TTZ Raid 与 Blizzard JournalInstance 的显式映射；不依赖名称猜测。
-model RaidGameInstanceMapping {
-  /// TTZ 团本主键；每个团本只关联一个 JournalInstance。
-  raidId            BigInt              @id @map("raid_id") @db.UnsignedBigInt
-  /// Blizzard JournalInstance 外部主键。
-  journalInstanceId Int                 @map("journal_instance_id") @db.UnsignedInt
-  /// 人工/导入审定该映射的来源说明。
-  mappingSource     String              @default("MANUAL") @map("mapping_source") @db.VarChar(16)
-  /// 映射记录创建时间。
-  createdAt         DateTime            @default(now()) @map("created_at") @db.DateTime(0)
-  raid              raids               @relation(fields: [raidId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_raid_game_instance_raid")
-  journalInstance   GameJournalInstance @relation(fields: [journalInstanceId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_game_instance_journal")
-
-  @@unique([journalInstanceId], map: "uk_raid_game_instance_journal")
-  @@map("raid_game_instance_mappings")
-}
-
-/// TTZ Boss 与 JournalEncounter 的显式映射；Journal/WCL ID 不视为同一主键空间。
-model BossGameDataMapping {
-  /// TTZ Boss 主键；每个 Boss 只映射一个当前 JournalEncounter。
-  bossId             BigInt        @id @map("boss_id") @db.UnsignedBigInt
-  /// Blizzard JournalEncounter 外部主键。
-  journalEncounterId Int           @unique(map: "uk_boss_game_encounter") @map("journal_encounter_id") @db.UnsignedInt
-  /// 映射来源，例如经过管理员确认的 WCL encounter ID 精确匹配。
-  mappingSource      String        @default("MANUAL") @map("mapping_source") @db.VarChar(16)
-  /// 映射记录创建时间。
-  createdAt          DateTime      @default(now()) @map("created_at") @db.DateTime(0)
-  boss               bosses        @relation(fields: [bossId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_boss_game_mapping_boss")
-  encounter          GameEncounter @relation(fields: [journalEncounterId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_game_mapping_encounter")
-
-  @@map("boss_game_data_mappings")
 }
 
 /// JournalEncounterCreature 生物展示条目；每条记录可绑定模型并人工/自动补录 GIF。
@@ -756,12 +724,20 @@ model GameEncounterSection {
   title                String?            @db.VarChar(255)
   /// 当前导入语言下的机制说明原文。
   bodyText             String?            @map("body_text") @db.MediumText
+  /// Type=1 生物章节使用的 CreatureDisplayInfo 外键值。
+  iconCreatureDisplayInfoId Int?          @map("icon_creature_display_info_id") @db.UnsignedInt
+  /// IconCreatureDisplayInfo.ModelID，且应能在 CreatureModelData.ID 中校验。
+  modelId              Int?               @map("model_id") @db.UnsignedInt
+  /// Type=1 生物章节使用的 Journal UI 模型场景 ID。
+  uiModelSceneId       Int?               @map("ui_model_scene_id") @db.UnsignedInt
   /// 关联 Spell 外部主键；0/null 表示无关联。
   spellId              Int?               @map("spell_id") @db.UnsignedInt
   /// 机制图标 FileDataID，仅用于 verified-listfile 查找。
   iconFileDataId       Int?               @map("icon_file_data_id") @db.UnsignedInt
   /// 经 verified-listfile 与当前 COS key manifest 对齐的原始大小写 PNG object key。
   iconAssetKey         String?            @map("icon_asset_key") @db.VarChar(512)
+  /// 已上传到 COS 的模型渲染 GIF object key；未制作时为空。
+  gifAssetKey          String?            @map("gif_asset_key") @db.VarChar(512)
   /// Blizzard 难度掩码原值。
   difficultyMask       BigInt?            @map("difficulty_mask") @db.BigInt
   /// 资料来源客户端 build。
@@ -770,10 +746,12 @@ model GameEncounterSection {
   locale               String             @db.VarChar(16)
   encounter            GameEncounter      @relation(fields: [journalEncounterId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_game_encounter_section_encounter")
   spell                GameSpell?         @relation(fields: [spellId], references: [spellId], onDelete: SetNull, onUpdate: Restrict, map: "fk_game_encounter_section_spell")
+  model                GameCreatureModel? @relation(fields: [modelId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_game_encounter_section_model")
   definitionItems      BossStrategyItem[]
 
   @@index([journalEncounterId, parentSectionId, orderIndex], map: "idx_game_encounter_section_tree")
   @@index([spellId], map: "idx_game_encounter_section_spell")
+  @@index([modelId], map: "idx_game_encounter_section_model")
   @@map("game_encounter_sections")
 }
 
@@ -1651,6 +1629,7 @@ model bosses {
   id                  BigInt               @id @default(autoincrement()) @db.UnsignedBigInt
   raid_id             BigInt               @db.UnsignedBigInt
   wcl_id              Int
+  journalEncounterId  Int?                 @unique(map: "uk_boss_journal_encounter") @map("journal_encounter_id") @db.UnsignedInt
   name                String               @db.VarChar(64)
   short_name          String?              @db.VarChar(32)
   order_index         Int                  @default(1) @db.TinyInt
@@ -1663,7 +1642,7 @@ model bosses {
   activity_raid_ext   activity_raid_ext[]
   raidProgress        RaidBossProgress[]
   bossStrategies      BossStrategy[]
-  gameDataMapping     BossGameDataMapping?
+  journalEncounter    GameEncounter?       @relation(fields: [journalEncounterId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_journal_encounter")
   defaultStrategy     BossStrategy?        @relation("BossDefaultStrategy", fields: [defaultStrategyId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_default_strategy")
   activityTargets     ActivityRaidTarget[]
   positioningMaps     PositioningMapVersion[]
@@ -1672,7 +1651,7 @@ model bosses {
   raids               raids                @relation(fields: [raid_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_boss_raid")
 
   @@unique([raid_id, name], map: "uk_raid_boss")
-  @@unique([raid_id, wcl_id], map: "uk_raid_boss_wcl_id")
+  @@unique([wcl_id], map: "uk_boss_wcl_id")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -1734,12 +1713,12 @@ model notification_deliveries {
 model raids {
   id                  BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
   name                String                   @unique(map: "uk_raid_name") @db.VarChar(64)
-  wcl_id              Int
   wclZoneId           Int?                     @unique(map: "uk_raid_wcl_zone_id") @map("wcl_zone_id")
+  journalInstanceId   Int?                      @unique(map: "uk_raid_journal_instance") @map("journal_instance_id") @db.UnsignedInt
   short_name          String?                  @db.VarChar(32)
   expansion           String?                  @db.VarChar(32)
   season              String?                  @db.VarChar(32)
-  instance_id         Int?
+  map_id              Int?
   icon                String?                  @db.VarChar(255)
   background          String?                  @db.VarChar(255)
   sort                Int?                     @default(0)
@@ -1749,7 +1728,7 @@ model raids {
   activity_raid_ext   activity_raid_ext[]
   bosses              bosses[]
   progressPlans       RaidProgressPlan[]
-  gameInstanceMapping RaidGameInstanceMapping?
+  journalInstance     GameJournalInstance?     @relation(fields: [journalInstanceId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_journal_instance")
   positioningMapSource PositioningMapSource?
   positioningBoards PositioningBoard[]
 }

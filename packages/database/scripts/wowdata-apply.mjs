@@ -16,7 +16,7 @@ const insertDefinitions = {
     keys: ["journal_instance_id"],
     pruneScope: { buildScoped: true, localeScoped: true },
     pruneExclude:
-      "EXISTS (SELECT 1 FROM raid_game_instance_mappings AS preserved_map WHERE preserved_map.journal_instance_id = dest.`journal_instance_id`) OR EXISTS (SELECT 1 FROM game_encounters AS preserved_encounter INNER JOIN boss_game_data_mappings AS preserved_boss ON preserved_boss.journal_encounter_id = preserved_encounter.journal_encounter_id WHERE preserved_encounter.journal_instance_id = dest.`journal_instance_id`) OR EXISTS (SELECT 1 FROM game_encounters AS preserved_encounter INNER JOIN game_encounter_sections AS preserved_section ON preserved_section.journal_encounter_id = preserved_encounter.journal_encounter_id INNER JOIN boss_strategy_items AS preserved_item ON preserved_item.encounter_section_id = preserved_section.journal_encounter_section_id WHERE preserved_encounter.journal_instance_id = dest.`journal_instance_id`) OR EXISTS (SELECT 1 FROM game_encounters AS preserved_encounter INNER JOIN game_encounter_creatures AS preserved_creature ON preserved_creature.journal_encounter_id = preserved_encounter.journal_encounter_id WHERE preserved_encounter.journal_instance_id = dest.`journal_instance_id` AND preserved_creature.gif_asset_key IS NOT NULL)",
+      "EXISTS (SELECT 1 FROM raids AS preserved_raid WHERE preserved_raid.journal_instance_id = dest.`journal_instance_id`) OR EXISTS (SELECT 1 FROM game_encounters AS preserved_encounter INNER JOIN bosses AS preserved_boss ON preserved_boss.journal_encounter_id = preserved_encounter.journal_encounter_id WHERE preserved_encounter.journal_instance_id = dest.`journal_instance_id`) OR EXISTS (SELECT 1 FROM game_encounters AS preserved_encounter INNER JOIN game_encounter_sections AS preserved_section ON preserved_section.journal_encounter_id = preserved_encounter.journal_encounter_id INNER JOIN boss_strategy_items AS preserved_item ON preserved_item.encounter_section_id = preserved_section.journal_encounter_section_id WHERE preserved_encounter.journal_instance_id = dest.`journal_instance_id`) OR EXISTS (SELECT 1 FROM game_encounters AS preserved_encounter INNER JOIN game_encounter_creatures AS preserved_creature ON preserved_creature.journal_encounter_id = preserved_encounter.journal_encounter_id WHERE preserved_encounter.journal_instance_id = dest.`journal_instance_id` AND preserved_creature.gif_asset_key IS NOT NULL) OR EXISTS (SELECT 1 FROM game_encounters AS preserved_encounter INNER JOIN game_encounter_sections AS preserved_section ON preserved_section.journal_encounter_id = preserved_encounter.journal_encounter_id WHERE preserved_encounter.journal_instance_id = dest.`journal_instance_id` AND preserved_section.source_type = 1 AND preserved_section.gif_asset_key IS NOT NULL)",
   },
   encounters: {
     table: "game_encounters",
@@ -35,7 +35,7 @@ const insertDefinitions = {
     keys: ["journal_encounter_id"],
     pruneScope: { buildScoped: true, localeScoped: true },
     pruneExclude:
-      "EXISTS (SELECT 1 FROM boss_game_data_mappings AS preserved_map WHERE preserved_map.journal_encounter_id = dest.`journal_encounter_id`) OR EXISTS (SELECT 1 FROM game_encounter_sections AS preserved_section INNER JOIN boss_strategy_items AS preserved_item ON preserved_item.encounter_section_id = preserved_section.journal_encounter_section_id WHERE preserved_section.journal_encounter_id = dest.`journal_encounter_id`) OR EXISTS (SELECT 1 FROM game_encounter_creatures AS preserved_creature WHERE preserved_creature.journal_encounter_id = dest.`journal_encounter_id` AND preserved_creature.gif_asset_key IS NOT NULL)",
+      "EXISTS (SELECT 1 FROM bosses AS preserved_boss WHERE preserved_boss.journal_encounter_id = dest.`journal_encounter_id`) OR EXISTS (SELECT 1 FROM game_encounter_sections AS preserved_section INNER JOIN boss_strategy_items AS preserved_item ON preserved_item.encounter_section_id = preserved_section.journal_encounter_section_id WHERE preserved_section.journal_encounter_id = dest.`journal_encounter_id`) OR EXISTS (SELECT 1 FROM game_encounter_creatures AS preserved_creature WHERE preserved_creature.journal_encounter_id = dest.`journal_encounter_id` AND preserved_creature.gif_asset_key IS NOT NULL) OR EXISTS (SELECT 1 FROM game_encounter_sections AS preserved_section WHERE preserved_section.journal_encounter_id = dest.`journal_encounter_id` AND preserved_section.source_type = 1 AND preserved_section.gif_asset_key IS NOT NULL)",
   },
   creatureModels: {
     table: "game_creature_models",
@@ -43,7 +43,7 @@ const insertDefinitions = {
     keys: ["model_id"],
     pruneScope: { buildScoped: true },
     pruneExclude:
-      "EXISTS (SELECT 1 FROM game_encounter_creatures AS preserved_creature WHERE preserved_creature.model_id = dest.`model_id`)",
+      "EXISTS (SELECT 1 FROM game_encounter_creatures AS preserved_creature WHERE preserved_creature.model_id = dest.`model_id`) OR EXISTS (SELECT 1 FROM game_encounter_sections AS preserved_section WHERE preserved_section.model_id = dest.`model_id`)",
   },
   spells: {
     table: "game_spells",
@@ -111,17 +111,22 @@ const insertDefinitions = {
       "source_type",
       "title",
       "body_text",
+      "icon_creature_display_info_id",
+      "model_id",
+      "ui_model_scene_id",
       "spell_id",
       "icon_file_data_id",
       "icon_asset_key",
+      "gif_asset_key",
       "difficulty_mask",
       "source_build",
       "locale",
     ],
     keys: ["journal_encounter_section_id"],
+    preserveOnUpdate: ["gif_asset_key"],
     pruneScope: { buildScoped: true, localeScoped: true },
     pruneExclude:
-      "EXISTS (SELECT 1 FROM boss_strategy_items AS preserved_item WHERE preserved_item.encounter_section_id = dest.`journal_encounter_section_id`)",
+      "EXISTS (SELECT 1 FROM boss_strategy_items AS preserved_item WHERE preserved_item.encounter_section_id = dest.`journal_encounter_section_id`) OR dest.`gif_asset_key` IS NOT NULL",
   },
 };
 
@@ -165,8 +170,11 @@ export async function applyWowDataPlan(
             where: { currentDatasetSlot: 1, isCurrent: true },
             select: { id: true, manifestSha256: true, summary: true },
           });
-          if (currentRun?.manifestSha256 === plan.manifestSha256) {
-            throw new Error("This manifest is already the current applied dataset");
+          if (
+            currentRun?.manifestSha256 === plan.manifestSha256 &&
+            currentRun.summary?.importRowsSha256 === plan.importRowsSha256
+          ) {
+            throw new Error("This manifest and import projection are already the current applied dataset");
           }
           if (
             (currentRun?.id.toString() ?? null) !== expectedCurrentRunId ||
@@ -621,6 +629,7 @@ export async function validateStagedRelationships(plan) {
     ["creature_encounter", "encounterCreatures", "journal_encounter_id", "encounters", "journal_encounter_id"],
     ["creature_model", "encounterCreatures", "model_id", "creatureModels", "model_id"],
     ["section_encounter", "encounterSections", "journal_encounter_id", "encounters", "journal_encounter_id"],
+    ["section_model", "encounterSections", "model_id", "creatureModels", "model_id"],
     ["section_spell", "encounterSections", "spell_id", "spells", "spell_id"],
     ["spell_variant_spell", "spellVariants", "spell_id", "spells", "spell_id"],
   ];

@@ -5,6 +5,143 @@ import type { PrismaService } from "../../database/prisma.service";
 import { TacticsService } from "../tactics.service";
 
 describe("TacticsService", () => {
+  it("lists deduplicated creature and Type=1 section assets with creature rows as representatives", async () => {
+    const creatureFindMany = vi.fn().mockResolvedValue([
+      {
+        id: 20,
+        journalEncounterId: 300,
+        name: "召唤物",
+        description: null,
+        orderIndex: 2,
+        creatureDisplayInfoId: 40,
+        modelId: 50,
+        gifAssetKey: null,
+        model: { modelFileDataId: 60 },
+      },
+      {
+        id: 21,
+        journalEncounterId: 300,
+        name: "召唤物",
+        description: "重复",
+        orderIndex: 3,
+        creatureDisplayInfoId: 40,
+        modelId: 50,
+        gifAssetKey: "existing.gif",
+        model: { modelFileDataId: 60 },
+      },
+    ]);
+    const sectionFindMany = vi.fn().mockResolvedValue([
+      {
+        id: 30,
+        journalEncounterId: 300,
+        sourceType: 1,
+        title: "召唤物",
+        bodyText: "章节描述",
+        orderIndex: 1,
+        iconCreatureDisplayInfoId: 70,
+        modelId: 50,
+        gifAssetKey: null,
+        model: { modelFileDataId: 60 },
+      },
+      {
+        id: 31,
+        journalEncounterId: 300,
+        sourceType: 1,
+        title: "可交互道具",
+        bodyText: null,
+        orderIndex: 4,
+        iconCreatureDisplayInfoId: 71,
+        modelId: 51,
+        gifAssetKey: null,
+        model: { modelFileDataId: 61 },
+      },
+    ]);
+    const prisma = {
+      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n, journalEncounterId: 300 }) },
+      gameEncounterCreature: { findMany: creatureFindMany },
+      gameEncounterSection: { findMany: sectionFindMany },
+    } as unknown as PrismaService;
+
+    const result = await new TacticsService(prisma).listBossCreaturesForManagement(4n);
+
+    expect(result).toMatchObject([
+      { id: 20, source: "CREATURE", name: "召唤物", gifUrl: null, modelId: 50 },
+      { id: 31, source: "SECTION", name: "可交互道具", gifUrl: null, modelId: 51 },
+    ]);
+    expect(creatureFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: { journalEncounterId: 300 } }));
+    expect(sectionFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { journalEncounterId: 300, sourceType: 1 } }),
+    );
+  });
+
+  it("updates GIF references on every deduplicated source row", async () => {
+    const creatureUpdateMany = vi.fn().mockResolvedValue({ count: 2 });
+    const sectionUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const prisma = {
+      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n, journalEncounterId: 300 }) },
+      gameEncounterCreature: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 20,
+            journalEncounterId: 300,
+            name: "召唤物",
+            description: null,
+            orderIndex: 2,
+            creatureDisplayInfoId: 40,
+            modelId: 50,
+            gifAssetKey: null,
+            model: { modelFileDataId: 60 },
+          },
+          {
+            id: 21,
+            journalEncounterId: 300,
+            name: "召唤物",
+            description: null,
+            orderIndex: 3,
+            creatureDisplayInfoId: 40,
+            modelId: 50,
+            gifAssetKey: null,
+            model: { modelFileDataId: 60 },
+          },
+        ]),
+        updateMany: creatureUpdateMany,
+      },
+      gameEncounterSection: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 30,
+            journalEncounterId: 300,
+            sourceType: 1,
+            title: "召唤物",
+            bodyText: null,
+            orderIndex: 1,
+            iconCreatureDisplayInfoId: 70,
+            modelId: 50,
+            gifAssetKey: null,
+            model: { modelFileDataId: 60 },
+          },
+        ]),
+        updateMany: sectionUpdateMany,
+      },
+      $transaction: async (callback: (tx: unknown) => unknown) =>
+        callback({
+          gameEncounterCreature: { updateMany: creatureUpdateMany },
+          gameEncounterSection: { updateMany: sectionUpdateMany },
+        }),
+    } as unknown as PrismaService;
+
+    await new TacticsService(prisma).setBossEncounterCreatureGif(4n, "CREATURE", 20, "new.gif");
+
+    expect(creatureUpdateMany).toHaveBeenCalledWith({
+      where: { id: { in: [20, 21] }, journalEncounterId: 300 },
+      data: { gifAssetKey: "new.gif" },
+    });
+    expect(sectionUpdateMany).toHaveBeenCalledWith({
+      where: { id: { in: [30] }, journalEncounterId: 300, sourceType: 1 },
+      data: { gifAssetKey: "new.gif" },
+    });
+  });
+
   it("omits unclassified imported spells from the strategy-edit catalog", async () => {
     const spellFindMany = vi.fn().mockResolvedValue([
       {
@@ -220,8 +357,7 @@ describe("TacticsService", () => {
   it("returns an empty mechanism list until both a mapping and applied dataset exist", async () => {
     const sectionFindMany = vi.fn();
     const prisma = {
-      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n }) },
-      bossGameDataMapping: { findUnique: vi.fn().mockResolvedValue({ journalEncounterId: 300 }) },
+      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n, journalEncounterId: 300 }) },
       gameDataSyncRun: { findFirst: vi.fn().mockResolvedValue(null) },
       gameEncounterSection: { findMany: sectionFindMany },
     } as unknown as PrismaService;
@@ -268,8 +404,7 @@ describe("TacticsService", () => {
     ];
     const sectionFindMany = vi.fn().mockResolvedValue(sections);
     const prisma = {
-      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n }) },
-      bossGameDataMapping: { findUnique: vi.fn().mockResolvedValue({ journalEncounterId: 300 }) },
+      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n, journalEncounterId: 300 }) },
       gameDataSyncRun: { findFirst: vi.fn().mockResolvedValue({ sourceBuild: "12.1.71401", locale: "zhCN" }) },
       gameEncounterSection: { findMany: sectionFindMany },
       gameSpell: { findMany: vi.fn().mockResolvedValue([]) },
@@ -333,8 +468,7 @@ describe("TacticsService", () => {
       ])
       .mockResolvedValueOnce([{ spellId: 902, name: "递归名称", description: null }]);
     const prisma = {
-      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n }) },
-      bossGameDataMapping: { findUnique: vi.fn().mockResolvedValue({ journalEncounterId: 300 }) },
+      bosses: { findUnique: vi.fn().mockResolvedValue({ id: 4n, journalEncounterId: 300 }) },
       gameDataSyncRun: { findFirst: vi.fn().mockResolvedValue({ sourceBuild: "12.1.71401", locale: "zhCN" }) },
       gameEncounterSection: {
         findMany: vi.fn().mockResolvedValue([

@@ -30,7 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { apiRequest } from "@/lib/api-client";
 
-/** 管理一个 Boss 的手册生物模型 GIF，并立即供站位工作台素材栏使用。 */
+/** 管理一个 Boss 的手册生物模型图片，并立即供站位工作台素材栏使用。 */
 export function BossContentManagementScreen({ raidId, bossId }: { raidId: string; bossId: string }) {
   const me = useQuery({ queryKey: ["auth", "me"], queryFn: () => apiRequest("/auth/me", authUserSchema) });
   const catalog = useQuery({
@@ -103,7 +103,7 @@ export function BossContentManagementScreen({ raidId, bossId }: { raidId: string
         <CardHeader>
           <CardTitle>战斗生物模型</CardTitle>
           <CardDescription>
-            上传 GIF 后会作为站位工作台左侧的生物资产，并可拖入画布。文件保存在 COS 的
+            上传 GIF、PNG、JPEG 或 WebP 后会作为站位工作台左侧的生物资产，并可拖入画布。文件保存在 COS 的
             <code className="mx-1 rounded bg-muted px-1">wowdata/creatures/</code>
             目录下，作为站位工具等功能共用的游戏资源；单文件不超过 32 MiB。
           </CardDescription>
@@ -134,17 +134,17 @@ function EncounterCreatureRow({ bossId, creature }: { bossId: string; creature: 
   const [file, setFile] = useState<File | null>(null);
   const upload = useMutation({
     mutationFn: async () => {
-      if (!file) throw new Error("请选择 GIF 文件");
+      if (!file) throw new Error("请选择 GIF、PNG、JPEG 或 WebP 图片");
       const body = new FormData();
       body.set("gif", file);
       return apiRequest(
-        `/tactics/bosses/${encodeURIComponent(bossId)}/creatures/${creature.id}/gif`,
+        `/tactics/bosses/${encodeURIComponent(bossId)}/creatures/${creature.source}/${creature.id}/gif`,
         bossEncounterCreatureSchema,
         { method: "POST", body },
       );
     },
     onSuccess: async () => {
-      toast.success(`${creature.name} 模型 GIF 已上传`);
+      toast.success(`${creature.name} 模型图片已上传`);
       setFile(null);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["tactics", "boss-creatures", bossId] }),
@@ -156,12 +156,12 @@ function EncounterCreatureRow({ bossId, creature }: { bossId: string; creature: 
   const remove = useMutation({
     mutationFn: () =>
       apiRequest(
-        `/tactics/bosses/${encodeURIComponent(bossId)}/creatures/${creature.id}/gif`,
+        `/tactics/bosses/${encodeURIComponent(bossId)}/creatures/${creature.source}/${creature.id}/gif`,
         bossEncounterCreatureSchema,
         { method: "DELETE" },
       ),
     onSuccess: async () => {
-      toast.success(`${creature.name} 的 GIF 关联已清除`);
+      toast.success(`${creature.name} 的动画关联已清除`);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["tactics", "boss-creatures", bossId] }),
         client.invalidateQueries({ queryKey: ["positioning", "creatures", bossId] }),
@@ -183,13 +183,14 @@ function EncounterCreatureRow({ bossId, creature }: { bossId: string; creature: 
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-medium">{creature.name}</h2>
           {creature.modelId !== null ? <Badge variant="outline">Model {creature.modelId}</Badge> : null}
-          {creature.gifUrl ? <Badge>已配置 GIF</Badge> : <Badge variant="secondary">尚未配置</Badge>}
+          {creature.gifUrl ? <Badge>已配置动画</Badge> : <Badge variant="secondary">尚未配置</Badge>}
         </div>
         {creature.description ? (
           <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{creature.description}</p>
         ) : null}
         <p className="mt-1 text-xs text-muted-foreground">
           生物 ID {creature.id}
+          {` · ${creature.source === "CREATURE" ? "JournalEncounterCreature" : "JournalEncounterSection"}`}
           {creature.modelFileDataId !== null ? ` · 模型文件 ID ${creature.modelFileDataId}` : " · 未关联模型文件"}
         </p>
       </div>
@@ -220,7 +221,7 @@ function EncounterCreatureRow({ bossId, creature }: { bossId: string; creature: 
             onClick={() => upload.mutate()}
           >
             {upload.isPending ? <Spinner data-icon="inline-start" /> : <ImageUp data-icon="inline-start" />}
-            {upload.isPending ? "上传中" : "上传 GIF"}
+            {upload.isPending ? "上传中" : "上传动画"}
           </Button>
         </div>
       </div>
@@ -244,12 +245,15 @@ function CreatureGifFilePicker({
 
   const acceptFile = (candidate: File | null) => {
     if (!candidate) return;
-    if (!candidate.name.toLowerCase().endsWith(".gif") && candidate.type !== "image/gif") {
-      toast.error("请选择 GIF 文件");
+    const fileName = candidate.name.toLowerCase();
+    const supportedType = ["image/gif", "image/webp", "image/apng", "image/png", "image/jpeg"].includes(candidate.type);
+    const supportedExtension = /\.(?:gif|webp|apng|png|jpe?g)$/u.test(fileName);
+    if (!supportedType && !supportedExtension) {
+      toast.error("请选择 GIF、PNG、JPEG 或 WebP 图片");
       return;
     }
     if (candidate.size === 0 || candidate.size > 32 * 1024 * 1024) {
-      toast.error("GIF 文件大小需要大于 0 且不超过 32 MiB");
+      toast.error("图片文件大小需要大于 0 且不超过 32 MiB");
       return;
     }
     onFileChange(candidate);
@@ -260,8 +264,8 @@ function CreatureGifFilePicker({
       <input
         ref={inputRef}
         type="file"
-        accept="image/gif,.gif"
-        aria-label={`选择 ${creatureName} GIF 文件`}
+        accept="image/gif,.gif,image/webp,.webp,image/apng,image/png,.apng,.png,image/jpeg,.jpg,.jpeg"
+        aria-label={`选择 ${creatureName} 图片文件`}
         className="sr-only"
         disabled={disabled}
         onChange={(event) => {
@@ -286,7 +290,7 @@ function CreatureGifFilePicker({
         onClick={() => inputRef.current?.click()}
       >
         <ImageUp data-icon="inline-start" />
-        选择 GIF
+        选择图片文件
       </Button>
       {file ? (
         <Attachment size="sm" state="done" className="min-w-0 flex-1">
@@ -299,7 +303,7 @@ function CreatureGifFilePicker({
           </AttachmentContent>
           <AttachmentActions>
             <AttachmentAction
-              aria-label={`移除 ${creatureName} 待上传 GIF`}
+              aria-label={`移除 ${creatureName} 待上传图片`}
               disabled={disabled}
               onClick={() => onFileChange(null)}
             >
@@ -308,7 +312,9 @@ function CreatureGifFilePicker({
           </AttachmentActions>
         </Attachment>
       ) : (
-        <span className="min-w-0 truncate text-xs text-muted-foreground">拖入 GIF · 最大 32 MiB</span>
+        <span className="min-w-0 truncate text-xs text-muted-foreground">
+          拖入 GIF、PNG、JPEG 或 WebP · 最大 32 MiB
+        </span>
       )}
     </div>
   );

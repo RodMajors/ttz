@@ -213,7 +213,7 @@ function Editor({
   const maps = useQuery({
     queryKey: ["positioning", "maps", context.bossId],
     queryFn: () => apiRequest(`/positioning/bosses/${context.bossId}/maps`, positioningMapsSchema),
-    enabled: board.canEdit && !!context.bossId,
+    enabled: !!context.bossId,
   });
   const classes = useQuery({
     queryKey: ["positioning", "classes"],
@@ -241,7 +241,8 @@ function Editor({
   const frameMapId = document.frames[0].mapVersionId;
   const currentMap =
     maps.data?.find((map) => map.id === frameMapId) ??
-    (board.map && board.map.id === frameMapId && board.bossId === context.bossId ? board.map : null);
+    (board.map && board.map.id === frameMapId && board.bossId === context.bossId ? board.map : null) ??
+    (!maps.isPending ? maps.data?.at(-1) : null);
 
   useEffect(() => {
     if (board.scope !== "FREE" || context.raidId || !catalog.data?.length || document.entities.length) return;
@@ -250,11 +251,6 @@ function Editor({
     if (raid && boss) setContext({ raidId: raid.id, bossId: boss.id });
   }, [board.scope, catalog.data, context.raidId, document.entities.length]);
 
-  useEffect(() => {
-    if (board.scope !== "FREE" || !context.bossId || frameMapId || !maps.data?.length) return;
-    const lastMap = maps.data.at(-1);
-    if (lastMap) chooseMap(lastMap.id);
-  }, [board.scope, context.bossId, frameMapId, maps.data]);
   const save = useMutation({
     mutationFn: (input: PositioningSaveInput) =>
       apiRequest(`/positioning/boards/${board.id}`, positioningBoardSchema, {
@@ -296,23 +292,13 @@ function Editor({
   const editable = initial.canEdit && board.canEdit && draftReady && !local && !saving && !reloading;
 
   useEffect(() => {
-    if (board.scope === "FREE" || !editable || !maps.data?.length || frameMapId) return;
-    const map = maps.data.at(-1);
-    if (!map) return;
-    const current = store.getState().document;
-    const next: PositioningDocument = {
-      ...current,
-      frames: [{ ...current.frames[0], mapVersionId: map.id, aspect: map.width / map.height }],
-    };
-    store.setState({ document: next });
-  }, [board.scope, editable, maps.data, frameMapId, store]);
-
-  useEffect(() => {
     if (!initial.canEdit) return;
     let active = true;
     void readPositioningDraft(draftKey)
       .then((draft) => {
-        if (active) setLocal(draft);
+        if (!active || !draft) return;
+        if (isMeaningfulDraft(draft, initial)) setLocal(draft);
+        else void writePositioningDraft(draftKey, null).catch(() => undefined);
       })
       .catch(() => {
         if (active) return;
@@ -323,7 +309,7 @@ function Editor({
     return () => {
       active = false;
     };
-  }, [initial.canEdit, draftKey]);
+  }, [initial, draftKey]);
 
   useEffect(() => {
     if (!board.canEdit || !draftReady || local || !dirty || saving) return;
@@ -334,6 +320,10 @@ function Editor({
       freeContext,
     });
     if (!next.success) return;
+    if (!isMeaningfulDraft(next.data, board)) {
+      void writePositioningDraft(draftKey, null).catch(() => undefined);
+      return;
+    }
     const timer = window.setTimeout(() => {
       void writePositioningDraft(draftKey, next.data).catch(() => undefined);
     }, 350);
@@ -342,6 +332,7 @@ function Editor({
     baseline.title,
     board.canEdit,
     board.revision,
+    board,
     document,
     draftKey,
     draftReady,
@@ -756,9 +747,11 @@ function Editor({
   async function reload() {
     setReloading(true);
     try {
-      if (packet.success) {
+      if (packet.success && isMeaningfulDraft(packet.data, board)) {
         setLocal(packet.data);
         await writePositioningDraft(draftKey, packet.data).catch(() => undefined);
+      } else if (packet.success) {
+        await writePositioningDraft(draftKey, null).catch(() => undefined);
       }
       const latest = await loadLatest();
       if (!latest) return;
@@ -952,12 +945,15 @@ function Editor({
                   ...savedOrLocal,
                   title: title.trim() || baseline.title,
                 });
-                if (draft.success && !local) {
+                if (draft.success && !local && isMeaningfulDraft(draft.data, board)) {
                   void writePositioningDraft(draftKey, draft.data).then(
                     () => router.push(back),
                     () => toast.error("无法保存本地草稿，请先保存站位再返回"),
                   );
-                } else router.push(back);
+                } else {
+                  if (draft.success && !local) void writePositioningDraft(draftKey, null).catch(() => undefined);
+                  router.push(back);
+                }
               }}
             >
               <ArrowLeft />
@@ -1036,7 +1032,7 @@ function Editor({
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                {!maps.data?.length ? (
+                {!maps.isPending && !maps.data?.length ? (
                   <SelectItem value="__blank__" textValue="空白网格">
                     空白网格
                   </SelectItem>
@@ -1232,6 +1228,7 @@ function Editor({
               document={document}
               mapUrl={currentMap?.url}
               mapYards={currentMap?.yards ?? null}
+              mapLoading={!!context.bossId && maps.isPending && !currentMap?.url}
               characters={characters}
               classes={classes.data ?? []}
               canEdit={editable}
@@ -1333,6 +1330,23 @@ function downloadDraft(draft: PositioningSaveInput) {
   link.download = "ttz-positioning-draft.json";
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function isMeaningfulDraft(draft: PositioningSaveInput, board: PositioningBoard) {
+  const frame = draft.document.frames[0];
+  const hasPlacedContent =
+    draft.document.entities.length > 0 || frame.states.length > 0 || (draft.document.groups?.length ?? 0) > 0;
+  const boardFrame = board.document.frames[0];
+  const boardHasPlacedContent =
+    board.document.entities.length > 0 || boardFrame.states.length > 0 || (board.document.groups?.length ?? 0) > 0;
+  if (!hasPlacedContent && !boardHasPlacedContent && draft.title === board.title) return false;
+
+  return (
+    draft.title !== board.title ||
+    JSON.stringify(draft.document) !== JSON.stringify(board.document) ||
+    draft.freeContext?.raidId !== (board.scope === "FREE" ? board.raidId : undefined) ||
+    draft.freeContext?.bossId !== (board.scope === "FREE" ? board.bossId : undefined)
+  );
 }
 
 const shortcutGroups = [

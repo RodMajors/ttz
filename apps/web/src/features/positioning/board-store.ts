@@ -85,7 +85,13 @@ export type Placement =
   | { kind: "PLAYER"; signupId: string; name: string; color: string }
   | { kind: "CLASS"; classId: number; name: string; iconUrl: string | null; color?: string | null }
   | { kind: "SPEC"; specId: number; name: string; iconUrl: string; classColor: string | null }
-  | { kind: "CREATURE"; creatureId: number; name: string; gifUrl: string | null }
+  | {
+      kind: "CREATURE";
+      creatureId: number;
+      creatureSource?: "CREATURE" | "SECTION";
+      name: string;
+      gifUrl: string | null;
+    }
   | { kind: "SPELL"; spellId: number; name: string; iconUrl: string }
   | { kind: "WORLD_MARKER"; number: number }
   | { kind: "CIRCLE" | "RECTANGLE" | "TRIANGLE" | "CONE" | "TEXT" | "LINE" | "ARROW" | "PEN" | "FADE_PEN" | "MEASURE" };
@@ -164,6 +170,7 @@ export function makePlacement(
         id,
         kind: "CREATURE",
         creatureId: tool.creatureId,
+        creatureSource: tool.creatureSource,
         name: tool.name,
         gifUrl: tool.gifUrl,
         settings: {

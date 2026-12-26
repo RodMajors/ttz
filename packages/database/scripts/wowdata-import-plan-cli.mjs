@@ -155,9 +155,6 @@ async function main() {
   const currentBundlePath = args.retainCurrentBuild
     ? await resolveWowDataBuildDirectory(args.retainCurrentBuild)
     : null;
-  if (args.retainCurrentBuild && currentBundlePath === bundleDirectory) {
-    throw new Error("The archived prior bundle must be a separate directory from the incoming bundle");
-  }
   const prisma = new PrismaClient();
   try {
     progress({ phase: "检查本机数据库和当前资料版本；事务提交前其他连接看不到新数据" });
@@ -182,15 +179,18 @@ async function main() {
       }
     }
     if (current) {
-      if (!args.retainCurrentBuild) {
+      const sameSourceBundle = current.manifestSha256 === bundle.manifestSha256;
+      if (!args.retainCurrentBuild && !sameSourceBundle) {
         throw new Error(
           "A current dataset exists; supply --retain-current-build <build> to verify its archived source bundle before replacing it",
         );
       }
-      await verifyArchivedWowDataBundle({
-        inputDirectory: currentBundlePath,
-        expectedManifestSha256: current.manifestSha256,
-      });
+      if (args.retainCurrentBuild || sameSourceBundle) {
+        await verifyArchivedWowDataBundle({
+          inputDirectory: currentBundlePath ?? bundleDirectory,
+          expectedManifestSha256: current.manifestSha256,
+        });
+      }
     }
     const result = await applyWowDataPlan(prisma, plan, {
       expectedCurrentRunId: current?.id.toString() ?? null,
@@ -265,7 +265,11 @@ function planPreview(plan) {
     mechanics: sample("encounterSections", (row) => ({
       journalEncounterSectionId: row.journalEncounterSectionId,
       journalEncounterId: row.journalEncounterId,
+      sourceType: row.sourceType,
       title: row.title,
+      iconCreatureDisplayInfoId: row.iconCreatureDisplayInfoId,
+      modelId: row.modelId,
+      gifAssetKey: row.gifAssetKey,
       spellId: row.spellId,
       iconAssetKey: row.iconAssetKey,
     })),

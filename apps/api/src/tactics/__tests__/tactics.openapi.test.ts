@@ -63,10 +63,10 @@ describe("tactics OpenAPI contract", () => {
       expect(document.paths["/tactics/bosses/{bossId}/strategies"]?.post?.responses["201"]).toBeDefined();
       expect(document.paths["/tactics/bosses/{bossId}/creatures"]?.get?.responses["200"]).toBeDefined();
       expect(
-        document.paths["/tactics/bosses/{bossId}/creatures/{creatureId}/gif"]?.post?.responses["201"],
+        document.paths["/tactics/bosses/{bossId}/creatures/{source}/{creatureId}/gif"]?.post?.responses["201"],
       ).toBeDefined();
       expect(
-        document.paths["/tactics/bosses/{bossId}/creatures/{creatureId}/gif"]?.delete?.responses["200"],
+        document.paths["/tactics/bosses/{bossId}/creatures/{source}/{creatureId}/gif"]?.delete?.responses["200"],
       ).toBeDefined();
       expect(document.paths["/tactics/strategies/{strategyId}"]?.patch?.responses["200"]).toBeDefined();
       expect(document.paths["/tactics/strategies/{strategyId}/status"]?.patch?.responses["200"]).toBeDefined();

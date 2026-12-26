@@ -208,6 +208,7 @@ export function auditDataset({ manifest, datasets }) {
     creatureEncounter: 0,
     creatureModel: 0,
     sectionEncounter: 0,
+    sectionCreatureModel: 0,
     sectionSpell: 0,
     spellName: 0,
     spellMiscSpell: 0,
@@ -248,6 +249,17 @@ export function auditDataset({ manifest, datasets }) {
     const spellId = numericId(row.SpellID, "JournalEncounterSection.SpellID", errors, true);
     if (spellId == null || spellId === 0 || spells.has(spellId)) relationChecks.sectionSpell += 1;
     else errors.push(`JournalEncounterSection ${row.ID} references missing Spell ${spellId}`);
+    const displayId =
+      row.IconCreatureDisplayInfoID == null || String(row.IconCreatureDisplayInfoID).trim() === "0"
+        ? null
+        : numericId(row.IconCreatureDisplayInfoID, "JournalEncounterSection.IconCreatureDisplayInfoID", errors);
+    const display = displayId == null ? null : displayInfos.get(displayId);
+    const modelId = display ? numericId(display.ModelID, `CreatureDisplayInfo ${displayId}.ModelID`, errors) : null;
+    if (displayId != null && !display)
+      warnings.push(`JournalEncounterSection ${row.ID} references missing CreatureDisplayInfo ${displayId}`);
+    if (modelId != null && models.has(modelId)) relationChecks.sectionCreatureModel += 1;
+    else if (modelId != null)
+      errors.push(`JournalEncounterSection ${row.ID} references missing CreatureModelData ${modelId}`);
   }
   for (const spellId of spells.keys()) {
     if (spellNames.has(spellId)) relationChecks.spellName += 1;

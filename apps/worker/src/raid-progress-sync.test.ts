@@ -2,7 +2,65 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AppEnv } from "@ttz/config";
 import type { Prisma, PrismaClient } from "@ttz/database";
-import { findMatchingAttempt, syncGuildRaidProgress } from "./raid-progress-sync";
+import { ensurePlans, findMatchingAttempt, syncGuildRaidProgress } from "./raid-progress-sync";
+
+describe("WCL encounter catalog synchronization", () => {
+  it("finds bosses globally by WCL ID and preserves a manually changed raid", async () => {
+    const movedBoss = { id: 19n, raid_id: 99n, wcl_id: 3379, name: "尼姆瑞莎·唤波者" };
+    const updates: Array<{ where: unknown; data: Record<string, unknown> }> = [];
+    const progressData: unknown[] = [];
+    const transaction = {
+      raids: {
+        findFirst: async ({ where }: { where: unknown }) => {
+          assert.deepEqual(where, { wclZoneId: 53 });
+          return { id: 1n };
+        },
+        update: async () => ({ id: 1n }),
+      },
+      bosses: {
+        findUnique: async ({ where }: { where: { wcl_id: number } }) => {
+          assert.deepEqual(where, { wcl_id: 3379 });
+          return movedBoss;
+        },
+        update: async (args: { where: unknown; data: Record<string, unknown> }) => {
+          updates.push(args);
+          return { ...movedBoss, ...args.data };
+        },
+        create: async () => assert.fail("existing WCL Boss should not be duplicated"),
+      },
+      raidProgressPlan: {
+        upsert: async ({ create }: { create: { raidId: bigint; difficulty: number } }) => ({
+          id: BigInt(create.difficulty),
+        }),
+      },
+      raidBossProgress: {
+        createMany: async ({ data }: { data: unknown[] }) => {
+          progressData.push(...data);
+        },
+      },
+    };
+    const prisma = {
+      $transaction: async (operation: (tx: typeof transaction) => Promise<unknown>) => operation(transaction),
+    } as unknown as PrismaClient;
+
+    await ensurePlans(
+      prisma,
+      { id: 53, name: "烈毒之渊", encounters: [{ id: 3379, name: "尼姆瑞莎·唤波者" }] },
+      "season",
+    );
+
+    assert.deepEqual(updates, [
+      {
+        where: { id: 19n },
+        data: { name: "尼姆瑞莎·唤波者", order_index: 1, is_final: 1 },
+      },
+    ]);
+    assert.equal(
+      progressData.some((entry) => (entry as { bossId: bigint }).bossId === movedBoss.id),
+      true,
+    );
+  });
+});
 
 describe("raid progress backfill", () => {
   it("retries the historical window after a zero-report run and preserves an established watermark", async () => {

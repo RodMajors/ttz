@@ -30,7 +30,7 @@
 - **实施日期**：2026-12-15（开发环境）
 - **目标**：把“手工登记 COS key”的底图能力升级为可审核的 RaidPlan 目录预览与显式 COS 应用；为 Worker 增加独立 `ttz-positioning-map-sync` 队列及受保护的 Bull Board。
 - **数据库**：新增 migration `20261218110000_positioning_map_sync`。`positioning_map_sources` 保存管理员将 RaidPlan `path` 绑定到 TTZ 团本的配置；`positioning_map_assets` 保存可见目录地图、world/yards 元数据、匹配状态和来源 URL；`positioning_map_sync_runs` 保存 PREVIEW/APPLY 运行审计。`positioning_map_versions` 增加可空 `asset_id`、来源 URL 和原图 SHA-256，历史手工地图保持兼容。未修改已应用 migration，未删除既有站位 Board 或地图版本。
-- **匹配规则**：Worker 不按名字或列表序号猜测 Boss。它要求 TTZ raid 已有 `RaidGameInstanceMapping`，再用 RaidPlan `boss.encounter` 匹配 `GameEncounter.dungeonEncounterId`，并校验 `journalInstanceId` 与团本一致；无法唯一匹配的候选保留为 `UNMATCHED`，不会自动上传。
+- **匹配规则**：Worker 不按名字或列表序号猜测 Boss。它要求 TTZ raid 已设置 `journal_instance_id`，再用 RaidPlan `boss.encounter` 匹配 `GameEncounter.dungeonEncounterId`，并校验 `journalInstanceId` 与团本一致；无法唯一匹配的候选保留为 `UNMATCHED`，不会自动上传。
 - **Worker**：新增 `apps/worker/src/positioning-map-sync.ts`。PREVIEW 从 `RAIDPLAN_CATALOG_URL` 读取目录，忽略上游 `hidden` 旧图，生成/更新候选并标记过期资产；APPLY 只接受管理员选中的已匹配候选，限制下载域名为 `RAIDPLAN_CDN_BASE_URL`、禁止重定向、校验 JPEG/PNG/WebP 签名、尺寸（64–8192）和 25 MiB 上限，计算 SHA-256 后将原图写入 `positioning/maps/raidplan/...`，重复内容复用既有版本，不覆盖旧版本。
 - **API**：新增 `/api/positioning/map-sync` 管理接口：来源配置、目录预览、候选详情、显式应用和 BullMQ 状态查询；只有管理员可调用。预览和应用均通过队列异步执行，前端不直接访问 COS 密钥。
 - **Web**：团本目录增加“站位底图管理”入口及 `/dashboard/raids/maps` 页面。页面可绑定 RaidPlan path、刷新目录、查看 Boss/机位/校准数据与匹配状态，选择已匹配候选后显式应用上传。

@@ -18,9 +18,7 @@ type RaidPlanRaid = { path?: string; cdnId?: string; bosses?: RaidPlanBoss[] };
 type RaidPlanResponse = { raids?: RaidPlanRaid[] };
 type LocalBossEncounterMapping = {
   id: bigint;
-  gameDataMapping: {
-    encounter: { dungeonEncounterId: number | null; journalInstanceId: number | null };
-  } | null;
+  journalEncounter: { dungeonEncounterId: number | null; journalInstanceId: number | null } | null;
 };
 
 /** 只按当前团本 JournalInstance 内唯一的 WCL DungeonEncounterID 匹配，歧义 fail closed。 */
@@ -31,7 +29,7 @@ export function mapBossIdsByDungeonEncounter(
   const candidates = new Map<number, bigint[]>();
   if (expectedJournalInstanceId === null) return new Map<number, bigint>();
   for (const boss of bosses) {
-    const encounter = boss.gameDataMapping?.encounter;
+    const encounter = boss.journalEncounter;
     if (
       encounter?.dungeonEncounterId === null ||
       encounter?.dungeonEncounterId === undefined ||
@@ -92,9 +90,9 @@ async function previewMaps(
     where: { raidId: sourceId },
     include: {
       raid: {
-        include: {
-          gameInstanceMapping: true,
-          bosses: { include: { gameDataMapping: { include: { encounter: true } } } },
+        select: {
+          journalInstanceId: true,
+          bosses: { include: { journalEncounter: true } },
         },
       },
     },
@@ -103,7 +101,7 @@ async function previewMaps(
   const catalog = await fetchCatalog(source.sourcePath);
   const remoteRaid = catalog.raids?.find((raid) => raid.path === source.sourcePath);
   if (!remoteRaid) throw new Error(`RaidPlan 目录中不存在 ${source.sourcePath}`);
-  const expectedInstance = source.raid.gameInstanceMapping?.journalInstanceId;
+  const expectedInstance = source.raid.journalInstanceId;
   const localBossByEncounter = mapBossIdsByDungeonEncounter(source.raid.bosses, expectedInstance ?? null);
   const seenKeys: string[] = [];
   let matched = 0;
@@ -140,7 +138,7 @@ async function previewMaps(
         },
         update: {
           bossId,
-          name: map.name,
+          // Keep manual Chinese labels on existing candidates across later RaidPlan previews.
           sourceUrl,
           yards: map.yards ?? null,
           worldMapId: map.world?.mapId ?? null,

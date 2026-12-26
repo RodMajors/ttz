@@ -62,7 +62,7 @@ pnpm --filter @ttz/database wowdata:plan -- --input 12.1.71401 --output C:/temp/
 
 ## Raid / Boss 映射
 
-`raid_game_instance_mappings` 与 `boss_game_data_mappings` 是唯一映射来源，具有外键和唯一约束；不在 `raids`、`bosses` 表重复保存映射列，也不将映射复制进导入 bundle。首次导入游戏 Journal 数据后，根据预检/计划中的副本与遭遇战 ID，人工审核并在数据库中维护映射。Raid 到 JournalInstance 的映射用于确定团本归属；Boss 到 JournalEncounter 的映射应同时满足其 TTZ raid 所映射的 instance，并匹配 Boss 的 WCL DungeonEncounterID。不要仅靠名字自动写入映射。
+`raids.journal_instance_id` 与 `bosses.journal_encounter_id` 是可空唯一外键，直接关联 JournalInstance 和 JournalEncounter。首次导入游戏 Journal 数据后，根据预检/计划中的副本与遭遇战 ID，人工审核并维护这两个字段。Boss 到 JournalEncounter 的映射应匹配 Boss 的 WCL DungeonEncounterID；人工选择时也应核对其所在副本。不要仅靠名字自动写入映射。
 
 可以用以下只读 SQL 列出候选，再人工确认 ID 后分别写入两张映射表：
 
@@ -78,15 +78,14 @@ SELECT b.id AS boss_id, b.name AS boss_name, b.wcl_id,
        e.journal_encounter_id, e.name AS journal_encounter_name,
        e.journal_instance_id
 FROM bosses AS b
-JOIN raid_game_instance_mappings AS rim ON rim.raid_id = b.raid_id
 JOIN game_encounters AS e
-  ON e.journal_instance_id = rim.journal_instance_id
- AND e.dungeon_encounter_id = b.wcl_id
+  ON e.dungeon_encounter_id = b.wcl_id
+ AND e.journal_instance_id = (SELECT r.journal_instance_id FROM raids AS r WHERE r.id = b.raid_id)
 WHERE b.raid_id = <TTZ_RAID_ID>
 ORDER BY b.order_index;
 ```
 
-人工审定后，把实际 ID 插入 `raid_game_instance_mappings(raid_id, journal_instance_id, mapping_source)` 和 `boss_game_data_mappings(boss_id, journal_encounter_id, mapping_source)`；建议 `mapping_source='MANUAL'`。不要对候选查询结果未经审核直接批量写入。
+人工审定后，分别更新 `raids.journal_instance_id` 和 `bosses.journal_encounter_id`。不要对候选查询结果未经审核直接批量写入。WCL Boss 同步按全局 `bosses.wcl_id` 识别已有行，后续同步保留管理员设置的 `raid_id`。
 
 ## 首次 apply 前的安全检查
 
@@ -96,6 +95,6 @@ Apply 目前仅允许显式对本机 loopback MySQL 的 `ttz` 数据库运行，
 pnpm --filter @ttz/database wowdata:apply -- --input 12.1.71401 --plan-input C:/temp/wowdata-import-plan.json --apply --reconcile-full-build --expected-database ttz --confirm-plan-sha256 <审核计划输出的hash>
 ```
 
-当数据库已有 current dataset 时，还必须通过 `--retain-current-build <旧build>` 提供对应归档 bundle，以核对之前导入的源文件 hash。Apply 在单一数据库事务中暂存、校验、upsert 与受保护的 stale reconcile；失败时回滚。它不调用 COS，也不自动修改 Raid/Boss 映射。不要将本地导入命令用于生产环境。
+当数据库已有 current dataset 时，还必须通过 `--retain-current-build <旧build>` 提供对应归档 bundle，以核对之前导入的源文件 hash。若当前数据与本次导入使用同一份 build/locale bundle，`--retain-current-build` 可与 `--input` 使用相同 build。相同 manifest 只有在导入行投影 hash 也相同时才会作为重复导入拦截，因此数据库结构或投影逻辑更新后可用同一份源 bundle 重新导入。Apply 在单一数据库事务中暂存、校验、upsert 与受保护的 stale reconcile；失败时回滚。它不调用 COS，也不自动修改 Raid/Boss 映射。不要将本地导入命令用于生产环境。
 
 Apply 会向终端输出当前阶段、已用时间和批次行数；最终 JSON 的 `applied: true` 才表示事务已经提交。从另一个数据库连接查询时，提交前看不到本次导入的数据。如果取消导入，请确认上一条 MySQL 导入连接已退出或回滚已完成，再启动新的 apply，不要同时运行两个导入。

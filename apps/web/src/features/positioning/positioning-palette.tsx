@@ -405,9 +405,15 @@ export function PositioningPalette({
                 {creatures.map((creature) =>
                   asset(
                     creature.name,
-                    { kind: "CREATURE", creatureId: creature.id, name: creature.name, gifUrl: creature.gifUrl },
+                    {
+                      kind: "CREATURE",
+                      creatureId: creature.id,
+                      creatureSource: creature.source,
+                      name: creature.name,
+                      gifUrl: creature.gifUrl,
+                    },
                     creature.gifUrl,
-                    String(creature.id),
+                    `${creature.source}:${creature.id}`,
                   ),
                 )}
               </div>

@@ -24,6 +24,7 @@ import {
   Transformer,
 } from "react-konva";
 import { toast } from "sonner";
+import { Spinner } from "@/components/ui/spinner";
 import type { BrushSettings, Placement } from "./board-store";
 import { type Camera, clamp, fitCamera, logicalHeight, normalizePoint, type Point, screenToCanvas } from "./geometry";
 import { canPickTarget, type TargetMode, targetGuide } from "./positioning-target";
@@ -133,6 +134,7 @@ type Props = {
   document: PositioningDocument;
   mapUrl?: string | null;
   mapYards?: number | null;
+  mapLoading?: boolean;
   characters: Record<string, PositioningCharacterView>;
   classes: PositioningClass[];
   canEdit: boolean;
@@ -172,6 +174,7 @@ export default function PositioningCanvas({
   document,
   mapUrl,
   mapYards,
+  mapLoading = false,
   characters,
   classes,
   canEdit,
@@ -1114,7 +1117,7 @@ export default function PositioningCanvas({
             </Layer>
           ) : null}
         </Stage>
-        <CreatureGifOverlay scene={scene} camera={camera} width={width} />
+        <CreatureAnimationOverlay scene={scene} camera={camera} width={width} />
         {editingText &&
           (() => {
             const textState = document.frames[0].states.find(({ entityId }) => entityId === editingText.id);
@@ -1154,6 +1157,15 @@ export default function PositioningCanvas({
         <p role="status" className="absolute top-3 left-3 rounded bg-slate-900 px-2 py-1 text-xs text-white">
           底图加载失败，仍可使用网格
         </p>
+      ) : null}
+      {mapLoading || (mapUrl && map === undefined) ? (
+        <div
+          className="absolute inset-0 z-30 grid place-items-center bg-slate-950"
+          role="status"
+          aria-label="加载站位底图"
+        >
+          <Spinner className="text-white" />
+        </div>
       ) : null}
     </div>
   );
@@ -1387,7 +1399,8 @@ function ShapeHandles({
   );
 }
 
-function CreatureGifOverlay({
+/** Canvas 不直接解码动画图片，使用与画布同步定位的 DOM 图片层保持 GIF、WebP 和 APNG 播放。 */
+function CreatureAnimationOverlay({
   scene,
   camera,
   width,
@@ -1402,7 +1415,7 @@ function CreatureGifOverlay({
         if (entity.kind !== "CREATURE" || !entity.gifUrl || state.hidden) return null;
         const size = entity.settings;
         return (
-          <AnimatedGifImage
+          <AnimatedCreatureImage
             key={entity.id}
             src={entity.gifUrl}
             alt=""
@@ -1434,8 +1447,8 @@ function CreatureGifOverlay({
   );
 }
 
-/** 保持浏览器原生 GIF 播放，不经过 Next 图片优化。 */
-function AnimatedGifImage(props: ImgHTMLAttributes<HTMLImageElement>) {
+/** 保持浏览器原生动画播放，不经过 Next 图片优化。 */
+function AnimatedCreatureImage(props: ImgHTMLAttributes<HTMLImageElement>) {
   return createElement("img", props);
 }
 

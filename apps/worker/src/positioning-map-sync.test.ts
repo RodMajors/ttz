@@ -6,8 +6,8 @@ describe("RaidPlan Boss encounter matching", () => {
   it("maps the published RaidPlan encounter values to Vashnik and Lost Explorer by ID", () => {
     const result = mapBossIdsByDungeonEncounter(
       [
-        { id: 3n, gameDataMapping: { encounter: { dungeonEncounterId: 3455, journalInstanceId: 1320 } } },
-        { id: 4n, gameDataMapping: { encounter: { dungeonEncounterId: 3497, journalInstanceId: 1320 } } },
+        { id: 3n, journalEncounter: { dungeonEncounterId: 3455, journalInstanceId: 1320 } },
+        { id: 4n, journalEncounter: { dungeonEncounterId: 3497, journalInstanceId: 1320 } },
       ],
       1320,
     );
@@ -18,9 +18,9 @@ describe("RaidPlan Boss encounter matching", () => {
   it("matches unique DungeonEncounterID values only inside the configured JournalInstance", () => {
     const result = mapBossIdsByDungeonEncounter(
       [
-        { id: 3n, gameDataMapping: { encounter: { dungeonEncounterId: 3497, journalInstanceId: 1320 } } },
-        { id: 4n, gameDataMapping: { encounter: { dungeonEncounterId: 3455, journalInstanceId: 1320 } } },
-        { id: 5n, gameDataMapping: { encounter: { dungeonEncounterId: 3497, journalInstanceId: 1400 } } },
+        { id: 3n, journalEncounter: { dungeonEncounterId: 3497, journalInstanceId: 1320 } },
+        { id: 4n, journalEncounter: { dungeonEncounterId: 3455, journalInstanceId: 1320 } },
+        { id: 5n, journalEncounter: { dungeonEncounterId: 3497, journalInstanceId: 1400 } },
       ],
       1320,
     );
@@ -32,8 +32,8 @@ describe("RaidPlan Boss encounter matching", () => {
   it("does not guess when local mappings contain duplicate DungeonEncounterID values", () => {
     const result = mapBossIdsByDungeonEncounter(
       [
-        { id: 3n, gameDataMapping: { encounter: { dungeonEncounterId: 3497, journalInstanceId: 1320 } } },
-        { id: 4n, gameDataMapping: { encounter: { dungeonEncounterId: 3497, journalInstanceId: 1320 } } },
+        { id: 3n, journalEncounter: { dungeonEncounterId: 3497, journalInstanceId: 1320 } },
+        { id: 4n, journalEncounter: { dungeonEncounterId: 3497, journalInstanceId: 1320 } },
       ],
       1320,
     );
@@ -42,7 +42,7 @@ describe("RaidPlan Boss encounter matching", () => {
 
   it("fails closed until a raid has an explicit JournalInstance mapping", () => {
     const result = mapBossIdsByDungeonEncounter(
-      [{ id: 3n, gameDataMapping: { encounter: { dungeonEncounterId: 3497, journalInstanceId: 1320 } } }],
+      [{ id: 3n, journalEncounter: { dungeonEncounterId: 3497, journalInstanceId: 1320 } }],
       null,
     );
     assert.equal(result.size, 0);

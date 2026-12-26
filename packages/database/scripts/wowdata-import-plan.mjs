@@ -153,21 +153,12 @@ export function buildWowDataImportPlan({
     });
   }
 
-  for (const modelId of referencedModelIds) {
-    const row = creatureModelRows.get(modelId);
-    if (!row) continue;
-    rows.creatureModels.push({
-      modelId: Number(modelId),
-      modelFileDataId: numberOrNull(row.FileDataID, true),
-      modelScale: numberOrNull(row.ModelScale),
-      collisionWidth: numberOrNull(row.CollisionWidth),
-      collisionHeight: numberOrNull(row.CollisionHeight),
-      sourceBuild: build,
-    });
-  }
-
   for (const row of datasets["journalencountersection.csv"]?.rows ?? []) {
     const iconFileDataId = numberOrNull(row.IconFileDataID, true);
+    const iconCreatureDisplayInfoId = toNullableId(row.IconCreatureDisplayInfoID, true);
+    const display = iconCreatureDisplayInfoId == null ? null : displayInfos.get(iconCreatureDisplayInfoId);
+    const modelId = display ? toNullableId(display.ModelID, true) : null;
+    if (modelId != null) referencedModelIds.add(modelId);
     const spellId = numberOrNull(row.SpellID, true);
     rows.encounterSections.push({
       journalEncounterSectionId: Number(row.ID),
@@ -179,9 +170,13 @@ export function buildWowDataImportPlan({
       sourceType: Number(row.Type),
       title: nullableText(row.Title_lang),
       bodyText: nullableText(row.BodyText_lang),
+      iconCreatureDisplayInfoId: iconCreatureDisplayInfoId == null ? null : Number(iconCreatureDisplayInfoId),
+      modelId: modelId == null ? null : Number(modelId),
+      uiModelSceneId: numberOrNull(row.UiModelSceneID, true),
       spellId: spellId === 0 ? null : spellId,
       iconFileDataId,
       iconAssetKey: assetKey(iconFileDataId),
+      gifAssetKey: null,
       difficultyMask: signedBigIntOrNull(
         row.DifficultyMask,
         `JournalEncounterSection ${row.ID}.DifficultyMask`,
@@ -189,6 +184,19 @@ export function buildWowDataImportPlan({
       ),
       sourceBuild: build,
       locale,
+    });
+  }
+
+  for (const modelId of referencedModelIds) {
+    const row = creatureModelRows.get(modelId);
+    if (!row) continue;
+    rows.creatureModels.push({
+      modelId: Number(modelId),
+      modelFileDataId: numberOrNull(row.FileDataID, true),
+      modelScale: numberOrNull(row.ModelScale),
+      collisionWidth: numberOrNull(row.CollisionWidth),
+      collisionHeight: numberOrNull(row.CollisionHeight),
+      sourceBuild: build,
     });
   }
 
@@ -405,6 +413,9 @@ function validateProjectedRows(rows, errors) {
       ["nextSiblingSectionId", 32],
       ["orderIndex", 16],
       ["sourceType", 8],
+      ["iconCreatureDisplayInfoId", 32],
+      ["modelId", 32],
+      ["uiModelSceneId", 32],
       ["spellId", 32],
       ["iconFileDataId", 32],
     ],
@@ -486,7 +497,7 @@ function validateProjectedRows(rows, errors) {
   }
   for (const [table, fields] of [
     ["journalInstances", ["backgroundAssetKey"]],
-    ["encounterSections", ["iconAssetKey"]],
+    ["encounterSections", ["iconAssetKey", "gifAssetKey"]],
     ["encounterCreatures", ["gifAssetKey"]],
     ["spells", ["iconAssetKey"]],
     ["spellVariants", ["iconAssetKey"]],
