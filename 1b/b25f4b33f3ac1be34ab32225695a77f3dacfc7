@@ -1,0 +1,67 @@
+apps/api/src/activities/__tests__/activity-detail.test.ts
+  s_d0b0c16abfe273::t_fc1f062d8c3120 111-112
+apps/api/src/activities/__tests__/signup-decision-race.test.ts
+  s_d0b0c16abfe273::t_6a8bd987199ebb 25,33,49,52,71
+apps/api/src/activities/controller/activities.controller.ts
+  s_d0b0c16abfe273::t_ba71a0e1293b14 28,162,165-166,192-193,208-221
+apps/api/src/activities/__tests__/signup-policy.test.ts
+  s_d0b0c16abfe273::t_0523a64715e73a 2-7,33-60
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_d55b7b8c7cf2a9 126-129,262-264,705-707,709,712-728,733-755,757-759,768,774
+apps/api/src/activities/__tests__/roster-privacy.test.ts
+  s_d0b0c16abfe273::t_3ec5e17fdbe988 14-15
+apps/web/src/app/(main)/dashboard/activities/[id]/_components/activity-tactics.tsx
+  s_d0b0c16abfe273::t_df93c74440ccce 85-86,156,302
+apps/web/src/app/(main)/dashboard/activities/[id]/_components/positioning-board.tsx
+  s_d0b0c16abfe273::t_6edc174dd3369f 144
+apps/api/src/raid-progress/activity-tactics.ts
+  s_d0b0c16abfe273::t_896a0a489ffcb5 57,63,84
+packages/database/prisma/schema.prisma
+  s_d0b0c16abfe273::t_697d7afe0904d6 31,377-379,396,398,419-437
+packages/database/prisma/migrations/20261203110000_activity_signup_intents_and_history/migration.sql
+  s_d0b0c16abfe273::t_c6ccabbe0c60cf 1-40
+apps/api/src/activities/__tests__/activities.openapi.test.ts
+  s_d0b0c16abfe273::t_ae37542a845456 33,48,66
+apps/api/src/activities/activity.constants.ts
+  s_d0b0c16abfe273::t_92a766dc1449d0 1,16,18-20
+apps/web/src/app/(main)/dashboard/activities/[id]/activity-detail-screen.tsx
+  h_1dc22111645538 18,101,133,510,932,934-935,937-945,948-993,996-1036,1038-1039,1045-1047,1051-1053,1056,1064,1073,1081-1088,1095,1102-1103,1105,1107-1111,1116-1132,1168,1174,1177-1178,1195-1203,1207-1210,1218,1228,1232,1267-1268,1295,1298,1301-1303,1309,1312,1476,1510-1512,1531,1540-1541,1553,1558-1560,1565-1574,1579,1589-1600,1602-1605,1607-1613,1616,1627
+  s_d0b0c16abfe273::t_7235a08699f34d 79,135-141,1037,1089-1093,1106,1112,1133-1167,1169-1173,1175-1176,1179-1194,1204-1206,1224-1227,1229-1230,1297,1299-1300,1304,1341,1542,1580-1588,1601
+apps/api/src/activities/__tests__/signup-race.test.ts
+  s_d0b0c16abfe273::t_d3922ea7ce14b4 18-22
+apps/web/src/app/(main)/dashboard/activities/[id]/_components/strategy-team-workspace.tsx
+  s_d0b0c16abfe273::t_374e88c628f915 20-22,41-44,265,269-270,365-367,374,379,388
+apps/api/src/activities/service/activities.service.ts
+  s_d0b0c16abfe273::t_9e0b046762b2ab 12,24,40,42,46-51,280-281,645,672,675-676,678-679,684-706,718,724,743-746,748,751-756,765,773-776,778,783-794,821,825-847,849,856,860,884-899,903-905,908-909,912-930,937-982,1004-1007,1017-1029,1253,1271-1273,1295-1297,1492,1498-1502,1504-1538,1540-1567,1569,1571-1572,1574-1575,1578-1593,1636-1710,1734,1745-1747,1788-1790,1793-1794
+apps/api/src/activities/service/signup-policy.ts
+  s_d0b0c16abfe273::t_97162982767345 1-29
+apps/api/src/activities/__tests__/signup-history.test.ts
+  h_1dc22111645538 1-46
+apps/api/src/activities/__tests__/activity-rules.test.ts
+  s_d0b0c16abfe273::t_4f736d9bc0c4f7 11-20
+apps/web/src/app/(main)/dashboard/_components/character-picker.tsx
+  s_d0b0c16abfe273::t_4fcaa188ba43e4 47,76-79
+apps/api/src/activities/__tests__/activity-bulk-confirm.test.ts
+  s_d0b0c16abfe273::t_4252c45607e6d0 10-14,28-32,50-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1bb25f4b33f3ac1be34ab32225695a77f3dacfc7",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "unknown"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}

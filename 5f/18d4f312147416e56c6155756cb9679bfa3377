@@ -1,0 +1,94 @@
+packages/warcraft-logs/src/index.ts
+  s_d0b0c16abfe273::t_e7c2dd96869a12 19
+  s_d0b0c16abfe273::t_c58aabb26b84f6 20
+  s_d0b0c16abfe273::t_59aa397a044deb 611
+apps/api/src/attendance/attendance.service.test.ts
+  s_d0b0c16abfe273::t_8c7983f1b34b6e 143-145,151,163-164,175-190
+  s_d0b0c16abfe273::t_863a6770519628 77-83,122-128,141,154-156,158-159,161-162,165,194,200
+  s_d0b0c16abfe273::t_6d817e6331bf12 113
+  s_d0b0c16abfe273::t_ec368e2aaa5f75 1
+  s_d0b0c16abfe273::t_6099528842ee3e 84-85
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_eb93ed9c300074 877
+packages/warcraft-logs/src/index.test.ts
+  s_d0b0c16abfe273::t_66e29cf3cad54c 18-28,41-42
+apps/web/src/app/(main)/dashboard/attendance/page.tsx
+  s_d0b0c16abfe273::t_4da3d6f9d9eb93 11
+apps/web/src/app/(main)/dashboard/default/dashboard-overview.tsx
+  s_d0b0c16abfe273::t_fcac30a28ef0f5 78-85
+  s_d0b0c16abfe273::t_a21fc133880847 49,195-197
+  s_d0b0c16abfe273::t_e332d3a8305f7a 194,198
+  s_d0b0c16abfe273::t_71ea106e59ba19 3,10-11,43-48,50-54,68,87,101-122,146-148,193,201-224,266-267
+  s_d0b0c16abfe273::t_a2c065ea8c42cc 225
+  s_d0b0c16abfe273::t_8c296f2974320c 268
+packages/database/prisma/migrations/20261207110000_wcl_attendance_plan_difficulty/migration.sql
+  s_d0b0c16abfe273::t_1776092ccaab4e 5
+  s_d0b0c16abfe273::t_70e4e081e64d7d 10-12
+  s_d0b0c16abfe273::t_28dfd66eb798ff 1-4,6-9
+apps/api/src/attendance/attendance.service.ts
+  s_d0b0c16abfe273::t_1631c443cffb4f 66,105-109
+  s_d0b0c16abfe273::t_ec045a148f442a 14,17-18,22,48-49,60,70-73,114-118,162
+  s_d0b0c16abfe273::t_fc968d41408ce3 21
+apps/worker/src/activity-maintenance.test.ts
+  s_d0b0c16abfe273::t_b59c8fe670d798 73
+  s_d0b0c16abfe273::t_45abb2f7eecf1b 65-67,74-75
+  s_d0b0c16abfe273::t_385d57a1271b8b 6,30,54-58,68-72,76-82,173-190,208
+  s_d0b0c16abfe273::t_ebfb032d63a363 46-49,84-87
+  s_d0b0c16abfe273::t_12d74accc0d1a5 28-29,31-32,42-45,50-51,53,59-64,83,88-90,98-101,120,142-148,172,191,201-207
+  s_d0b0c16abfe273::t_a2c065ea8c42cc 33-41
+  s_d0b0c16abfe273::t_a283aea1569a9c 52
+apps/web/src/app/(main)/dashboard/attendance/[id]/attendance-detail-screen.tsx
+  s_d0b0c16abfe273::t_09bc0a96bfd062 94
+README.md
+  s_d0b0c16abfe273::t_c69931cb0e3ca4 94
+  s_d0b0c16abfe273::t_2fd88c52376a76 74-93,95-97
+apps/web/src/components/data-table.tsx
+  s_d0b0c16abfe273::t_227a5113ef22aa 296
+apps/worker/src/activity-maintenance.ts
+  s_d0b0c16abfe273::t_44e108b618a654 21,39-40,43,45-46,48-49,346-347
+  s_d0b0c16abfe273::t_b641bb9c5d4976 42,47
+  s_d0b0c16abfe273::t_cfb5167c686f5b 20,22-29,32-36,38,327-328
+  s_d0b0c16abfe273::t_2b20d7a49a4b30 44
+  s_d0b0c16abfe273::t_6df7379a074a3d 37,41
+  s_d0b0c16abfe273::t_a24c06d1c8df25 6,30-31,50-51,329-338
+apps/api/src/attendance/attendance.controller.ts
+  s_d0b0c16abfe273::t_7b1aeacf824c4b 1
+  s_d0b0c16abfe273::t_a2c065ea8c42cc 43-48
+  s_d0b0c16abfe273::t_77c9f6176cedc1 49
+  s_d0b0c16abfe273::t_f1941995f33c85 40
+  s_d0b0c16abfe273::t_7baff57876e17b 21
+packages/database/prisma/schema.prisma
+  s_d0b0c16abfe273::t_f0a7a2e48133a2 1025
+apps/api/src/common/api-openapi.test.ts
+  s_d0b0c16abfe273::t_a8ffd794712cca 78,116-117,122
+apps/web/src/app/(main)/dashboard/attendance/_components/attendance-screen.tsx
+  s_d0b0c16abfe273::t_c133e6630539af 19,172-173,176,178-179,181-182,185-186,255
+  s_d0b0c16abfe273::t_935e94b148947f 183-184
+  s_d0b0c16abfe273::t_aeeaf1eee093b4 371-376
+  s_d0b0c16abfe273::t_a2c065ea8c42cc 120-121,270,272,278,365-370
+  s_d0b0c16abfe273::t_ee49b31cda3ac3 56,73-80
+  s_d0b0c16abfe273::t_804fe95d527b2f 174-175,177,180
+  s_d0b0c16abfe273::t_2b20d7a49a4b30 241-248,251-254,256-258,262-265,273-277,279-285,312-319,337-344
+  s_d0b0c16abfe273::t_bdbc8b0b78fff6 380,385-392
+  s_d0b0c16abfe273::t_de34ed156a4d2d 129-133,138-142
+  s_d0b0c16abfe273::t_b207f38baa6cda 35,100-102,114,127,136,169-171,187-188,215,225,228,261,266-268,271,292,297,320-329,331-335
+  s_d0b0c16abfe273::t_dff197413fe150 301-303,383
+  s_d0b0c16abfe273::t_8c21a8b2b85a68 193
+  s_d0b0c16abfe273::t_9e37ca2fde5086 11,31,38,58-60,63-65,69-70,81-95,98-99,104-108,167-168,199-200,233,291,298-299,364,377-379,381-382,384,393-394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5f18d4f312147416e56c6155756cb9679bfa3377",
+  "prompts": {},
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}

@@ -1,0 +1,74 @@
+packages/contracts/package.json
+  s_d0b0c16abfe273::t_e92dc1a89102cf 7-9
+apps/web/src/app/(main)/dashboard/raids/_components/encounter-description.tsx
+  s_d0b0c16abfe273::t_e92dc1a89102cf 6
+  s_d0b0c16abfe273::t_ec56ae6d7a39ad 105-108,165-173
+  s_d0b0c16abfe273::t_6b53af4346418d 157,175,319-327
+  s_d0b0c16abfe273::t_e7b310057919ed 146-147
+  s_d0b0c16abfe273::t_38ee48e04f83b6 93
+  s_d0b0c16abfe273::t_db4e8858fe2a63 8-9
+  s_d0b0c16abfe273::t_0773d251d42be1 36,39,43,46,49-57,65,69,88-92,94-104,109-120,140-142,190-198,218,222,245-253
+  s_d0b0c16abfe273::t_f8bb7e2a423e75 5,121-139
+  s_d0b0c16abfe273::t_24b763bc3d51d4 7
+  s_d0b0c16abfe273::t_a3cd0c1ed84747 328-329
+apps/api/src/tactics/tactics.service.ts
+  s_d0b0c16abfe273::t_4cdff09e0dd330 1184,1247,1250
+  s_d0b0c16abfe273::t_e5d25298ff09b4 1231-1246,1248,1251-1279,1299-1308
+  s_d0b0c16abfe273::t_1dce70cb2b44d8 1249
+  s_d0b0c16abfe273::t_d3d325aad18b44 1415-1424
+  s_d0b0c16abfe273::t_ec56ae6d7a39ad 1280-1298
+  s_d0b0c16abfe273::t_f5f6c2be95935f 1188
+  s_d0b0c16abfe273::t_e8c90882d97c49 11
+  s_d0b0c16abfe273::t_8ef3f635d6f8b0 1195
+  s_d0b0c16abfe273::t_c86fc35e1cc7ad 1219
+apps/api/src/tactics/__tests__/tactics.service.test.ts
+  s_d0b0c16abfe273::t_6446235bb13356 209
+  s_d0b0c16abfe273::t_844227bbd2084c 221,227-259
+  s_d0b0c16abfe273::t_2ba75a14fb1376 273-329
+packages/contracts/src/mechanic-tree.ts
+  s_d0b0c16abfe273::t_06fa21af4eacef 55
+  s_d0b0c16abfe273::t_f3de66d89870ce 2-5,12,15,20,33,37,42-54,56-65,68,73-75,89-93,95-97,99,101-128,130-137,139-142
+  s_d0b0c16abfe273::t_c9dcbf4cd90922 9
+  s_d0b0c16abfe273::t_3fc12a468c5f84 6,129
+  s_d0b0c16abfe273::t_e92dc1a89102cf 1,7
+apps/web/src/app/(main)/dashboard/raids/_components/encounter-mechanic-picker.tsx
+  s_d0b0c16abfe273::t_e92dc1a89102cf 11
+  s_d0b0c16abfe273::t_3fc12a468c5f84 10
+  s_d0b0c16abfe273::t_ec56ae6d7a39ad 58-61
+  s_d0b0c16abfe273::t_fa82c4fdb88af5 64-67,73-74
+  s_d0b0c16abfe273::t_f2bae75d73d09a 5-9
+  s_d0b0c16abfe273::t_803a2d696cf26a 12-13,50,62-63,75-76,171,184,217,227,285,289,292,307
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_e92dc1a89102cf 1511-1512
+  s_d0b0c16abfe273::t_be81959ae92fa6 1510
+  s_d0b0c16abfe273::t_ec56ae6d7a39ad 1483-1496
+  s_d0b0c16abfe273::t_787e4b77d4bc93 1482,1497-1509
+apps/api/src/tactics/__tests__/mechanic-tree.test.ts
+  s_d0b0c16abfe273::t_b1f591554ceace 5,8
+  s_d0b0c16abfe273::t_0b8100df71db14 134,162
+  s_d0b0c16abfe273::t_10838c52e9a757 15
+  s_d0b0c16abfe273::t_4bc9699165c996 164-165
+  s_d0b0c16abfe273::t_1cad2f36101b12 111-116,154-156
+  s_d0b0c16abfe273::t_054fdb88e5b0e2 2-4,9-14,16-93,97-110,117-133,135-153,157-161,163,166-169
+  s_d0b0c16abfe273::t_3fc12a468c5f84 6,94-96
+  s_d0b0c16abfe273::t_e92dc1a89102cf 1,7
+packages/contracts/src/mechanic-difficulty.ts
+  s_d0b0c16abfe273::t_3fc12a468c5f84 9,25,60-134
+  s_d0b0c16abfe273::t_6274ed805ede28 26-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "31fbba78d77142839ef0b4041f7d6e43b83ee612",
+  "prompts": {},
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}

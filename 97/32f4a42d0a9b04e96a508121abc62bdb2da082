@@ -1,0 +1,137 @@
+apps/api/src/activities/__tests__/activity-detail.test.ts
+  s_d0b0c16abfe273::t_d28d91d7cd0050 38-41,43-47
+  s_d0b0c16abfe273::t_5a3c380c328225 42
+  s_d0b0c16abfe273::t_09bbe285dae2ef 36-37,48-69
+  s_d0b0c16abfe273::t_a9ed7c83d75821 140
+apps/web/src/app/(main)/dashboard/_components/sidebar/nav-user.tsx
+  h_1dc22111645538 33-34,37-39,46-48,50
+  s_91209f3f10bb14::t_9ae1a1caaa1672 35-36,40-45
+apps/worker/src/activity-maintenance.test.ts
+  s_d0b0c16abfe273::t_0eeca3b76e1c50 300-301,308-309
+  s_d0b0c16abfe273::t_e6d9d0b7baffe9 302-305,315
+apps/api/src/warcraft-logs/wcl-reports.service.ts
+  s_d0b0c16abfe273::t_8ff6129dd0e4ed 86,112,115
+apps/web/src/app/(main)/dashboard/activities/[id]/activity-detail-screen.tsx
+  s_d0b0c16abfe273::t_ca0e0275bf85d7 1552
+  s_d0b0c16abfe273::t_82aa1fe8fe4ec6 138,1380,1447-1451,1454,1585,1588
+  s_d0b0c16abfe273::t_ad9f578f6026dc 1515-1516,1518-1523,1557,1570,1586-1587
+  s_d0b0c16abfe273::t_a4e3f82f26ad3d 103,137,1291,1294-1319,1356-1372
+  s_d0b0c16abfe273::t_79227d317011e5 154-185
+  s_d0b0c16abfe273::t_84b0e81f41ebc1 1388,1404,1406-1407,1445-1446,1452-1453,1455,1488-1498
+  s_d0b0c16abfe273::t_3846b95bab7994 1041
+  s_d0b0c16abfe273::t_6dc4b206006724 1320-1330
+  s_d0b0c16abfe273::t_e6d9d0b7baffe9 1048,1055
+  s_d0b0c16abfe273::t_d01c83fdd590bc 1381,1556
+  s_d0b0c16abfe273::t_fcf53a7693ab67 1589-1590
+apps/api/src/activities/__tests__/activity-list.test.ts
+  s_d0b0c16abfe273::t_598498ea9a5547 34
+apps/worker/src/activity-maintenance.ts
+  s_d0b0c16abfe273::t_9c66d482498c84 350
+  s_d0b0c16abfe273::t_111bf8e227dac8 2,358-360,362
+  s_d0b0c16abfe273::t_571a060ce076b2 58,75
+  s_d0b0c16abfe273::t_708c83ae0f993c 3
+apps/web/src/app/(main)/dashboard/activities/[id]/_components/final-roster-grid.tsx
+  s_d0b0c16abfe273::t_dac445b1b7b81e 37
+  s_d0b0c16abfe273::t_af8ca477b164cc 8,36,80,87
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_4575c9b19532b9 404
+  s_d0b0c16abfe273::t_9a61e6d4386405 829
+apps/web/src/app/(main)/dashboard/default/dashboard-overview.tsx
+  s_d0b0c16abfe273::t_9a61e6d4386405 4,6,18-19,21,39,104-132,135-153,212,214-221,247-254
+  s_d0b0c16abfe273::t_068758b0bc727b 133-134
+apps/api/src/activities/controller/activities.controller.ts
+  s_d0b0c16abfe273::t_708c83ae0f993c 155
+  s_d0b0c16abfe273::t_e6d9d0b7baffe9 153
+packages/database/prisma/migrations/20261208120000_remove_activity_attendance_toggle/migration.sql
+  s_d0b0c16abfe273::t_64e49ffc3f9c2f 1-6
+  s_d0b0c16abfe273::t_230906c27dcdb7 7
+apps/web/src/navigation/sidebar/sidebar-items.ts
+  h_1dc22111645538 54,58,70
+apps/web/src/app/(main)/dashboard/profile/profile-screen.tsx
+  s_d0b0c16abfe273::t_708a0599cfd36d 534
+  s_d0b0c16abfe273::t_708c83ae0f993c 456-460
+  s_d0b0c16abfe273::t_3887677394b69e 627-635
+  s_d0b0c16abfe273::t_85b98c09ee3156 327-329,399-403,565-568,587-589,650-655
+  s_d0b0c16abfe273::t_7556275354703e 439-455,461-470,472-502
+  s_d0b0c16abfe273::t_762dda2eb1ed0b 540,542-547,549-564,569-575,578-586,590-600,602-615
+  s_d0b0c16abfe273::t_a6aa1dcc4c2fdc 471
+  h_1dc22111645538 601
+  s_d0b0c16abfe273::t_6dc4b206006724 4,20
+  s_d0b0c16abfe273::t_d09d75c59c13f9 44,50,54
+  s_d0b0c16abfe273::t_2de3309295153b 195-196,207-212,252-253,292-326,330-398,404-438
+apps/api/src/attendance/attendance.service.ts
+  s_d0b0c16abfe273::t_9f88bcfb0795b4 187,191,219-223,380-384
+  s_d0b0c16abfe273::t_777a9e1f74f366 6
+  s_d0b0c16abfe273::t_6dc4b206006724 188-190
+  s_d0b0c16abfe273::t_9a61e6d4386405 29,227
+  s_d0b0c16abfe273::t_374cbb068c6813 385
+apps/api/src/members/members.service.test.ts
+  s_d0b0c16abfe273::t_522fba4f8452fe 61-62,81-84,91-92,110-137
+apps/api/src/attendance/attendance.service.test.ts
+  s_d0b0c16abfe273::t_9a61e6d4386405 46
+  s_d0b0c16abfe273::t_676fb6068d66d3 104,138,146
+apps/worker/src/main.ts
+  s_d0b0c16abfe273::t_646dca1502bf76 191
+  s_d0b0c16abfe273::t_708c83ae0f993c 6
+apps/web/src/app/(main)/dashboard/members/_components/members-screen.tsx
+  s_d0b0c16abfe273::t_7ada23f41618e6 290-330,338,342
+  s_d0b0c16abfe273::t_706456ec85694c 16
+  s_d0b0c16abfe273::t_5bd038d74da8ac 195-261,269-274
+  s_d0b0c16abfe273::t_addf18517329bc 4,30,34
+apps/api/src/warcraft-logs/wcl-binding.service.ts
+  s_d0b0c16abfe273::t_e9f86082768491 381-384,386,388-389
+  s_d0b0c16abfe273::t_cb8a40f9e4df70 107
+apps/web/src/app/(main)/dashboard/attendance/_components/attendance-screen.tsx
+  s_d0b0c16abfe273::t_435ba5b120ca60 11,13,18,258-262,272-274,341-344,347-354,356-367,369-373
+  s_d0b0c16abfe273::t_7095bc77a4f405 153-176,182
+  s_d0b0c16abfe273::t_9a61e6d4386405 14,120-123
+  s_d0b0c16abfe273::t_708c83ae0f993c 275-276,279,281,285,287-293,295-312,314-325,329,333-340,345-346
+  s_d0b0c16abfe273::t_3846b95bab7994 255-257,355,368
+  s_d0b0c16abfe273::t_1f01c3cbbaa6b8 249
+apps/api/src/members/members.controller.test.ts
+  s_d0b0c16abfe273::t_5549ca86c5984a 182-183
+apps/api/src/members/members.service.ts
+  s_d0b0c16abfe273::t_c12583e3f645e8 393-396
+  s_d0b0c16abfe273::t_5549ca86c5984a 387,390,397-398,438
+  s_d0b0c16abfe273::t_45a824f258a532 481,509,555-565
+  s_d0b0c16abfe273::t_73f3db92c26742 457-458,566
+apps/api/src/warcraft-logs/wcl-binding.service.test.ts
+  s_d0b0c16abfe273::t_68087b8707ab04 1,8-61
+apps/web/src/components/app-dialog.tsx
+  s_d0b0c16abfe273::t_702e0fb7ca25ec 8-26,31-38
+apps/api/src/activities/service/activities.service.ts
+  s_d0b0c16abfe273::t_e6d9d0b7baffe9 641
+  s_d0b0c16abfe273::t_b503366cb5b30b 240-247,251-267,271-292,337
+  s_d0b0c16abfe273::t_b55ef3752a7fec 94-98
+  s_d0b0c16abfe273::t_2f0e6c097fe143 668-670
+  s_d0b0c16abfe273::t_81efe00ce405f5 248-250,268-270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9732f4a42d0a9b04e96a508121abc62bdb2da082",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_91209f3f10bb14": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1ce5e-3ad5-7553-9333-b05a2d9c46fd",
+        "model": "unknown"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    },
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}

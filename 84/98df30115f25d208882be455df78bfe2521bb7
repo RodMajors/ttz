@@ -1,0 +1,22 @@
+packages/contracts/src/mechanic-tree.ts
+  s_d0b0c16abfe273::t_acf2f83a6947cb 6
+  s_d0b0c16abfe273::t_4079ca28b82058 7
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_acf2f83a6947cb 1511-1512
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8498df30115f25d208882be455df78bfe2521bb7",
+  "prompts": {},
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+apps/web/src/components/data-table.tsx
+  h_1dc22111645538 326
+apps/web/src/app/(main)/dashboard/_components/member-table.tsx
+  h_1dc22111645538 19,258,280,282,294-296,333,342
+  s_d0b0c16abfe273::t_7dee65c3375d62 278-279,281,283,334-341
+apps/web/src/app/(main)/dashboard/attendance/_components/attendance-screen.tsx
+  h_1dc22111645538 258-259,318,322,344-345,347,403
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c752331f873f92c0a6146ffb983975d8e7ff9ae8",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "unknown"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}

@@ -1,0 +1,85 @@
+packages/database/prisma/migrations/20261204200000_member_management_events/migration.sql
+  s_d0b0c16abfe273::t_44aef8696f838f 1-12
+  s_d0b0c16abfe273::t_5c3ac4792c303e 13
+apps/web/src/app/(main)/dashboard/members/_components/members-screen.tsx
+  s_d0b0c16abfe273::t_9f7e98b15f9c86 112-113
+  s_d0b0c16abfe273::t_249f35fa49ce7c 385-392
+  s_d0b0c16abfe273::t_cde34821f65710 17,43
+  s_d0b0c16abfe273::t_0b59d2ba3e8fd8 16
+  s_d0b0c16abfe273::t_ccd5141314793a 117-131,133-135
+  s_d0b0c16abfe273::t_fe293b6dc3a1f0 132,361,367,464-465
+  s_d0b0c16abfe273::t_91a55be47f8494 382-384,393-396
+apps/web/src/app/(main)/dashboard/_components/member-table.tsx
+  s_d0b0c16abfe273::t_e9d32219f52ebd 256
+  s_d0b0c16abfe273::t_159a0b4b48ab8c 251-255
+  s_d0b0c16abfe273::t_cde34821f65710 14
+  s_d0b0c16abfe273::t_622c5e7f46c197 5,30-31,39-40,46,67-68,79-89,113-138,228-242,247-250,257-275
+apps/api/src/members/members.controller.test.ts
+  s_d0b0c16abfe273::t_e75691eb0d1f27 181,200
+  s_d0b0c16abfe273::t_7da14199a2ed85 199,201
+  s_d0b0c16abfe273::t_14161335d8afdc 183
+apps/api/src/members/members.service.ts
+  s_d0b0c16abfe273::t_e5325d04715f5c 143-147
+  s_d0b0c16abfe273::t_aab3d77b5c5674 218-239,250,252-253,257-271,273-274,278-280,282-300,304-332,473,480,501,508
+  s_d0b0c16abfe273::t_3fcbbafceb2f4a 254-256
+  s_d0b0c16abfe273::t_4b8fb870c70ed7 129
+  s_d0b0c16abfe273::t_53c5d063fdf3be 463,474-479,492,502-507
+  s_d0b0c16abfe273::t_89cb108a2ff835 104-128,130-142,148-150,333
+  s_d0b0c16abfe273::t_565fa88144279c 334
+packages/database/prisma/schema.prisma
+  s_d0b0c16abfe273::t_40e2ad8ebad804 59-60,1140-1153
+  s_d0b0c16abfe273::t_730e56ac38b7ef 1154-1155
+apps/web/src/app/(main)/dashboard/members/[memberId]/public-member-profile-screen.tsx
+  s_d0b0c16abfe273::t_28679d9c3aa22e 24,485-487,492-506
+  s_d0b0c16abfe273::t_dd494facd30a89 386,393
+  s_d0b0c16abfe273::t_cde34821f65710 21,25,27-34,77-78
+  s_d0b0c16abfe273::t_50175dbc654429 3,36,46,428,488-491
+  s_d0b0c16abfe273::t_e5a260efa6b211 47,439-464
+  s_d0b0c16abfe273::t_4497d8c6a620fc 8-10,15-16,35,69-73,126-128,141-142,145-153,183-186,190-191,205-208,212-213,223-226,230-231,348-362,364-385,387-392,394-402
+  s_d0b0c16abfe273::t_06f6ba8999a3bb 6-7,13,17-18,22,48,74-76,79-80,82-125,143,178-182,187-189,200-204,210-211,218-222,228-229,249-295,325-339,437-438,465-466
+  s_d0b0c16abfe273::t_f15d380b91a41e 4-5,11-12,14,19-20,55,57-58,61,63-68,81,155,163,168,173-177,192-193,196-199,209,214-217,227,232-233,248,308-324,340-344
+  s_d0b0c16abfe273::t_f2554554638b89 129-140,363
+  s_d0b0c16abfe273::t_481247478d6ae7 144
+  s_d0b0c16abfe273::t_f051eaa5505100 296
+apps/api/src/members/members.controller.ts
+  s_d0b0c16abfe273::t_5a17142bb771ac 93-103
+  s_d0b0c16abfe273::t_6d386f2268b55c 41-42
+  s_d0b0c16abfe273::t_2f52f8810efad8 104,106-114,259,263
+  s_d0b0c16abfe273::t_3b9a1a38c83482 105
+apps/api/src/members/characters.service.ts
+  s_d0b0c16abfe273::t_7bb42997f05a76 164-184
+apps/web/src/components/data-table.tsx
+  s_d0b0c16abfe273::t_20484bbbf6264b 43-44,71,100,165,169
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_b65ed6354ccd27 258
+  s_d0b0c16abfe273::t_0b1d5ff7452d93 261-278
+  s_d0b0c16abfe273::t_40559776fbac6d 252-257,259-260
+apps/api/src/members/members.service.test.ts
+  s_d0b0c16abfe273::t_ec864b3e3611b2 13,30,37,51,61,72
+  s_d0b0c16abfe273::t_a4b80f1d72ef9f 15,29,31,39,50,53-60,62-71,73-83
+  s_d0b0c16abfe273::t_287d8f0704b1dc 52,84-110,115-119,125-134
+  s_d0b0c16abfe273::t_df32153c6a2895 111-114,120-124
+apps/web/src/app/(main)/dashboard/default/dashboard-overview.tsx
+  s_d0b0c16abfe273::t_b482db7a182c97 8,35-38,59,70,203-204
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0c0f41dd61ebf4a63248561473fc23ce672850a8",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}

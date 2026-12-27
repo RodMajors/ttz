@@ -1,0 +1,33 @@
+apps/web/src/app/(main)/dashboard/raids/raid-directory-screen.tsx
+  s_d0b0c16abfe273::t_698f24accd0fbb 1-113
+apps/web/src/app/(main)/dashboard/raids/page.tsx
+  s_d0b0c16abfe273::t_1a4c4d15dea828 2,4,7
+apps/web/src/app/(main)/dashboard/raids/tactical-strategy-management-screen.tsx
+  s_d0b0c16abfe273::t_b470d64ee0ef6f 59,122-123,127-140,207,216-224,313-321,323-369,371,373-412
+  s_d0b0c16abfe273::t_0383d46d99208c 20-21,66,68,121,143-154,159,170
+  s_d0b0c16abfe273::t_5e4860449384f9 107-120
+  s_d0b0c16abfe273::t_e33f11d977bf03 370
+  s_d0b0c16abfe273::t_c5f8872aa4dcfe 372
+apps/web/src/app/(main)/dashboard/raids/[raidId]/strategies/[strategyId]/page.tsx
+  s_d0b0c16abfe273::t_0796b248c600e9 1-13
+apps/web/src/app/(main)/dashboard/raids/[raidId]/strategies/page.tsx
+  s_d0b0c16abfe273::t_af2f73c1b156e9 1-9
+apps/web/src/navigation/sidebar/sidebar-items.ts
+  s_d0b0c16abfe273::t_b9a0a988720adf 58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "529839750099331e91ccf4311e6cbe85c9a550be",
+  "prompts": {},
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
