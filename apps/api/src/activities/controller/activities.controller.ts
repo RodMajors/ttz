@@ -31,6 +31,7 @@ import {
   type CreateActivityInput,
   createActivitySchema,
   idSchema,
+  mythicPlusDungeonCatalogSchema,
   type RosterUpdateInput,
   rosterUpdateSchema,
   type SignupDecisionInput,
@@ -85,6 +86,14 @@ export class ActivitiesController {
   @apiSuccessResponse(200, toOpenApiSchema(activityListSchema), "活动分页结果")
   list(@CurrentUser() user: AuthUser, @Query(new ZodValidationPipe(activityListQuerySchema)) query: ActivityListQuery) {
     return this.activities.list(user, query);
+  }
+
+  /** 返回当前赛季可用于大秘境活动的地下城列表。 */
+  @Get("mythic-plus/dungeons")
+  @ApiOperation({ summary: "获取当前赛季大秘境地下城" })
+  @apiSuccessResponse(200, toOpenApiSchema(mythicPlusDungeonCatalogSchema), "当前赛季可选地下城")
+  mythicPlusDungeons() {
+    return this.activities.listCurrentMythicPlusDungeons();
   }
 
   /** 获取活动详情；返回当前用户可见的报名、名单和本场战术快照。 */

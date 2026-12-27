@@ -114,17 +114,25 @@ export function DashboardOverview() {
     },
     {
       id: "raid",
-      accessorFn: (activity) => activity.raidName ?? "",
-      header: "团本",
-      cell: ({ row }) =>
-        row.original.raidName ? (
+      accessorFn: (activity) => activity.raidName ?? activity.dungeonName ?? "",
+      header: "副本",
+      cell: ({ row }) => {
+        const activity = row.original;
+        const name = activity.raidName ?? activity.dungeonName;
+        return name ? (
           <span className="flex items-center gap-2 whitespace-nowrap">
-            <GameIcon src={row.original.raidIcon} alt="" className="size-6 shrink-0 object-contain" />
-            {row.original.raidName}
+            <GameIcon
+              src={activity.raidIcon ?? activity.dungeonIcon}
+              alt=""
+              className="size-6 shrink-0 object-contain"
+            />
+            {name}
+            {activity.keyLevel === null ? "" : ` · +${activity.keyLevel}`}
           </span>
         ) : (
           "—"
-        ),
+        );
+      },
     },
     {
       accessorKey: "beginAt",

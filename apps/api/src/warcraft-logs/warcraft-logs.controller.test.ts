@@ -58,6 +58,7 @@ describe("WCL attendance confirmation", () => {
       },
     });
     const prisma = {
+      raids: { findFirst: vi.fn().mockResolvedValue({ wclZoneId: 53 }) },
       activity: {
         findFirst: vi.fn().mockResolvedValue({
           id: 2n,
@@ -67,8 +68,8 @@ describe("WCL attendance confirmation", () => {
           typeDefinition: { code: "raid_progress" },
           activity_raid_ext: {
             progress_plan_id: 7n,
-            raids: { wclZoneId: 53 },
-            progressPlan: { raid: { wclZoneId: 53 } },
+            raids: { id: 1n },
+            progressPlan: { raidId: 1n, seasonId: 2n },
           },
         }),
       },
@@ -165,6 +166,7 @@ describe("WCL attendance confirmation", () => {
     };
     const report = { id: 10n, reportCode: "report-a", status: 2 };
     const prisma = {
+      raids: { findFirst: vi.fn().mockResolvedValue({ wclZoneId: 53 }) },
       activity: {
         findFirst: vi.fn().mockResolvedValue({
           id: 2n,
@@ -174,8 +176,8 @@ describe("WCL attendance confirmation", () => {
           typeDefinition: { code: "raid_progress" },
           activity_raid_ext: {
             progress_plan_id: 7n,
-            raids: { wclZoneId: 53 },
-            progressPlan: { raid: { wclZoneId: 53 } },
+            raids: { id: 1n },
+            progressPlan: { raidId: 1n, seasonId: 2n },
           },
         }),
       },

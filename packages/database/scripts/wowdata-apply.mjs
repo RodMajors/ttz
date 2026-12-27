@@ -251,9 +251,14 @@ export async function applyWowDataPlan(
             where: { currentDatasetSlot: 1, isCurrent: true },
             data: { currentDatasetSlot: null, isCurrent: false },
           });
+          const versionState = await tx.gameVersionState.findUnique({
+            where: { id: 1 },
+            select: { currentPatchId: true },
+          });
           const run = await tx.gameDataSyncRun.create({
             data: {
               sourceBuild: plan.clientBuild,
+              gamePatchId: versionState?.currentPatchId ?? null,
               locale: plan.locale,
               manifestSha256: plan.manifestSha256,
               status: "APPLIED",

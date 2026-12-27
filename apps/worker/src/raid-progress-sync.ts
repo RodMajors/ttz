@@ -74,17 +74,31 @@ export async function syncGuildRaidProgress(
   onProgress?: (progress: RaidProgressSyncProgress) => Promise<void> | void,
 ) {
   const zones = await wcl.getRaidZoneInfo(env.WCL_REGION);
+  const version = await prisma.gameVersionState.findUnique({
+    where: { id: 1 },
+    include: { currentSeason: { include: { raids: { where: { is_active: 1 } } } } },
+  });
+  if (!version) throw new Error("当前游戏版本尚未配置");
+  const entriesByZone = new Map<number, typeof version.currentSeason.raids>();
+  for (const raid of version.currentSeason.raids) {
+    if (raid.wclZoneId === null) continue;
+    entriesByZone.set(raid.wclZoneId, [...(entriesByZone.get(raid.wclZoneId) ?? []), raid]);
+  }
   const syncEnd = Math.floor(Date.now() / 1000) * 1000;
   const results = [];
-  for (const zoneId of env.WCL_RAID_ZONE_IDS ?? [env.WCL_RAID_ZONE_ID]) {
+  for (const [zoneId, entries] of entriesByZone) {
     const zone = zones.find((item) => item.id === zoneId);
-    if (!zone?.encounters.length) throw new Error("WCL zone " + zoneId + " has no raid encounters");
-    const plans =
-      planId === undefined
-        ? await ensurePlans(prisma, zone, env.WCL_SEASON)
-        : await prisma.raidProgressPlan.findMany({
-            where: { id: planId, raid: { wclZoneId: zoneId } },
-          });
+    if (!zone?.encounters.length) throw new Error(`WCL zone ${zoneId} has no raid encounters`);
+    await syncZoneBosses(prisma, entries, zone);
+    const plans = await prisma.raidProgressPlan.findMany({
+      where: {
+        seasonId: version.currentSeasonId,
+        raidId: { in: entries.map((raid) => raid.id) },
+        status: { in: ["ACTIVE", "COMPLETED"] },
+      },
+    });
+    const selectedPlans = planId === undefined ? plans : plans.filter((plan) => plan.id === planId);
+    if (planId !== undefined && !selectedPlans.length) continue;
     const pages = new Map<string, WclGuildReportsPage>();
     const getPage = async (startTime: number, endTime: number, page: number) => {
       const key = [startTime, endTime, page].join(":");
@@ -101,7 +115,7 @@ export async function syncGuildRaidProgress(
       pages.set(key, result);
       return result;
     };
-    const activePlans = plans.filter((plan) => plan.status === "ACTIVE" || plan.status === "COMPLETED");
+    const activePlans = selectedPlans.filter((plan) => plan.status === "ACTIVE" || plan.status === "COMPLETED");
     for (const [index, plan] of activePlans.entries()) {
       await onProgress?.({
         phase: "preparing",
@@ -113,60 +127,49 @@ export async function syncGuildRaidProgress(
         fightsRead: 0,
       });
       results.push(
-        await syncPlan(prisma, plan, zoneId, getPage, syncEnd, env.WCL_SEASON_START_AT, async (progress) => {
-          await onProgress?.({ ...progress, planName: plan.name, planIndex: index + 1, planCount: activePlans.length });
-        }),
+        await syncPlan(
+          prisma,
+          plan,
+          zoneId,
+          getPage,
+          syncEnd,
+          version.currentSeason.startsAt?.toISOString(),
+          async (progress) => {
+            await onProgress?.({
+              ...progress,
+              planName: plan.name,
+              planIndex: index + 1,
+              planCount: activePlans.length,
+            });
+          },
+        ),
       );
     }
-    if (planId !== undefined && plans.length) break;
+    if (planId !== undefined && selectedPlans.length) break;
   }
   return results;
 }
 
-export async function ensurePlans(prisma: PrismaClient, zone: WclRaidZoneInfo, season: string) {
-  return prisma.$transaction(
-    async (tx) => {
-      const oldRaid = await tx.raids.findFirst({
-        where: { wclZoneId: zone.id },
-        orderBy: { id: "asc" },
-      });
-      const raid = oldRaid
-        ? await tx.raids.update({
-            where: { id: oldRaid.id },
-            data: { wclZoneId: zone.id, name: zone.name, is_active: 1 },
-          })
-        : await tx.raids.create({ data: { wclZoneId: zone.id, name: zone.name, is_active: 1 } });
-      const bosses = [];
-      for (const [i, encounter] of zone.encounters.entries()) {
-        const fields = { name: encounter.name, order_index: i + 1, is_final: i === zone.encounters.length - 1 ? 1 : 0 };
-        const existingBoss = await tx.bosses.findUnique({ where: { wcl_id: encounter.id } });
-        const boss = existingBoss
-          ? await tx.bosses.update({ where: { id: existingBoss.id }, data: fields })
-          : await tx.bosses.create({
-              data: { raid_id: raid.id, wcl_id: encounter.id, short_name: encounter.name, ...fields },
-            });
-        bosses.push(boss);
-      }
-      const plans = [];
-      for (const mode of modes) {
-        const identity = { raidId: raid.id, difficulty: mode.difficulty };
-        const plan = await tx.raidProgressPlan.upsert({
-          where: { raidId_difficulty: identity },
-          create: { ...identity, season, name: mode.label + "-" + raid.name },
-          update: { season, status: "ACTIVE", completedAt: null },
+export async function syncZoneBosses(
+  prisma: PrismaClient,
+  entries: Array<{ id: bigint; sort: number | null; name: string }>,
+  zone: WclRaidZoneInfo,
+) {
+  const orderedEntries = [...entries].sort((left, right) => (left.sort ?? 0) - (right.sort ?? 0));
+  if (!orderedEntries.length) return;
+  await prisma.$transaction(async (tx) => {
+    for (const [i, encounter] of zone.encounters.entries()) {
+      const fields = { name: encounter.name, order_index: i + 1, is_final: i === zone.encounters.length - 1 ? 1 : 0 };
+      const existingBoss = await tx.bosses.findUnique({ where: { wcl_id: encounter.id } });
+      if (existingBoss) {
+        await tx.bosses.update({ where: { id: existingBoss.id }, data: fields });
+      } else if (orderedEntries.length === 1 && orderedEntries[0]) {
+        await tx.bosses.create({
+          data: { raid_id: orderedEntries[0].id, wcl_id: encounter.id, short_name: encounter.name, ...fields },
         });
-        await tx.raidBossProgress.createMany({
-          data: bosses
-            .filter((boss) => !boss.excludeFromProgress)
-            .map((boss) => ({ progressPlanId: plan.id, bossId: boss.id })),
-          skipDuplicates: true,
-        });
-        plans.push(plan);
       }
-      return plans;
-    },
-    { timeout: 15_000 },
-  );
+    }
+  });
 }
 
 async function syncPlan(
@@ -185,7 +188,7 @@ async function syncPlan(
   ) => Promise<void> | void,
 ) {
   const mode = modes.find((item) => item.difficulty === plan.difficulty);
-  if (!mode) throw new Error("Unsupported raid difficulty " + plan.difficulty);
+  if (!mode) throw new Error(`Unsupported raid difficulty ${plan.difficulty}`);
   const run = await prisma.raidProgressSyncRun.create({ data: { progressPlanId: plan.id, zoneId } });
   const lowerBound = seasonStart ? Date.parse(seasonStart) : 0;
   let reportsRead = 0;
@@ -245,7 +248,8 @@ async function syncPlan(
       await prisma.$transaction(
         async (tx) => {
           for (const fight of fights) {
-            const progressId = progressIds.get(fight.encounterId)!;
+            const progressId = progressIds.get(fight.encounterId);
+            if (progressId === undefined) continue;
             await saveFight(tx, plan.id, progressId, fight);
             touched.add(progressId);
           }

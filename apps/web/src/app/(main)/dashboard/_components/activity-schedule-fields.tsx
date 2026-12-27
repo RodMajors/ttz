@@ -22,7 +22,7 @@ export function ActivityScheduleFields({
   initialTeamUpAt?: string;
   initialDurationMinutes?: number;
 }) {
-  const [beginAt, setBeginAt] = useState(initialBeginAt);
+  const [beginAt, setBeginAt] = useState(() => initialBeginAt || `${formatLocalDate(new Date())}T20:00`);
   const [manualDeadline, setManualDeadline] = useState(initialSignupDeadline);
   const [manualTeamUp, setManualTeamUp] = useState(initialTeamUpAt);
   const [followsDeadline, setFollowsDeadline] = useState(

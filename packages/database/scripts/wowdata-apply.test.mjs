@@ -247,6 +247,7 @@ test("upserts the plan and swaps the current-run pointer in one transaction", as
         return { id: 9n, sourceBuild: "12.0.1.12345", locale: "zhCN", finishedAt: new Date() };
       },
     },
+    gameVersionState: { findUnique: async () => ({ currentPatchId: 4n }) },
   };
   const prisma = {
     $connect: async () => {},
@@ -351,6 +352,7 @@ test("upserts the plan and swaps the current-run pointer in one transaction", as
   });
 
   assert.equal(result.runId, "9");
+  assert.equal(auditCreate.find((row) => row.status === "APPLIED").gamePatchId, 4n);
   const stagedInsert = executed.find(({ sql }) => /INSERT INTO game_data_import_staging_rows/.test(sql));
   assert.ok(stagedInsert);
   assert.equal(stagedInsert.values[0], importPlan.importRowsSha256);

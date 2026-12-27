@@ -175,6 +175,9 @@ export const activitySummarySchema = z.object({
   confirmedCount: z.number().int().nonnegative(),
   raidName: z.string().nullable(),
   raidIcon: z.string().url().nullable(),
+  dungeonName: z.string().nullable(),
+  dungeonIcon: z.string().url().nullable(),
+  keyLevel: z.number().int().nullable(),
   creator: publicMemberSummarySchema,
   canManage: z.boolean(),
   mySignupStatus: signupStatusSchema.nullable(),
@@ -405,6 +408,15 @@ export const activityDetailSchema = z.object({
   teamLayout: activityTeamLayoutSchema.nullable(),
   inviter: characterSummarySchema.nullable(),
   raid: z.lazy(() => raidActivityDetailSchema).nullable(),
+  mythicPlus: z
+    .object({
+      dungeonId: idSchema,
+      dungeonName: z.string(),
+      dungeonIcon: z.string().url().nullable(),
+      dungeonBackground: z.string().url().nullable(),
+      keyLevel: z.number().int(),
+    })
+    .nullable(),
 });
 export type ActivityDetail = z.infer<typeof activityDetailSchema>;
 
@@ -450,14 +462,25 @@ const activityFieldsSchema = z.object({
         .max(20),
     })
     .optional(),
+  mythicPlus: z
+    .object({
+      dungeonId: idSchema,
+      keyLevel: z.number().int().min(1).max(100),
+    })
+    .optional(),
 });
 
 export const createActivitySchema = activityFieldsSchema.superRefine((value, context) => {
   const isRaid = value.type === "raid_progress" || value.type === "raid_farm";
+  const isMythicPlus = value.type === "mythic_plus_push" || value.type === "mythic_plus_vault";
   if (isRaid && !value.raid)
     context.addIssue({ code: "custom", path: ["raid"], message: "团本活动必须选择指定团本或进度计划以及目标 Boss" });
   if (!isRaid && value.raid)
     context.addIssue({ code: "custom", path: ["raid"], message: "只有团本活动可以配置 Boss 目标" });
+  if (isMythicPlus && !value.mythicPlus)
+    context.addIssue({ code: "custom", path: ["mythicPlus"], message: "大秘境活动必须选择赛季地下城和层数" });
+  if (!isMythicPlus && value.mythicPlus)
+    context.addIssue({ code: "custom", path: ["mythicPlus"], message: "只有大秘境活动可以配置地下城和层数" });
   if (value.raid) {
     if (!value.raid.raidId && !value.raid.progressPlanId) {
       context.addIssue({ code: "custom", path: ["raid", "raidId"], message: "请选择进度计划或指定团本" });
@@ -480,6 +503,18 @@ export const createActivitySchema = activityFieldsSchema.superRefine((value, con
   }
 });
 export type CreateActivityInput = z.infer<typeof createActivitySchema>;
+
+export const mythicPlusDungeonCatalogSchema = z.array(
+  z.object({
+    id: idSchema,
+    name: z.string(),
+    shortName: z.string().nullable(),
+    icon: z.string().url().nullable(),
+    background: z.string().url().nullable(),
+    sortOrder: z.number().int(),
+  }),
+);
+export type MythicPlusDungeonCatalog = z.infer<typeof mythicPlusDungeonCatalogSchema>;
 
 export const updateActivitySchema = activityFieldsSchema
   .partial()
@@ -1065,8 +1100,6 @@ export const wclGuildProgressSettingSchema = z.object({
   serverName: z.string().trim().min(1).max(64),
   serverSlug: z.string().trim().min(1).max(64),
   serverRegion: z.string().trim().min(1).max(16),
-  zoneId: z.number().int().positive(),
-  season: z.string().trim().min(1).max(32),
 });
 export const raidGuildSettingsSchema = wclGuildProgressSettingSchema.extend({
   source: z.enum(["DATABASE", "ENVIRONMENT"]).optional(),
@@ -1095,6 +1128,24 @@ export const raidCatalogSchema = z.array(
 export type RaidCatalog = z.infer<typeof raidCatalogSchema>;
 export type RaidSummary = RaidCatalog[number];
 export type BossSummary = RaidSummary["bosses"][number];
+export const gameVersionSchema = z.object({
+  expansion: z.object({
+    code: z.string(),
+    name: z.string(),
+    nameEn: z.string().nullable(),
+    versionMajor: z.number().int(),
+  }),
+  season: z.object({
+    id: idSchema,
+    code: z.string(),
+    name: z.string(),
+    nameEn: z.string().nullable(),
+    ordinal: z.number().int(),
+  }),
+  patch: z.object({ id: idSchema, version: z.string() }).nullable(),
+  clientBuild: z.string().nullable(),
+});
+export type GameVersion = z.infer<typeof gameVersionSchema>;
 const raidBossPhaseDataSchema = z.object({
   phases: z.array(z.object({ id: z.number().int(), name: z.string(), isIntermission: z.boolean() })),
   transitions: z.array(z.object({ phaseId: z.number().int(), offsetMs: z.number().int().nonnegative() })),

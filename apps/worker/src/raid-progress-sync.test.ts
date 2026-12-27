@@ -2,21 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AppEnv } from "@ttz/config";
 import type { Prisma, PrismaClient } from "@ttz/database";
-import { ensurePlans, findMatchingAttempt, syncGuildRaidProgress } from "./raid-progress-sync";
+import { findMatchingAttempt, syncGuildRaidProgress } from "./raid-progress-sync";
 
 describe("WCL encounter catalog synchronization", () => {
-  it("finds bosses globally by WCL ID and preserves a manually changed raid", async () => {
+  it("updates WCL boss data without creating progress plans or moving an existing boss", async () => {
     const movedBoss = { id: 19n, raid_id: 99n, wcl_id: 3379, name: "尼姆瑞莎·唤波者" };
     const updates: Array<{ where: unknown; data: Record<string, unknown> }> = [];
-    const progressData: unknown[] = [];
+    let planLookup: unknown;
     const transaction = {
-      raids: {
-        findFirst: async ({ where }: { where: unknown }) => {
-          assert.deepEqual(where, { wclZoneId: 53 });
-          return { id: 1n };
-        },
-        update: async () => ({ id: 1n }),
-      },
+      raids: {},
       bosses: {
         findUnique: async ({ where }: { where: { wcl_id: number } }) => {
           assert.deepEqual(where, { wcl_id: 3379 });
@@ -27,27 +21,32 @@ describe("WCL encounter catalog synchronization", () => {
           return { ...movedBoss, ...args.data };
         },
         create: async () => assert.fail("existing WCL Boss should not be duplicated"),
-      },
-      raidProgressPlan: {
-        upsert: async ({ create }: { create: { raidId: bigint; difficulty: number } }) => ({
-          id: BigInt(create.difficulty),
-        }),
-      },
-      raidBossProgress: {
-        createMany: async ({ data }: { data: unknown[] }) => {
-          progressData.push(...data);
-        },
+        findMany: async () => [{ id: movedBoss.id, excludeFromProgress: false }],
       },
     };
     const prisma = {
+      gameVersionState: {
+        findUnique: async () => ({
+          currentSeasonId: 1n,
+          currentSeason: {
+            raids: [{ id: 1n, name: "烈毒之渊", sort: 1, wclZoneId: 53 }],
+          },
+        }),
+      },
       $transaction: async (operation: (tx: typeof transaction) => Promise<unknown>) => operation(transaction),
+      raidProgressPlan: {
+        findMany: async (args: { where: unknown }) => {
+          planLookup = args.where;
+          return [];
+        },
+      },
     } as unknown as PrismaClient;
 
-    await ensurePlans(
-      prisma,
-      { id: 53, name: "烈毒之渊", encounters: [{ id: 3379, name: "尼姆瑞莎·唤波者" }] },
-      "season",
-    );
+    const wcl = {
+      getRaidZoneInfo: async () => [{ id: 53, name: "烈毒之渊", encounters: [{ id: 3379, name: "尼姆瑞莎·唤波者" }] }],
+      getGuildReportPage: async () => assert.fail("no WCL progress plan should be synchronized"),
+    };
+    await syncGuildRaidProgress(prisma, wcl, { WCL_REGION: "cn", WCL_GUILD_ID: 1 } as AppEnv);
 
     assert.deepEqual(updates, [
       {
@@ -55,10 +54,11 @@ describe("WCL encounter catalog synchronization", () => {
         data: { name: "尼姆瑞莎·唤波者", order_index: 1, is_final: 1 },
       },
     ]);
-    assert.equal(
-      progressData.some((entry) => (entry as { bossId: bigint }).bossId === movedBoss.id),
-      true,
-    );
+    assert.deepEqual(planLookup, {
+      seasonId: 1n,
+      raidId: { in: [1n] },
+      status: { in: ["ACTIVE", "COMPLETED"] },
+    });
   });
 });
 
@@ -68,6 +68,10 @@ describe("raid progress backfill", () => {
     let hasPriorReports = false;
     const updates: Prisma.RaidProgressPlanUpdateArgs[] = [];
     const transaction = {
+      bosses: {
+        findUnique: async () => ({ id: 1n, raid_id: 1n }),
+        update: async () => ({}),
+      },
       raidProgressPlan: {
         update: async (args: Prisma.RaidProgressPlanUpdateArgs) => {
           updates.push(args);
@@ -75,10 +79,18 @@ describe("raid progress backfill", () => {
       },
     };
     const prisma = {
+      gameVersionState: {
+        findUnique: async () => ({
+          currentSeasonId: 1n,
+          currentSeason: {
+            raids: [{ id: 1n, name: "团本", sort: 1, wclZoneId: 53 }],
+          },
+        }),
+      },
       raidProgressPlan: {
         findMany: async () => [
           {
-            id: 1n,
+            id: 2n,
             status: "ACTIVE",
             name: "史诗-团本",
             difficulty: 3,
@@ -105,16 +117,20 @@ describe("raid progress backfill", () => {
         return { reports: [], hasMorePages: false };
       },
     };
-    const env = { WCL_REGION: "cn", WCL_GUILD_ID: 1, WCL_RAID_ZONE_ID: 53 } as AppEnv;
+    const env = { WCL_REGION: "cn", WCL_GUILD_ID: 1 } as AppEnv;
 
-    await syncGuildRaidProgress(prisma, wcl, env, 1n);
-    assert.equal(windows[0]!.endTime! - windows[0]!.startTime!, 180 * 86_400_000);
-    assert.equal(updates[0]!.data.lastSyncedAt, undefined);
+    await syncGuildRaidProgress(prisma, wcl, env, 2n);
+    const firstWindow = windows[0];
+    assert.ok(firstWindow);
+    assert.equal(firstWindow.endTime, (firstWindow.startTime ?? 0) + 180 * 86_400_000);
+    assert.equal(updates[0]?.data.lastSyncedAt, undefined);
 
     hasPriorReports = true;
-    await syncGuildRaidProgress(prisma, wcl, env, 1n);
-    assert.equal(windows[1]!.startTime, lastSyncedAt.getTime() - 48 * 60 * 60_000);
-    assert.deepEqual(updates[1]!.data.lastSyncedAt, new Date(windows[1]!.endTime!));
+    await syncGuildRaidProgress(prisma, wcl, env, 2n);
+    const secondWindow = windows[1];
+    assert.ok(secondWindow);
+    assert.equal(secondWindow.startTime, lastSyncedAt.getTime() - 48 * 60 * 60_000);
+    assert.deepEqual(updates[1]?.data.lastSyncedAt, new Date(secondWindow.endTime ?? 0));
   });
 });
 

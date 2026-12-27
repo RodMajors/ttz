@@ -45,7 +45,8 @@ describe("activities OpenAPI contract", () => {
         content?: Record<string, { schema?: { properties?: Record<string, unknown> } }>;
       };
 
-      expect(operations).toHaveLength(18);
+      expect(operations).toHaveLength(19);
+      expect(document.paths["/activities/mythic-plus/dungeons"]?.get?.summary).toBe("获取当前赛季大秘境地下城");
       expect(operations.every((operation) => Boolean(operation?.summary))).toBe(true);
       expect(list?.summary).toBe("分页查询活动");
       expect(list?.security).toEqual([{ sessionCookie: [] }, { sessionBearer: [] }]);

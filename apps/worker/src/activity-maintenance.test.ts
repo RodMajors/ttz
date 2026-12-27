@@ -127,6 +127,8 @@ describe("independent Guild Attendance polling", () => {
         findMany: async () => [
           {
             id: 2n,
+            seasonId: 5n,
+            raidId: 1n,
             raid: { wclZoneId: 53, bosses: [{ wcl_id: 3420 }] },
             difficulty: 3,
             guildGroups: [

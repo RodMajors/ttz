@@ -25,6 +25,7 @@ import {
   activitySignupSchema,
   activityTeamLayoutSchema,
   emptyTiptapNoteDocument,
+  mythicPlusDungeonCatalogSchema,
 } from "@ttz/contracts";
 import type { Prisma } from "@ttz/database";
 import { addMinutesToDate } from "@ttz/time";
@@ -113,6 +114,7 @@ export class ActivitiesService {
         include: {
           typeDefinition: true,
           activity_raid_ext: { include: { raids: { select: { name: true, icon: true } } } },
+          activity_mythic_plus_ext: { include: { dungeons: { select: { name: true, icon: true } } } },
           creatorUser: {
             select: {
               id: true,
@@ -160,6 +162,9 @@ export class ActivitiesService {
         confirmedCount: activity.signups.filter((signup) => signup.status === signupStatusToCode.CONFIRMED).length,
         raidName: activity.activity_raid_ext?.raids.name ?? null,
         raidIcon: assetUrl(activity.activity_raid_ext?.raids.icon),
+        dungeonName: activity.activity_mythic_plus_ext?.dungeons.name ?? null,
+        dungeonIcon: assetUrl(activity.activity_mythic_plus_ext?.dungeons.icon),
+        keyLevel: activity.activity_mythic_plus_ext?.key_level ?? null,
         creator: serializePublicMember(activity.creatorUser),
         canManage: activity.creator === user.id || user.privilege >= 1,
         mySignupStatus:
@@ -207,6 +212,7 @@ export class ActivitiesService {
           orderBy: [{ groupNo: "asc" }, { orderIndex: "asc" }],
         },
         activity_raid_ext: { include: { raids: true } },
+        activity_mythic_plus_ext: { include: { dungeons: true } },
         teamLayout: { include: activityTeamLayoutInclude },
         raidTargets: {
           orderBy: { orderIndex: "asc" },
@@ -348,7 +354,42 @@ export class ActivitiesService {
             })),
           }
         : null,
+      mythicPlus: activity.activity_mythic_plus_ext
+        ? {
+            dungeonId: activity.activity_mythic_plus_ext.dungeon_id.toString(),
+            dungeonName: activity.activity_mythic_plus_ext.dungeons.name,
+            dungeonIcon: assetUrl(activity.activity_mythic_plus_ext.dungeons.icon),
+            dungeonBackground: assetUrl(activity.activity_mythic_plus_ext.dungeons.background),
+            keyLevel: activity.activity_mythic_plus_ext.key_level,
+          }
+        : null,
     });
+  }
+
+  async listCurrentMythicPlusDungeons() {
+    const version = await this.prisma.gameVersionState.findUnique({
+      where: { id: 1 },
+      select: { currentSeasonId: true },
+    });
+    if (!version) return [];
+    const entries = await this.prisma.gameSeasonDungeon.findMany({
+      where: { seasonId: version.currentSeasonId, dungeon: { is_active: 1 } },
+      orderBy: [{ sortOrder: "asc" }, { dungeonId: "asc" }],
+      select: {
+        sortOrder: true,
+        dungeon: { select: { id: true, name: true, short_name: true, icon: true, background: true } },
+      },
+    });
+    return mythicPlusDungeonCatalogSchema.parse(
+      entries.map(({ sortOrder, dungeon }) => ({
+        id: dungeon.id.toString(),
+        name: dungeon.name,
+        shortName: dungeon.short_name,
+        icon: assetUrl(dungeon.icon),
+        background: assetUrl(dungeon.background),
+        sortOrder,
+      })),
+    );
   }
 
   /**
@@ -387,6 +428,29 @@ export class ActivitiesService {
     if (raidPlan && raid?.raidId && raidPlan.raidId.toString() !== raid.raidId)
       throw new ConflictException({ code: "RAID_PLAN_MISMATCH", message: "指定团本必须与进度计划关联的团本一致" });
     const raidTargets = raid && raidId ? await this.prepareRaidTargets(raidId, raid.targets) : [];
+    const isMythicPlus = input.type === "mythic_plus_push" || input.type === "mythic_plus_vault";
+    const mythicPlus = input.mythicPlus;
+    const version = isMythicPlus
+      ? await this.prisma.gameVersionState.findUnique({ where: { id: 1 }, select: { currentSeasonId: true } })
+      : null;
+    if (isMythicPlus && !version)
+      throw new ConflictException({ code: "GAME_VERSION_MISSING", message: "当前游戏赛季尚未配置" });
+    const dungeon =
+      isMythicPlus && mythicPlus && version
+        ? await this.prisma.gameSeasonDungeon.findFirst({
+            where: {
+              seasonId: version.currentSeasonId,
+              dungeonId: BigInt(mythicPlus.dungeonId),
+              dungeon: { is_active: 1 },
+            },
+            select: { dungeonId: true },
+          })
+        : null;
+    if (isMythicPlus && !dungeon)
+      throw new ConflictException({
+        code: "MYTHIC_PLUS_DUNGEON_UNAVAILABLE",
+        message: "所选地下城不属于当前赛季大秘境池",
+      });
     const activity = await this.prisma.$transaction(async (transaction) => {
       return transaction.activity.create({
         data: {
@@ -406,13 +470,17 @@ export class ActivitiesService {
           healerSlots: input.healerSlots ?? null,
           meleeSlots: input.meleeSlots ?? null,
           rangedSlots: input.rangedSlots ?? null,
-          teamLayout: {
-            create: {
-              groupCount: 8,
-              seatsPerGroup: 5,
-              seats: { create: buildActivityTeamSeatRows() },
-            },
-          },
+          ...(!isMythicPlus
+            ? {
+                teamLayout: {
+                  create: {
+                    groupCount: 8,
+                    seatsPerGroup: 5,
+                    seats: { create: buildActivityTeamSeatRows() },
+                  },
+                },
+              }
+            : {}),
           ...(raid && raidId
             ? {
                 activity_raid_ext: {
@@ -438,6 +506,16 @@ export class ActivitiesService {
                       },
                     },
                   })),
+                },
+              }
+            : {}),
+          ...(dungeon && mythicPlus
+            ? {
+                activity_mythic_plus_ext: {
+                  create: {
+                    dungeon_id: dungeon.dungeonId,
+                    key_level: mythicPlus.keyLevel,
+                  },
                 },
               }
             : {}),

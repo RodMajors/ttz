@@ -100,8 +100,8 @@ export class WclReportsService {
         activity_raid_ext: {
           select: {
             progress_plan_id: true,
-            raids: { select: { wclZoneId: true } },
-            progressPlan: { select: { raid: { select: { wclZoneId: true } } } },
+            raids: { select: { id: true } },
+            progressPlan: { select: { raidId: true, seasonId: true } },
           },
         },
       },
@@ -116,10 +116,21 @@ export class WclReportsService {
       });
     }
 
-    const zoneId =
-      activity.activity_raid_ext?.progressPlan?.raid.wclZoneId ??
-      activity.activity_raid_ext?.raids.wclZoneId ??
-      Number(process.env.WCL_RAID_ZONE_ID ?? 53);
+    const raidId = activity.activity_raid_ext?.progressPlan?.raidId ?? activity.activity_raid_ext?.raids.id;
+    const seasonId = activity.activity_raid_ext?.progressPlan?.seasonId;
+    const version = seasonId
+      ? null
+      : await this.prisma.gameVersionState.findUnique({ where: { id: 1 }, select: { currentSeasonId: true } });
+    const raid = raidId
+      ? await this.prisma.raids.findFirst({
+          where: { id: raidId, seasonId: seasonId ?? version?.currentSeasonId ?? -1n },
+          select: { wclZoneId: true },
+        })
+      : null;
+    const zoneId = raid?.wclZoneId;
+    if (zoneId === null || zoneId === undefined) {
+      throw new ConflictException({ code: "RAID_WCL_ZONE_MISSING", message: "该团本没有配置 WCL 同步区域" });
+    }
     const reports = await this.prisma.wclReport.findMany({
       where: { activityId },
       orderBy: { createdAt: "asc" },

@@ -6,6 +6,7 @@ import {
   activityIdResultSchema,
   bossStrategiesByRaidSchema,
   createActivitySchema,
+  mythicPlusDungeonCatalogSchema,
   raidCatalogSchema,
   raidProgressPlanListSchema,
 } from "@ttz/contracts";
@@ -41,6 +42,8 @@ export function ActivityCreateForm() {
   const [planId, setPlanId] = useState("");
   const [raidId, setRaidId] = useState("");
   const [selectedBosses, setSelectedBosses] = useState<string[]>([]);
+  const [dungeonId, setDungeonId] = useState("");
+  const [keyLevel, setKeyLevel] = useState("10");
   const [strategyByBoss, setStrategyByBoss] = useState<Record<string, string | null>>({});
   const plans = useQuery({
     queryKey: ["raid-progress", "plans"],
@@ -49,6 +52,10 @@ export function ActivityCreateForm() {
   const catalog = useQuery({
     queryKey: ["raid-progress", "catalog"],
     queryFn: () => apiRequest("/raid-progress/catalog", raidCatalogSchema),
+  });
+  const dungeons = useQuery({
+    queryKey: ["activities", "mythic-plus-dungeons"],
+    queryFn: () => apiRequest("/activities/mythic-plus/dungeons", mythicPlusDungeonCatalogSchema),
   });
   const selectedPlan = plans.data?.find((plan) => plan.id === planId);
   const [difficulty, setDifficulty] = useState<"HEROIC" | "MYTHIC" | "UNSPECIFIED">("MYTHIC");
@@ -119,6 +126,9 @@ export function ActivityCreateForm() {
             },
           }
         : {}),
+      ...(activityType === "mythic_plus_push" || activityType === "mythic_plus_vault"
+        ? { mythicPlus: { dungeonId, keyLevel: Number(keyLevel) } }
+        : {}),
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "请检查活动信息");
@@ -153,7 +163,12 @@ export function ActivityCreateForm() {
                   <Select
                     name="type"
                     value={activityType}
-                    onValueChange={(value) => setActivityType(value as ActivityTypeCode)}
+                    onValueChange={(value) => {
+                      setActivityType(value as ActivityTypeCode);
+                      if (value === "mythic_plus_push") setKeyLevel("18");
+                      if (value === "mythic_plus_vault") setKeyLevel("10");
+                      setError(undefined);
+                    }}
                   >
                     <SelectTrigger id="type" className="cursor-pointer">
                       <SelectValue />
@@ -336,6 +351,55 @@ export function ActivityCreateForm() {
                   </FieldGroup>
                 </FieldSet>
               ) : null}
+              {activityType === "mythic_plus_push" || activityType === "mythic_plus_vault" ? (
+                <FieldSet>
+                  <FieldGroup className="grid gap-4 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="mythic-plus-dungeon">本赛季大秘境地下城</FieldLabel>
+                      <Select
+                        value={dungeonId || "none"}
+                        onValueChange={(value) => setDungeonId(value === "none" ? "" : value)}
+                      >
+                        <SelectTrigger id="mythic-plus-dungeon" className="cursor-pointer">
+                          <SelectValue placeholder="选择地下城" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="none">选择地下城</SelectItem>
+                            {dungeons.data?.map((dungeon) => (
+                              <SelectItem key={dungeon.id} value={dungeon.id}>
+                                <span className="flex items-center gap-2">
+                                  <GameIcon src={dungeon.icon} alt="" className="size-6 rounded object-contain" />
+                                  {dungeon.name}
+                                </span>
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                      {dungeons.isPending ? <p className="text-sm text-muted-foreground">正在加载赛季地下城…</p> : null}
+                      {dungeons.isError ? (
+                        <p className="text-sm text-destructive">地下城列表加载失败：{dungeons.error.message}</p>
+                      ) : null}
+                      {dungeons.data?.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">当前赛季尚未配置大秘境地下城。</p>
+                      ) : null}
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="mythic-plus-key-level">钥石层数</FieldLabel>
+                      <Input
+                        id="mythic-plus-key-level"
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={keyLevel}
+                        onChange={(event) => setKeyLevel(event.target.value)}
+                      />
+                    </Field>
+                  </FieldGroup>
+                </FieldSet>
+              ) : null}
               <ActivityScheduleFields />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
@@ -360,7 +424,9 @@ export function ActivityCreateForm() {
                 <Textarea id="description" name="description" maxLength={10000} placeholder="活动要求、集合说明等" />
               </Field>
 
-              <ActivityRosterGuidance />
+              {activityType !== "mythic_plus_push" && activityType !== "mythic_plus_vault" ? (
+                <ActivityRosterGuidance />
+              ) : null}
               {error ? (
                 <Alert variant="destructive">
                   <AlertTitle>无法创建活动</AlertTitle>

@@ -231,9 +231,21 @@ function ActivityDetailTabs({ activity, onChanged }: { activity: ActivityDetail;
     if (!useActivitySignupViewStore.persist.hasHydrated()) void useActivitySignupViewStore.persist.rehydrate();
   }, []);
   const targets = activity.raid?.targets ?? [];
+  const isMythicPlus = activity.type === "mythic_plus_push" || activity.type === "mythic_plus_vault";
   const bosses = targets.filter(
     (target, index) => targets.findIndex((entry) => entry.bossId === target.bossId) === index,
   );
+  if (isMythicPlus) {
+    return (
+      <SignupRoster
+        activity={activity}
+        onChanged={onChanged}
+        finalRosterOnly={finalRosterOnly}
+        onFinalRosterOnlyChange={(value) => setFinalRosterOnly(activity.id, value)}
+        isViewStateHydrated={isSignupViewHydrated}
+      />
+    );
+  }
   return (
     <Tabs defaultValue="roster" className="min-w-0">
       <div className="sticky top-0 z-40 -mx-4 w-[calc(100%+2rem)] overflow-x-auto border-b bg-background/90 px-4 py-4 shadow-sm backdrop-blur-md md:-mx-6 md:w-[calc(100%+3rem)] md:px-6 [html[data-navbar-style=sticky]_&]:top-12">
@@ -391,6 +403,13 @@ function ActivityOverview({ activity, onChanged }: { activity: ActivityDetail; o
             <Info label="报名截止" value={activity.signupDeadline ? formatDate(activity.signupDeadline) : "未设置"} />
             <Info label="建议人数" value={activity.maxPlayers == null ? "不限" : `${activity.maxPlayers} 人`} />
             {activity.raid ? <Info label="团本" value={activity.raid.raidName} icon={activity.raid.raidIcon} /> : null}
+            {activity.mythicPlus ? (
+              <Info
+                label="大秘境"
+                value={`${activity.mythicPlus.dungeonName} · +${activity.mythicPlus.keyLevel}`}
+                icon={activity.mythicPlus.dungeonIcon}
+              />
+            ) : null}
           </div>
           {[
             ["坦克", activity.tankSlots],
@@ -547,14 +566,16 @@ function ActivityEditDialog({ activity, onChanged }: { activity: ActivityDetail;
               initialTeamUpAt={toLocal(activity.teamUpAt)}
               initialDurationMinutes={durationMinutes}
             />
-            <ActivityRosterGuidance
-              key={`${activity.id}-${activity.version}-${open}-guidance`}
-              initialMaxPlayers={activity.maxPlayers}
-              initialTankSlots={activity.tankSlots}
-              initialHealerSlots={activity.healerSlots}
-              initialMeleeSlots={activity.meleeSlots}
-              initialRangedSlots={activity.rangedSlots}
-            />
+            {activity.type !== "mythic_plus_push" && activity.type !== "mythic_plus_vault" ? (
+              <ActivityRosterGuidance
+                key={`${activity.id}-${activity.version}-${open}-guidance`}
+                initialMaxPlayers={activity.maxPlayers}
+                initialTankSlots={activity.tankSlots}
+                initialHealerSlots={activity.healerSlots}
+                initialMeleeSlots={activity.meleeSlots}
+                initialRangedSlots={activity.rangedSlots}
+              />
+            ) : null}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="edit-passphrase">进组暗号 / 语音频道</FieldLabel>

@@ -11,8 +11,6 @@ type GuildSettingInput = {
   serverName: string;
   serverSlug: string;
   serverRegion: string;
-  zoneId: number;
-  season: string;
 };
 type ManualOverrideInput = {
   status: "NOT_STARTED" | "PROGRESSING" | "DEFEATED" | null;
@@ -22,7 +20,13 @@ type ManualOverrideInput = {
   reason: string | null;
 };
 const raidProgressPlanInclude = {
-  raid: { select: { name: true, wclZoneId: true, icon: true, background: true } },
+  raid: { select: { id: true, name: true, icon: true, background: true, wclZoneId: true } },
+  gameSeason: {
+    select: {
+      code: true,
+      name: true,
+    },
+  },
   bosses: {
     where: { boss: { excludeFromProgress: false } },
     orderBy: { boss: { order_index: "asc" as const } },
@@ -76,12 +80,22 @@ export class RaidProgressService {
   }
 
   async listCatalog() {
-    const raids = await this.prisma.raids.findMany({
-      where: { is_active: 1 },
-      orderBy: [{ sort: "asc" }, { id: "asc" }],
-      include: { bosses: { orderBy: { order_index: "asc" } } },
+    const version = await this.prisma.gameVersionState.findUnique({
+      where: { id: 1 },
+      include: {
+        currentSeason: {
+          include: {
+            raids: {
+              where: { is_active: 1 },
+              orderBy: [{ sort: "asc" }, { id: "asc" }],
+              include: { bosses: { orderBy: { order_index: "asc" } } },
+            },
+          },
+        },
+      },
     });
-    return raids.map((raid) => ({
+    if (!version) return [];
+    return version.currentSeason.raids.map((raid) => ({
       id: raid.id.toString(),
       name: raid.name,
       wclZoneId: raid.wclZoneId,
@@ -97,6 +111,37 @@ export class RaidProgressService {
         excludeFromProgress: boss.excludeFromProgress,
       })),
     }));
+  }
+
+  async getCurrentGameVersion() {
+    const version = await this.prisma.gameVersionState.findUnique({
+      where: { id: 1 },
+      include: { currentSeason: { include: { expansion: true } }, currentPatch: true },
+    });
+    if (!version) return null;
+    const currentDataset = await this.prisma.gameDataSyncRun.findFirst({
+      where: { currentDatasetSlot: 1, isCurrent: true, status: "APPLIED" },
+      select: { sourceBuild: true },
+    });
+    return {
+      expansion: {
+        code: version.currentSeason.expansion.code,
+        name: version.currentSeason.expansion.name,
+        nameEn: version.currentSeason.expansion.nameEn,
+        versionMajor: version.currentSeason.expansion.versionMajor,
+      },
+      season: {
+        id: version.currentSeason.id.toString(),
+        code: version.currentSeason.code,
+        name: version.currentSeason.name,
+        nameEn: version.currentSeason.nameEn,
+        ordinal: version.currentSeason.ordinal,
+      },
+      patch: version.currentPatch
+        ? { id: version.currentPatch.id.toString(), version: version.currentPatch.version }
+        : null,
+      clientBuild: currentDataset?.sourceBuild ?? null,
+    };
   }
 
   async listPlans() {
@@ -256,14 +301,20 @@ export class RaidProgressService {
     }
   }
 
-  async createPlan(
-    input: { raidId: string; difficulty: "HEROIC" | "MYTHIC"; season: string; name: string },
-    userId: bigint,
-  ) {
+  async createPlan(input: { raidId: string; difficulty: "HEROIC" | "MYTHIC"; name: string }, userId: bigint) {
     const raidId = BigInt(input.raidId);
     const raid = await this.prisma.raids.findUnique({ where: { id: raidId }, include: { bosses: true } });
     if (!raid) throw new NotFoundException({ code: "RAID_NOT_FOUND", message: "团本资料不存在" });
-    if (!raid.wclZoneId)
+    const version = await this.prisma.gameVersionState.findUnique({
+      where: { id: 1 },
+      select: { currentSeasonId: true, currentSeason: { select: { name: true } } },
+    });
+    if (!version) throw new ConflictException({ code: "GAME_VERSION_MISSING", message: "当前游戏版本尚未配置" });
+    const currentRaid = await this.prisma.raids.findFirst({
+      where: { id: raidId, seasonId: version.currentSeasonId, is_active: 1 },
+      select: { wclZoneId: true },
+    });
+    if (!currentRaid?.wclZoneId)
       throw new ConflictException({ code: "RAID_WCL_ZONE_MISSING", message: "请先同步 WCL 团本目录" });
     if (!raid.bosses.length)
       throw new ConflictException({ code: "RAID_BOSSES_NOT_READY", message: "团本 Boss 尚未同步" });
@@ -271,7 +322,7 @@ export class RaidProgressService {
       where: {
         raidId,
         difficulty: input.difficulty === "MYTHIC" ? 3 : 2,
-        season: input.season,
+        seasonId: version.currentSeasonId,
         status: { in: ["ACTIVE", "COMPLETED"] },
       },
       select: { id: true },
@@ -283,8 +334,9 @@ export class RaidProgressService {
       const created = await tx.raidProgressPlan.create({
         data: {
           raidId,
+          seasonId: version.currentSeasonId,
           difficulty: input.difficulty === "MYTHIC" ? 3 : 2,
-          season: input.season,
+          seasonNameSnapshot: version.currentSeason.name,
           name: input.name,
           createdBy: userId,
         },
@@ -345,8 +397,6 @@ function defaultGuildSetting() {
     serverName: "伊森利恩",
     serverSlug: process.env.WCL_GUILD_SERVER_SLUG ?? "isillien",
     serverRegion: (process.env.WCL_GUILD_SERVER_REGION ?? "CN").toUpperCase(),
-    zoneId: Number(process.env.WCL_RAID_ZONE_ID ?? 53),
-    season: process.env.WCL_SEASON ?? "current",
     source: "ENVIRONMENT" as const,
     updatedAt: null,
   };
@@ -479,7 +529,7 @@ function serializePlan(plan: RaidProgressPlanWithBosses) {
     raidBackground: assetUrl(plan.raid.background),
     zoneId: plan.raid.wclZoneId,
     difficulty: plan.difficulty === 3 ? "MYTHIC" : "HEROIC",
-    season: plan.season,
+    season: plan.seasonNameSnapshot,
     name: plan.name,
     status: plan.status,
     startedAt: plan.startedAt.toISOString(),

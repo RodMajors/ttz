@@ -75,6 +75,7 @@ model User {
   /// 用户执行过的活动团队席位分配。
   assignedActivityTeamSeats                                               ActivityTeamSeat[]              @relation("ActivityTeamSeatAssigner")
   updatedWclGuildProgressSetting                                          WclGuildProgressSetting[]
+  updatedGameVersionStates                                                GameVersionState[]
 
   @@index([isApproved, status], map: "idx_users_approval")
   @@index([reviewedBy], map: "idx_users_reviewed_by")
@@ -461,11 +462,93 @@ model ActivitySignupChoice {
   @@map("activity_signup_choices")
 }
 
+model GameExpansion {
+  id          BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  code        String       @unique(map: "uk_game_expansion_code") @db.VarChar(32)
+  name        String       @db.VarChar(64)
+  nameEn      String?      @map("name_en") @db.VarChar(64)
+  versionMajor Int         @unique(map: "uk_game_expansion_major") @map("version_major") @db.UnsignedSmallInt
+  sortOrder   Int          @default(0) @map("sort_order")
+  seasons     GameSeason[]
+  patches     GamePatch[]
+
+  @@map("game_expansions")
+}
+
+model GameSeason {
+  id           BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  expansionId  BigInt            @map("expansion_id") @db.UnsignedBigInt
+  code         String            @unique(map: "uk_game_season_code") @db.VarChar(48)
+  name         String            @db.VarChar(96)
+  nameEn       String?           @map("name_en") @db.VarChar(96)
+  ordinal      Int               @db.UnsignedSmallInt
+  wclSeasonKey String?           @map("wcl_season_key") @db.VarChar(64)
+  startsAt     DateTime?         @map("starts_at") @db.DateTime(0)
+  endsAt       DateTime?         @map("ends_at") @db.DateTime(0)
+  sortOrder    Int               @default(0) @map("sort_order")
+  expansion    GameExpansion     @relation(fields: [expansionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_game_season_expansion")
+  patches      GamePatch[]
+  raids        raids[]
+  dungeonEntries GameSeasonDungeon[]
+  progressPlans RaidProgressPlan[]
+  currentState GameVersionState?
+
+  @@unique([expansionId, ordinal], map: "uk_game_season_expansion_ordinal")
+  @@index([expansionId, sortOrder], map: "idx_game_season_expansion_order")
+  @@map("game_seasons")
+}
+
+model GamePatch {
+  id          BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  expansionId BigInt             @map("expansion_id") @db.UnsignedBigInt
+  seasonId    BigInt?            @map("season_id") @db.UnsignedBigInt
+  version     String             @db.VarChar(24)
+  releasedAt  DateTime?          @map("released_at") @db.DateTime(0)
+  notes       String?            @db.VarChar(255)
+  expansion   GameExpansion      @relation(fields: [expansionId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_game_patch_expansion")
+  season      GameSeason?        @relation(fields: [seasonId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_game_patch_season")
+  currentState GameVersionState? @relation("CurrentGamePatch")
+  dataRuns    GameDataSyncRun[]
+  introducedRaids raids[] @relation("RaidIntroducedByPatch")
+
+  @@unique([expansionId, version], map: "uk_game_patch_expansion_version")
+  @@index([seasonId, releasedAt], map: "idx_game_patch_season_release")
+  @@map("game_patches")
+}
+
+model GameVersionState {
+  id             Int          @id @default(1) @db.TinyInt
+  currentSeasonId BigInt      @unique(map: "uk_game_version_current_season") @map("current_season_id") @db.UnsignedBigInt
+  currentPatchId BigInt?      @unique(map: "uk_game_version_current_patch") @map("current_patch_id") @db.UnsignedBigInt
+  updatedBy      BigInt?      @map("updated_by") @db.UnsignedBigInt
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  note           String?      @db.VarChar(255)
+  currentSeason  GameSeason   @relation(fields: [currentSeasonId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_game_version_current_season")
+  currentPatch   GamePatch?   @relation("CurrentGamePatch", fields: [currentPatchId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_game_version_current_patch")
+  updater        User?        @relation(fields: [updatedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_game_version_updated_by")
+
+  @@map("game_version_state")
+}
+
+model GameSeasonDungeon {
+  seasonId             BigInt     @map("season_id") @db.UnsignedBigInt
+  dungeonId            BigInt     @map("dungeon_id") @db.UnsignedBigInt
+  sortOrder            Int        @default(0) @map("sort_order")
+  season               GameSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_game_season_dungeon_season")
+  dungeon              dungeons   @relation(fields: [dungeonId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_game_season_dungeon_dungeon")
+
+  @@id([seasonId, dungeonId])
+  @@index([seasonId, sortOrder], map: "idx_game_season_dungeon_order")
+  @@map("game_season_dungeons")
+}
+
 model RaidProgressPlan {
   id                        BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
   raidId                    BigInt                     @map("raid_id") @db.UnsignedBigInt
+  seasonId                  BigInt                     @map("season_id") @db.UnsignedBigInt
   difficulty                Int                        @db.TinyInt
-  season                    String                     @db.VarChar(32)
+  /// 历史显示快照，保留创建计划时的季名用于旧接口和历史展示。
+  seasonNameSnapshot        String                     @map("season_name_snapshot") @db.VarChar(96)
   name                      String                     @db.VarChar(128)
   status                    String                     @default("ACTIVE") @db.VarChar(16)
   startedAt                 DateTime                   @default(now()) @map("started_at") @db.DateTime(0)
@@ -479,6 +562,7 @@ model RaidProgressPlan {
   createdAt                 DateTime                   @default(now()) @map("created_at") @db.DateTime(0)
   updatedAt                 DateTime                   @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
   raid                      raids                      @relation(fields: [raidId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_progress_plan_raid")
+  gameSeason                GameSeason                 @relation(fields: [seasonId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_progress_plan_season")
   creator                   User?                      @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_progress_plan_creator")
   bosses                    RaidBossProgress[]
   raidActivities            activity_raid_ext[]
@@ -488,9 +572,9 @@ model RaidProgressPlan {
   signupSnapshots           ActivitySignupSnapshot[]
   wclAttendanceReports      WclGuildAttendanceReport[]
 
-  @@unique([raidId, difficulty], map: "uk_raid_progress_plan_raid_difficulty")
+  @@unique([raidId, difficulty, seasonId], map: "uk_raid_progress_plan_raid_difficulty_season")
   @@index([status, difficulty], map: "idx_raid_progress_plan_status")
-  @@index([raidId, season], map: "idx_raid_progress_plan_raid_season")
+  @@index([raidId, seasonId], map: "idx_raid_progress_plan_raid_season")
   @@map("raid_progress_plans")
 }
 
@@ -761,6 +845,7 @@ model GameDataSyncRun {
   id                 BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
   /// 本批游戏客户端 build。
   sourceBuild        String    @map("source_build") @db.VarChar(32)
+  gamePatchId        BigInt?   @map("game_patch_id") @db.UnsignedBigInt
   /// 本批数据语言。
   locale             String    @db.VarChar(16)
   /// 输入 manifest 的 SHA-256。
@@ -775,6 +860,7 @@ model GameDataSyncRun {
   isCurrent          Boolean   @default(false) @map("is_current")
   /// 当前资料集互斥槽位；当前行固定为 1，其余历史行为 NULL，依唯一键保证至多一份 current。
   currentDatasetSlot Int?      @unique(map: "uk_game_data_current_slot") @map("current_dataset_slot") @db.UnsignedTinyInt
+  gamePatch          GamePatch? @relation(fields: [gamePatchId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_game_data_sync_patch")
   /// 运行开始时间。
   startedAt          DateTime  @default(now()) @map("started_at") @db.DateTime(0)
   /// 运行结束时间。
@@ -1391,8 +1477,6 @@ model WclGuildProgressSetting {
   serverName   String   @default("伊森利恩") @map("server_name") @db.VarChar(64)
   serverSlug   String   @default("isillien") @map("server_slug") @db.VarChar(64)
   serverRegion String   @default("CN") @map("server_region") @db.VarChar(16)
-  zoneId       Int      @default(53) @map("zone_id")
-  season       String   @default("current") @db.VarChar(32)
   updatedBy    BigInt?  @map("updated_by") @db.UnsignedBigInt
   createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(0)
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
@@ -1674,8 +1758,6 @@ model dungeons {
   name                     String                     @unique(map: "uk_dungeon_name") @db.VarChar(64)
   wcl_id                   Int
   short_name               String?                    @db.VarChar(32)
-  expansion                String?                    @db.VarChar(32)
-  season                   String?                    @db.VarChar(32)
   map_id                   Int?
   icon                     String?                    @db.VarChar(255)
   background               String?                    @db.VarChar(255)
@@ -1684,6 +1766,7 @@ model dungeons {
   created_at               DateTime                   @default(now()) @db.DateTime(0)
   updated_at               DateTime                   @default(now()) @db.DateTime(0)
   activity_mythic_plus_ext activity_mythic_plus_ext[]
+  seasonEntries            GameSeasonDungeon[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1713,24 +1796,29 @@ model notification_deliveries {
 model raids {
   id                  BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
   name                String                   @unique(map: "uk_raid_name") @db.VarChar(64)
-  wclZoneId           Int?                     @unique(map: "uk_raid_wcl_zone_id") @map("wcl_zone_id")
   journalInstanceId   Int?                      @unique(map: "uk_raid_journal_instance") @map("journal_instance_id") @db.UnsignedInt
   short_name          String?                  @db.VarChar(32)
-  expansion           String?                  @db.VarChar(32)
-  season              String?                  @db.VarChar(32)
   map_id              Int?
   icon                String?                  @db.VarChar(255)
   background          String?                  @db.VarChar(255)
   sort                Int?                     @default(0)
+  seasonId            BigInt                   @map("season_id") @db.UnsignedBigInt
+  wclZoneId           Int?                     @map("wcl_zone_id") @db.UnsignedInt
+  introducedPatchId   BigInt?                  @map("introduced_patch_id") @db.UnsignedBigInt
   is_active           Int                      @default(1) @db.TinyInt
   created_at          DateTime                 @default(now()) @db.DateTime(0)
   updated_at          DateTime                 @default(now()) @db.DateTime(0)
   activity_raid_ext   activity_raid_ext[]
   bosses              bosses[]
   progressPlans       RaidProgressPlan[]
+  season             GameSeason               @relation(fields: [seasonId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_season")
+  introducedPatch    GamePatch?               @relation("RaidIntroducedByPatch", fields: [introducedPatchId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_raid_introduced_patch")
   journalInstance     GameJournalInstance?     @relation(fields: [journalInstanceId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_journal_instance")
   positioningMapSource PositioningMapSource?
   positioningBoards PositioningBoard[]
+
+  @@index([seasonId, wclZoneId], map: "idx_raid_season_wcl_zone")
+  @@index([introducedPatchId], map: "idx_raid_introduced_patch")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments

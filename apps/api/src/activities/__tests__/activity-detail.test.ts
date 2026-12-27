@@ -3,6 +3,33 @@ import type { PrismaService } from "../../database/prisma.service";
 import { ActivitiesService } from "../service/activities.service";
 
 describe("activity detail DTO", () => {
+  it("serializes mythic-plus dungeon and key level without raid details", async () => {
+    const activity = {
+      ...fixture(0),
+      typeDefinition: { code: "mythic_plus_push", name: "大秘境冲层" },
+      activity_mythic_plus_ext: {
+        dungeon_id: 12n,
+        key_level: 15,
+        dungeons: { name: "时序幽影", icon: null, background: null },
+      },
+    };
+    const service = new ActivitiesService({
+      activity: { findFirst: vi.fn().mockResolvedValue(activity) },
+    } as unknown as PrismaService);
+
+    const result = await service.get(1n, member());
+
+    expect(result.raid).toBeNull();
+    expect(result.mythicPlus).toEqual({
+      dungeonId: "12",
+      dungeonName: "时序幽影",
+      dungeonIcon: null,
+      dungeonBackground: null,
+      keyLevel: 15,
+    });
+    expect(result.teamLayout).toBeNull();
+  });
+
   it("hides another creator's draft from ordinary members", async () => {
     const activity = fixture(0);
     activity.status = 0;

@@ -12,6 +12,7 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import {
+  gameVersionSchema,
   idSchema,
   raidBossAttemptListSchema,
   raidBossBestPullGraphSchema,
@@ -64,6 +65,14 @@ export class RaidProgressController {
   @apiSuccessResponse(200, toOpenApiSchema(raidCatalogSchema), "团本目录")
   catalog() {
     return this.service.listCatalog();
+  }
+
+  @Get("game-version")
+  @Public()
+  @ApiOperation({ summary: "获取当前游戏版本" })
+  @apiSuccessResponse(200, toOpenApiSchema(gameVersionSchema.nullable()), "当前资料片、赛季、补丁和 Wowdata build")
+  gameVersion() {
+    return this.service.getCurrentGameVersion();
   }
 
   @Post("sync")
