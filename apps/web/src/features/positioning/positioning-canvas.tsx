@@ -1,5 +1,6 @@
 "use client";
 
+import { LaserPointer } from "@excalidraw/laser-pointer";
 import type {
   PositioningBoard,
   PositioningCharacterView,
@@ -9,6 +10,7 @@ import type {
   PositioningState,
 } from "@ttz/contracts/positioning";
 import type Konva from "konva";
+import { getStroke } from "perfect-freehand";
 import { createElement, type ImgHTMLAttributes, type RefObject, useEffect, useRef, useState } from "react";
 import {
   Circle as CanvasCircle,
@@ -47,7 +49,84 @@ import {
 } from "./scene";
 import { WorkspaceMessage } from "./workspace-message";
 
+type TextEditSelection = { kind: "ALL" } | { kind: "POINT"; clientX: number; clientY: number };
+type TextEditState = { id: string; value: string; selection: TextEditSelection };
+type TransformSettings = Partial<PositioningEntity["settings"]>;
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
+const laserTrailDuration = 720;
+type LaserSample = { point: [number, number, number]; at: number };
+type LaserStroke = { id: number; start: Point; samples: LaserSample[]; color: string; width: number };
+type LaserVisualSegment = {
+  glow: [number, number][];
+  outline: [number, number][];
+  opacity: number;
+};
+
+function appendLaserSample(previous: LaserSample[], point: [number, number, number], at: number) {
+  const last = previous.at(-1);
+  if (!last) return [{ point, at }];
+  const distance = Math.hypot(point[0] - last.point[0], point[1] - last.point[1]);
+  const steps = Math.max(1, Math.ceil(distance / 2.5));
+  const additions = Array.from({ length: steps }, (_, index) => {
+    const t = (index + 1) / steps;
+    return {
+      point: [
+        last.point[0] + (point[0] - last.point[0]) * t,
+        last.point[1] + (point[1] - last.point[1]) * t,
+        last.point[2] + (point[2] - last.point[2]) * t,
+      ] as [number, number, number],
+      at: last.at + (at - last.at) * t,
+    };
+  });
+  return [...previous, ...additions].filter((sample) => at - sample.at < laserTrailDuration);
+}
+
+function laserVisual(stroke: LaserStroke, now: number, cameraScale: number) {
+  const samples = stroke.samples.filter(({ at }) => now - at < laserTrailDuration);
+  if (!samples.length) return null;
+
+  // 不能给整条轨迹使用同一个 opacity，否则鼠标按住时会“整条一起淡出”。
+  // 将尾部切成带少量重叠的平滑片段，最早的片段先消失，形成类似贪吃蛇的效果。
+  const logicalSize = Math.max(0.2, (stroke.width / Math.max(cameraScale, 0.001)) * 0.48);
+  const segments: LaserVisualSegment[] = [];
+  const chunkSize = 14;
+  const overlap = 3;
+  for (let start = 0; start < samples.length - 1; start += chunkSize - overlap) {
+    const chunk = samples.slice(start, Math.min(samples.length, start + chunkSize));
+    if (chunk.length < 2) continue;
+    const pressurePoints = chunk.map(
+      ({ point, at }) =>
+        [point[0], point[1], clamp(1 - (now - at) / laserTrailDuration, 0.04, 1)] as [number, number, number],
+    );
+    const outline = getStroke(pressurePoints, {
+      size: logicalSize,
+      thinning: 0.08,
+      smoothing: 0.9,
+      streamline: 0.72,
+      simulatePressure: false,
+      last: start + chunk.length >= samples.length,
+      start: { cap: true },
+      end: { cap: true },
+    });
+    const laser = new LaserPointer({
+      size: logicalSize * 0.32,
+      streamline: 0.72,
+      simplify: 0.04,
+      simplifyPhase: "output",
+      keepHead: true,
+      sizeMapping: ({ runningLength, totalLength }) => clamp(runningLength / Math.max(totalLength, 1), 0.12, 1),
+    });
+    for (const point of pressurePoints) laser.addPoint(point);
+    const newest = chunk.at(-1);
+    segments.push({
+      glow: laser.getStrokeOutline().map(([x, y]) => [x, y]),
+      outline: outline.map(([x, y]) => [x, y]),
+      opacity: newest ? clamp(1 - (now - newest.at) / laserTrailDuration, 0, 1) : 0,
+    });
+  }
+  return { segments, shadowBlur: 1.5 / Math.max(cameraScale, 0.001) };
+}
+
 function loadImage(url: string) {
   const cached = imageCache.get(url);
   if (cached) return cached;
@@ -133,6 +212,7 @@ function useImage(url?: string | null) {
 type Props = {
   document: PositioningDocument;
   mapUrl?: string | null;
+  mapAspect?: number | null;
   mapYards?: number | null;
   mapLoading?: boolean;
   characters: Record<string, PositioningCharacterView>;
@@ -155,10 +235,8 @@ type Props = {
     size?: { width: number; height: number; rotationDeg: number },
     brush?: BrushSettings,
   ) => void;
-  onTransformPreview: (state: PositioningState, size?: { width: number; height: number }) => void;
-  onTransformSelectionPreview: (
-    changes: Array<{ state: PositioningState; size?: { width: number; height: number } }>,
-  ) => void;
+  onTransformPreview: (state: PositioningState, size?: TransformSettings) => void;
+  onTransformSelectionPreview: (changes: Array<{ state: PositioningState; size?: TransformSettings }>) => void;
   onShapeSettings: (id: string, patch: Partial<PositioningEntity["settings"]>) => void;
   onGestureStart: () => void;
   onGestureCommit: () => void;
@@ -173,6 +251,7 @@ type Props = {
 export default function PositioningCanvas({
   document,
   mapUrl,
+  mapAspect,
   mapYards,
   mapLoading = false,
   characters,
@@ -206,28 +285,49 @@ export default function PositioningCanvas({
   const [move, setMove] = useState<(Point & { id: string }) | null>(null);
   const [transformingIds, setTransformingIds] = useState<Set<string>>(new Set());
   const transformBase = useRef(new Map<string, PositioningEntity["settings"]>());
+  const traceOutline = useRef<Konva.Line>(null);
   const trace = useRef<Konva.Line>(null);
-  const brush = useRef<{ start: Point; points: [number, number][]; placement: Placement } | null>(null);
+  const brush = useRef<{
+    start: Point;
+    points: [number, number][];
+    placement: Placement;
+    laserSamples?: LaserSample[];
+    laserId?: number;
+    laserColor?: string;
+    laserWidth?: number;
+  } | null>(null);
   const [drawing, setDrawing] = useState<{ placement: Placement; start: Point; end: Point } | null>(null);
   const [measurement, setMeasurement] = useState<{ start: Point; end: Point } | null>(null);
-  const [laserStrokes, setLaserStrokes] = useState<
-    Array<{ id: number; start: Point; points: [number, number][]; createdAt: number }>
-  >([]);
+  const [laserStrokes, setLaserStrokes] = useState<LaserStroke[]>([]);
+  const [activeLaser, setActiveLaser] = useState<LaserStroke | null>(null);
+  const [laserNow, setLaserNow] = useState(0);
   const [selectionRect, setSelectionRect] = useState<{ start: Point; end: Point } | null>(null);
-  const [editingText, setEditingText] = useState<{ id: string; value: string } | null>(null);
+  const [editingText, setEditingText] = useState<TextEditState | null>(null);
+  const textEditor = useRef<HTMLTextAreaElement>(null);
   const cancelTextEditing = useRef(false);
   const selectionStart = useRef<Point | null>(null);
   const [view, setView] = useState({ width: 1, height: 1 });
   const map = useImage(mapUrl);
-  const width = document.frames[0].aspect * logicalHeight;
+  // 旧草稿可能保留了切换底图前的 aspect。渲染时以实际底图比例为准，避免底图在
+  // 固定坐标画布中被 contain 成上下/左右大片空白；保存时后端仍会把 aspect 固化到文档。
+  const canvasAspect = map
+    ? map.naturalWidth / Math.max(1, map.naturalHeight)
+    : (mapAspect ?? document.frames[0].aspect);
+  const renderDocument =
+    Math.abs(canvasAspect - document.frames[0].aspect) < 0.0001
+      ? document
+      : { ...document, frames: [{ ...document.frames[0], aspect: canvasAspect }] as PositioningDocument["frames"] };
+  const width = canvasAspect * logicalHeight;
   const logical = { width, height: logicalHeight };
+  // 底图不能裁切：战术坐标必须对应完整地图，比例不一致时保留背景空白区域。
+  const mapRect = map ? containImageRect(width, logicalHeight, map.naturalWidth, map.naturalHeight) : null;
   const baseCamera = fitCamera(view, logical);
   const [camera, setCamera] = useState<Camera>(baseCamera);
   const pan = useRef<{ pointer: Point; camera: Camera } | null>(null);
   const spaceHeld = useRef(false);
   const selectedState = document.frames[0].states.find(({ entityId }) => entityId === selected);
   const selectedEntity = document.entities.find(({ id }) => id === selected);
-  const scene = resolveScene(document, move);
+  const scene = resolveScene(renderDocument, move);
   const lines = sceneConnections(scene, width);
   const resolvedStates = new Map(scene.map(({ state }) => [state.entityId, state]));
   const targetStates = new Map(document.frames[0].states.map((state) => [state.entityId, state]));
@@ -242,6 +342,18 @@ export default function PositioningCanvas({
   useEffect(() => {
     setCamera(baseCamera);
   }, [baseCamera.scale, baseCamera.x, baseCamera.y]);
+
+  useEffect(() => {
+    if (!editingText) return;
+    const frame = requestAnimationFrame(() => {
+      const editor = textEditor.current;
+      if (!editor) return;
+      editor.focus();
+      if (editingText.selection.kind === "ALL") editor.select();
+      else setTextCaretAtPoint(editor, editingText.selection.clientX, editingText.selection.clientY);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editingText?.id, editingText?.selection]);
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
@@ -266,12 +378,14 @@ export default function PositioningCanvas({
   }, []);
 
   const clampCamera = (next: Camera): Camera => {
-    const minX = view.width - logical.width * next.scale;
-    const minY = view.height - logical.height * next.scale;
+    const clampAxis = (position: number, viewSize: number, logicalSize: number) => {
+      const contentSize = logicalSize * next.scale;
+      return contentSize <= viewSize ? (viewSize - contentSize) / 2 : clamp(position, viewSize - contentSize, 0);
+    };
     return {
       ...next,
-      x: next.scale <= baseCamera.scale + 0.0001 ? baseCamera.x : clamp(next.x, minX, 0),
-      y: next.scale <= baseCamera.scale + 0.0001 ? baseCamera.y : clamp(next.y, minY, 0),
+      x: next.scale <= baseCamera.scale + 0.0001 ? baseCamera.x : clampAxis(next.x, view.width, logical.width),
+      y: next.scale <= baseCamera.scale + 0.0001 ? baseCamera.y : clampAxis(next.y, view.height, logical.height),
     };
   };
 
@@ -295,14 +409,7 @@ export default function PositioningCanvas({
       const original = transformBase.current.get(id) ?? entity?.settings;
       if (!node || !source || !entity || !original) return [];
       const point = normalizePoint(node.position(), logical);
-      const size =
-        "width" in original && operation === "resize"
-          ? {
-              width: clamp(original.width * node.scaleX(), 4, 4000),
-              height: clamp(original.height * node.scaleY(), 4, 4000),
-            }
-          : undefined;
-      if (size && entity.kind === "CREATURE") size.height = size.width;
+      const size = transformedSettings(entity, original, node, operation);
       return [
         {
           state: {
@@ -407,11 +514,17 @@ export default function PositioningCanvas({
     if (!tr) return;
     if (transformingIds.size > 0) return;
     const nodes =
-      canEdit && !tool && !targetMode
+      canEdit && !tool && !targetMode && !editingText
         ? selectedIds.flatMap((id) => {
             const state = document.frames[0].states.find((entry) => entry.entityId === id);
             const entity = document.entities.find((entry) => entry.id === id);
-            if (!state || state.locked || entity?.kind === "CONE") return [];
+            if (
+              !state ||
+              state.locked ||
+              entity?.kind === "CONE" ||
+              (selectedIds.length === 1 && entity?.kind === "PATH")
+            )
+              return [];
             const node = stage.current?.findOne(`#${id}`);
             return node ? [node] : [];
           })
@@ -429,18 +542,28 @@ export default function PositioningCanvas({
     selected,
     selectedState?.locked,
     selectedEntity?.id,
+    editingText?.id,
   ]);
 
   useEffect(() => {
-    if (!laserStrokes.length) return;
+    if (!activeLaser && !laserStrokes.length) return;
     let frame = 0;
     const tick = (now: number) => {
-      setLaserStrokes((strokes) => strokes.filter(({ createdAt }) => now - createdAt < 1200));
+      setLaserNow(now);
+      if (!activeLaser) {
+        setLaserStrokes((strokes) => {
+          const live = strokes.filter((stroke) => {
+            const newest = stroke.samples.at(-1);
+            return newest !== undefined && now - newest.at < laserTrailDuration;
+          });
+          return live.length === strokes.length ? strokes : live;
+        });
+      }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [laserStrokes.length]);
+  }, [activeLaser?.id, laserStrokes.length]);
 
   const inside = (p: Point) => p.x >= 0 && p.y >= 0 && p.x <= width && p.y <= logicalHeight;
   const pointer = () => stage.current?.getPointerPosition();
@@ -448,6 +571,7 @@ export default function PositioningCanvas({
     const stroke = brush.current;
     brush.current = null;
     setDrawing(null);
+    traceOutline.current?.visible(false);
     trace.current?.visible(false);
     if (!canEdit || !stroke) return;
     const endpoint = stroke.points.at(-1) ?? [0, 0];
@@ -464,10 +588,18 @@ export default function PositioningCanvas({
       return;
     }
     if (stroke.placement.kind === "FADE_PEN") {
-      if (stroke.points.length > 1) {
+      setActiveLaser(null);
+      const samples = stroke.laserSamples ?? [];
+      if (samples.length >= 2) {
         setLaserStrokes((strokes) => [
           ...strokes.slice(-7),
-          { id: performance.now(), start: stroke.start, points: stroke.points, createdAt: performance.now() },
+          {
+            id: performance.now(),
+            start: stroke.start,
+            samples,
+            color: stroke.laserColor ?? brushSettings.color,
+            width: stroke.laserWidth ?? brushSettings.strokeWidth,
+          },
         ]);
       }
       return;
@@ -567,15 +699,41 @@ export default function PositioningCanvas({
             const logicalPoint = screenToCanvas(p, camera);
             setMeasurement(null);
             if (tool && canEdit && inside(logicalPoint)) {
-              brush.current = { start: logicalPoint, points: [[0, 0]], placement: tool };
-              setDrawing({ placement: tool, start: logicalPoint, end: logicalPoint });
+              const now = performance.now();
+              setLaserNow(now);
+              const pressure = Math.max(event.evt.pressure, 0.25);
+              const laserSamples =
+                tool.kind === "FADE_PEN"
+                  ? [{ point: [0, 0, pressure] as [number, number, number], at: now }]
+                  : undefined;
+              brush.current = {
+                start: logicalPoint,
+                points: [[0, 0]],
+                placement: tool,
+                laserSamples,
+                laserId: tool.kind === "FADE_PEN" ? now : undefined,
+                laserColor: tool.kind === "FADE_PEN" ? brushSettings.color : undefined,
+                laserWidth: tool.kind === "FADE_PEN" ? brushSettings.strokeWidth : undefined,
+              };
+              if (tool.kind === "FADE_PEN") {
+                setActiveLaser({
+                  id: now,
+                  start: logicalPoint,
+                  samples: laserSamples ?? [],
+                  color: brushSettings.color,
+                  width: brushSettings.strokeWidth,
+                });
+                setDrawing(null);
+              } else {
+                setDrawing({ placement: tool, start: logicalPoint, end: logicalPoint });
+              }
               if (tool.kind === "TEXT") endGesture();
             } else if (event.target === stage.current && !tool) {
               selectionStart.current = logicalPoint;
               setSelectionRect({ start: logicalPoint, end: logicalPoint });
             }
           }}
-          onPointerMove={() => {
+          onPointerMove={(event) => {
             const p = pointer();
             if (!p) return;
             if (pan.current) {
@@ -602,15 +760,36 @@ export default function PositioningCanvas({
               clamp(clamp(point.x, 0, width) - active.start.x, -4000, 4000),
               clamp(clamp(point.y, 0, logicalHeight) - active.start.y, -4000, 4000),
             ];
+            if (active.placement.kind === "FADE_PEN") {
+              const now = performance.now();
+              setLaserNow(now);
+              const samples = appendLaserSample(
+                active.laserSamples ?? [],
+                [next[0], next[1], Math.max(event.evt.pressure, 0.25)],
+                now,
+              );
+              active.laserSamples = samples;
+              setActiveLaser({
+                id: active.laserId ?? now,
+                start: active.start,
+                samples,
+                color: active.laserColor ?? brushSettings.color,
+                width: active.laserWidth ?? brushSettings.strokeWidth,
+              });
+              return;
+            }
             setDrawing({ placement: active.placement, start: active.start, end: point });
-            if (active.placement.kind !== "PEN" && active.placement.kind !== "FADE_PEN") active.points[1] = next;
+            if (active.placement.kind !== "PEN") active.points[1] = next;
             else if (!last || Math.hypot(next[0] - last[0], next[1] - last[1]) >= 5) {
               if (active.points.length < 360) active.points.push(next);
               else active.points[359] = next;
             }
             trace.current?.position(active.start);
             trace.current?.points(active.points.flat());
-            trace.current?.visible(["PEN", "FADE_PEN", "ARROW", "LINE"].includes(active.placement.kind));
+            trace.current?.visible(["PEN", "ARROW", "LINE"].includes(active.placement.kind));
+            traceOutline.current?.position(active.start);
+            traceOutline.current?.points(active.points.flat());
+            traceOutline.current?.visible(active.placement.kind === "ARROW" || active.placement.kind === "LINE");
           }}
           onPointerUp={() => {
             if (pan.current) {
@@ -657,13 +836,24 @@ export default function PositioningCanvas({
             selectionStart.current = null;
             setSelectionRect(null);
             setDrawing(null);
+            setActiveLaser(null);
+            traceOutline.current?.visible(false);
             trace.current?.visible(false);
           }}
         >
           <Layer listening={false}>
-            <Group {...cameraProps(camera)}>
+            <Group {...cameraProps(camera)} clipX={0} clipY={0} clipWidth={width} clipHeight={logicalHeight}>
               <Rect width={width} height={logicalHeight} fill="#111827" />
-              {map ? <CanvasImage image={map} width={width} height={logicalHeight} /> : null}
+              {map && mapRect ? (
+                <CanvasImage
+                  image={map}
+                  x={mapRect.x}
+                  y={mapRect.y}
+                  width={mapRect.width}
+                  height={mapRect.height}
+                  listening={false}
+                />
+              ) : null}
               {!map ? (
                 <>
                   {Array.from({ length: Math.floor(width / 50) }, (_, index) => (
@@ -684,7 +874,6 @@ export default function PositioningCanvas({
                   ))}
                 </>
               ) : null}
-              <Rect width={width} height={logicalHeight} stroke="#475569" strokeWidth={2} />
             </Group>
           </Layer>
           <Layer listening={!tool}>
@@ -716,6 +905,7 @@ export default function PositioningCanvas({
                         key={entity.id}
                         entity={renderEntity}
                         state={state}
+                        editingText={editingText?.id === entity.id}
                         character={characters[entity.id]}
                         classColor={entity.kind === "CLASS" ? classColors.get(entity.classId) : undefined}
                         worldMarkers={worldMarkers}
@@ -737,9 +927,9 @@ export default function PositioningCanvas({
                         onHover={handleHover}
                         onEditLabel={
                           canEdit
-                            ? (id) => {
+                            ? (id, selection) => {
                                 const textState = document.frames[0].states.find((entry) => entry.entityId === id);
-                                if (textState) setEditingText({ id, value: textState.label });
+                                if (textState) setEditingText({ id, value: textState.label, selection });
                               }
                             : () => undefined
                         }
@@ -758,14 +948,7 @@ export default function PositioningCanvas({
                           if (selectedIds.length > 1) return;
                           const p = normalizePoint(node.position(), logical);
                           const original = transformBase.current.get(entity.id) ?? entity.settings;
-                          const size =
-                            "width" in original && operation === "resize"
-                              ? {
-                                  width: clamp(original.width * node.scaleX(), 4, 4000),
-                                  height: clamp(original.height * node.scaleY(), 4, 4000),
-                                }
-                              : undefined;
-                          if (size && entity.kind === "CREATURE") size.height = size.width;
+                          const size = transformedSettings(entity, original, node, operation);
                           node.scale({ x: 1, y: 1 });
                           node.position(
                             operation === "rotate"
@@ -800,14 +983,7 @@ export default function PositioningCanvas({
                           if (!transformBase.current.has(entity.id))
                             transformBase.current.set(entity.id, entity.settings);
                           const original = transformBase.current.get(entity.id) ?? entity.settings;
-                          const size =
-                            "width" in original && operation === "resize"
-                              ? {
-                                  width: clamp(original.width * node.scaleX(), 4, 4000),
-                                  height: clamp(original.height * node.scaleY(), 4, 4000),
-                                }
-                              : undefined;
-                          if (size && entity.kind === "CREATURE") size.height = size.width;
+                          const size = transformedSettings(entity, original, node, operation);
                           onTransformPreview(
                             {
                               ...source,
@@ -827,35 +1003,65 @@ export default function PositioningCanvas({
           <Layer name="editor-overlay" listening={!tool && canEdit && !targetMode}>
             <Group {...cameraProps(camera)}>
               <Line
+                ref={traceOutline}
+                visible={false}
+                listening={false}
+                stroke="#000000"
+                strokeWidth={5}
+                lineCap="round"
+                lineJoin="round"
+              />
+              <Line
                 ref={trace}
                 visible={false}
                 listening={false}
-                stroke={tool?.kind === "PEN" || tool?.kind === "FADE_PEN" ? brushSettings.color : "#7dd3fc"}
-                strokeWidth={tool?.kind === "PEN" || tool?.kind === "FADE_PEN" ? brushSettings.strokeWidth : 5}
-                dash={tool?.kind === "PEN" || tool?.kind === "FADE_PEN" ? dashArray(brushSettings.dash) : undefined}
+                stroke={tool?.kind === "PEN" ? brushSettings.color : "#ffffff"}
+                strokeWidth={tool?.kind === "PEN" ? brushSettings.strokeWidth : 3}
+                dash={tool?.kind === "PEN" ? dashArray(brushSettings.dash) : undefined}
                 lineCap="round"
               />
-              {laserStrokes.map((stroke) => (
-                <Group key={stroke.id} x={stroke.start.x} y={stroke.start.y}>
-                  <Line
-                    points={stroke.points.flat()}
-                    listening={false}
-                    opacity={clamp(1 - (performance.now() - stroke.createdAt) / 1200, 0, 1)}
-                    stroke={brushSettings.color}
-                    strokeWidth={brushSettings.strokeWidth}
-                    dash={dashArray(brushSettings.dash)}
-                    lineCap="round"
-                  />
-                </Group>
-              ))}
+              {[...laserStrokes, ...(activeLaser ? [activeLaser] : [])].map((stroke) => {
+                const visual = laserVisual(stroke, laserNow, camera.scale);
+                if (!visual) return null;
+                return (
+                  <Group key={stroke.id} x={stroke.start.x} y={stroke.start.y}>
+                    {visual.segments.map((segment, index) => (
+                      <Group key={`${stroke.id}-${index}`} listening={false} opacity={segment.opacity}>
+                        {segment.glow.length >= 3 ? (
+                          <Line
+                            points={segment.glow.flat()}
+                            closed
+                            listening={false}
+                            fill={stroke.color}
+                            opacity={0.16}
+                            shadowColor={stroke.color}
+                            shadowBlur={visual.shadowBlur}
+                          />
+                        ) : null}
+                        {segment.outline.length >= 3 ? (
+                          <Line
+                            points={segment.outline.flat()}
+                            closed
+                            listening={false}
+                            fill={stroke.color}
+                            lineJoin="round"
+                          />
+                        ) : null}
+                      </Group>
+                    ))}
+                  </Group>
+                );
+              })}
             </Group>
             <Transformer
               ref={transformer}
+              visible={!(selectedIds.length === 1 && selectedEntity?.kind === "PATH")}
+              padding={selectedIds.length === 1 && selectedEntity?.kind === "TEXT" ? 6 : 0}
               resizeEnabled={
                 selectedIds.length > 0 &&
                 selectedIds.every((id) => {
                   const entity = document.entities.find((entry) => entry.id === id);
-                  return !!entity && "width" in entity.settings && entity.kind !== "CONE";
+                  return !!entity && (("width" in entity.settings && entity.kind !== "CONE") || entity.kind === "TEXT");
                 })
               }
               rotateEnabled={
@@ -864,7 +1070,12 @@ export default function PositioningCanvas({
                   selectedIds.every((id) => {
                     const state = document.frames[0].states.find((entry) => entry.entityId === id);
                     const entity = document.entities.find((entry) => entry.id === id);
-                    return !state?.facingId && entity?.kind !== "CIRCLE" && entity?.kind !== "CONE";
+                    return (
+                      !state?.facingId &&
+                      entity?.kind !== "CIRCLE" &&
+                      entity?.kind !== "CONE" &&
+                      entity?.kind !== "PATH"
+                    );
                   }))
               }
               keepRatio={
@@ -971,6 +1182,19 @@ export default function PositioningCanvas({
                   y={selectedState.y * logicalHeight}
                   onChange={(patch) => onShapeSettings(selectedEntity.id, patch)}
                   onStateChange={(patch) => onTransformPreview({ ...selectedState, ...patch })}
+                  onGestureStart={onGestureStart}
+                  onGestureCommit={onGestureCommit}
+                />
+              </Group>
+            ) : null}
+            {selectedEntity?.kind === "PATH" && selectedState && selectedIds.length === 1 ? (
+              <Group {...cameraProps(camera)} listening={!targetMode}>
+                <PathEndpointHandles
+                  points={selectedEntity.settings.points}
+                  x={selectedState.x * width}
+                  y={selectedState.y * logicalHeight}
+                  rotation={selectedState.rotationDeg}
+                  onChange={(points) => onShapeSettings(selectedEntity.id, { points })}
                   onGestureStart={onGestureStart}
                   onGestureCommit={onGestureCommit}
                 />
@@ -1123,11 +1347,32 @@ export default function PositioningCanvas({
             const textState = document.frames[0].states.find(({ entityId }) => entityId === editingText.id);
             const textEntity = document.entities.find(({ id }) => id === editingText.id);
             if (!textState || !textEntity || textEntity.kind !== "TEXT") return null;
+            const textStyle = labelLayout(textEntity, textState);
+            const metrics = measureTextLayout(editingText.value, textStyle.fontFamily, textStyle.size);
+            const paddingX = 8;
+            const paddingY = 6;
+            const editorWidth = Math.max(textStyle.size * 2, metrics.width + paddingX * 2) * camera.scale;
+            const editorHeight = (metrics.height + paddingY * 2) * camera.scale;
+            const angle = (textState.rotationDeg * Math.PI) / 180;
+            const anchorX = textStyle.x * Math.cos(angle) - textStyle.y * Math.sin(angle);
+            const anchorY = textStyle.x * Math.sin(angle) + textStyle.y * Math.cos(angle);
+            const pivotX = textState.x * width * camera.scale + camera.x;
+            const pivotY = textState.y * logicalHeight * camera.scale + camera.y;
+            const left =
+              pivotX +
+              anchorX * camera.scale -
+              (textStyle.align === "CENTER" ? editorWidth / 2 : textStyle.align === "RIGHT" ? editorWidth : 0);
+            const top =
+              pivotY +
+              anchorY * camera.scale -
+              (textStyle.vertical === "MIDDLE" ? editorHeight / 2 : textStyle.vertical === "BOTTOM" ? editorHeight : 0);
             return (
               <textarea
-                ref={(node) => node?.focus()}
+                ref={textEditor}
                 value={editingText.value}
                 aria-label="编辑文字"
+                wrap="off"
+                spellCheck={false}
                 onChange={(event) =>
                   setEditingText((current) => (current ? { ...current, value: event.target.value } : current))
                 }
@@ -1143,11 +1388,24 @@ export default function PositioningCanvas({
                   }
                   if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) event.currentTarget.blur();
                 }}
-                className="absolute z-20 min-h-8 min-w-24 resize rounded-sm border border-primary bg-background/95 px-1 text-sm text-foreground outline-none"
+                className="absolute z-20 resize-none overflow-hidden border-0 bg-transparent outline-none selection:bg-sky-400/30"
                 style={{
-                  left: camera.x + textState.x * width * camera.scale,
-                  top: camera.y + textState.y * logicalHeight * camera.scale,
-                  transform: `translate(-50%, -50%) rotate(${textState.rotationDeg}deg)`,
+                  left,
+                  top,
+                  width: editorWidth,
+                  height: editorHeight,
+                  fontFamily: textStyle.fontFamily,
+                  fontSize: textStyle.size * camera.scale,
+                  lineHeight: 1.25,
+                  color: textStyle.color,
+                  textAlign: textStyle.align.toLowerCase() as "left" | "center" | "right",
+                  transform: `rotate(${textState.rotationDeg}deg)`,
+                  transformOrigin: `${pivotX - left}px ${pivotY - top}px`,
+                  whiteSpace: "pre",
+                  padding: `${paddingY * camera.scale}px ${paddingX * camera.scale}px`,
+                  boxSizing: "border-box",
+                  border: "1px solid rgba(110, 109, 217, 0.75)",
+                  caretColor: textStyle.color,
                 }}
               />
             );
@@ -1175,10 +1433,169 @@ function cameraProps({ x, y, scale }: Camera) {
   return { x, y, scaleX: scale, scaleY: scale };
 }
 
+function transformedSettings(
+  entity: PositioningEntity,
+  original: PositioningEntity["settings"],
+  node: Konva.Node,
+  operation: "move" | "resize" | "rotate",
+): TransformSettings | undefined {
+  if (operation !== "resize") return undefined;
+  if (entity.kind === "TEXT") {
+    const fontSize = "fontSize" in original ? original.fontSize : entity.settings.fontSize;
+    return { fontSize: clamp(fontSize * ((Math.abs(node.scaleX()) + Math.abs(node.scaleY())) / 2), 8, 200) };
+  }
+  if (!("width" in original)) return undefined;
+  const size = {
+    width: clamp(original.width * Math.abs(node.scaleX()), 4, 4000),
+    height: clamp(original.height * Math.abs(node.scaleY()), 4, 4000),
+  };
+  if (entity.kind === "CREATURE") size.height = size.width;
+  return size;
+}
+
+function measureTextLayout(text: string, fontFamily: string, fontSize: number) {
+  const lines = text.split("\n");
+  const context = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  if (context) context.font = `${fontSize}px ${fontFamily}`;
+  const widths = lines.map((line) =>
+    context ? context.measureText(line || " ").width : Math.max(1, line.length) * fontSize,
+  );
+  return {
+    width: Math.max(1, ...widths),
+    height: Math.max(1, lines.length) * fontSize * 1.25,
+    lineWidths: widths,
+    lines,
+  };
+}
+
+function setTextCaretAtPoint(editor: HTMLTextAreaElement, clientX: number, clientY: number) {
+  const position = document.caretPositionFromPoint?.(clientX, clientY);
+  if (position && (position.offsetNode === editor || editor.contains(position.offsetNode))) {
+    const index = Math.min(editor.value.length, position.offset);
+    editor.setSelectionRange(index, index);
+    return;
+  }
+  const range = document.caretRangeFromPoint?.(clientX, clientY);
+  if (range && (range.startContainer === editor || editor.contains(range.startContainer))) {
+    const index = Math.min(editor.value.length, range.startOffset);
+    editor.setSelectionRange(index, index);
+    return;
+  }
+
+  const metrics = measureTextLayout(
+    editor.value,
+    getComputedStyle(editor).fontFamily,
+    Number.parseFloat(getComputedStyle(editor).fontSize),
+  );
+  const bounds = editor.getBoundingClientRect();
+  const lineHeight =
+    Number.parseFloat(getComputedStyle(editor).lineHeight) ||
+    Number.parseFloat(getComputedStyle(editor).fontSize) * 1.25;
+  const lineIndex = clamp(Math.floor((clientY - bounds.top) / lineHeight), 0, metrics.lines.length - 1);
+  const line = metrics.lines[lineIndex] ?? "";
+  const prefix = editor.value
+    .split("\n")
+    .slice(0, lineIndex)
+    .reduce((length, value) => length + value.length + 1, 0);
+  const localX = clamp(clientX - bounds.left, 0, metrics.lineWidths[lineIndex] ?? 0);
+  const context = document.createElement("canvas").getContext("2d");
+  if (context) context.font = getComputedStyle(editor).font;
+  let charIndex = 0;
+  if (context) {
+    let nearest = Number.POSITIVE_INFINITY;
+    for (let index = 0; index <= line.length; index += 1) {
+      const distance = Math.abs(context.measureText(line.slice(0, index)).width - localX);
+      if (distance < nearest) {
+        nearest = distance;
+        charIndex = index;
+      }
+    }
+  }
+  const caret = Math.min(editor.value.length, prefix + charIndex);
+  editor.setSelectionRange(caret, caret);
+}
+
+function containImageRect(width: number, height: number, imageWidth: number, imageHeight: number) {
+  if (!imageWidth || !imageHeight) return { x: 0, y: 0, width, height };
+  const scale = Math.min(width / imageWidth, height / imageHeight);
+  const fittedWidth = imageWidth * scale;
+  const fittedHeight = imageHeight * scale;
+  return {
+    x: (width - fittedWidth) / 2,
+    y: (height - fittedHeight) / 2,
+    width: fittedWidth,
+    height: fittedHeight,
+  };
+}
+
 function conePreviewPath(radius: number) {
   const edgeX = Math.sin(Math.PI / 6) * radius;
   const edgeY = -Math.cos(Math.PI / 6) * radius;
   return `M 0 0 L ${-edgeX} ${edgeY} A ${radius} ${radius} 0 0 1 ${edgeX} ${edgeY} Z`;
+}
+
+function PathEndpointHandles({
+  points,
+  x,
+  y,
+  rotation,
+  onChange,
+  onGestureStart,
+  onGestureCommit,
+}: {
+  points: Array<[number, number]>;
+  x: number;
+  y: number;
+  rotation: number;
+  onChange: (points: Array<[number, number]>) => void;
+  onGestureStart: () => void;
+  onGestureCommit: () => void;
+}) {
+  const updateEndpoint = (index: number, point: Point) =>
+    onChange(points.map((current, currentIndex) => (currentIndex === index ? [point.x, point.y] : current)));
+
+  return (
+    <Group x={x} y={y} rotation={rotation}>
+      {[0, points.length - 1].map((index) => {
+        const point = points[index];
+        if (!point) return null;
+        return (
+          <CanvasCircle
+            key={index === 0 ? "start" : "end"}
+            x={point[0]}
+            y={point[1]}
+            radius={8}
+            fill="#ffffff"
+            stroke="#6E6DD9"
+            strokeWidth={2}
+            draggable
+            onMouseDown={(event) => {
+              event.cancelBubble = true;
+            }}
+            onTouchStart={(event) => {
+              event.cancelBubble = true;
+            }}
+            onMouseEnter={(event) => event.target.getStage()?.container().style.setProperty("cursor", "pointer")}
+            onMouseLeave={(event) => event.target.getStage()?.container().style.removeProperty("cursor")}
+            onDragStart={(event) => {
+              event.cancelBubble = true;
+              onGestureStart();
+            }}
+            onDragMove={(event) => {
+              event.cancelBubble = true;
+              const position = event.currentTarget.position();
+              updateEndpoint(index, position);
+            }}
+            onDragEnd={(event) => {
+              event.cancelBubble = true;
+              updateEndpoint(index, event.currentTarget.position());
+              onGestureCommit();
+            }}
+          />
+        );
+      })}
+    </Group>
+  );
 }
 
 function ShapeHandles({
@@ -1455,6 +1872,7 @@ function AnimatedCreatureImage(props: ImgHTMLAttributes<HTMLImageElement>) {
 function EntityNode({
   entity,
   state,
+  editingText,
   character,
   classColor,
   worldMarkers,
@@ -1478,6 +1896,7 @@ function EntityNode({
 }: {
   entity: PositioningEntity;
   state: PositioningState;
+  editingText: boolean;
   character?: PositioningCharacterView;
   classColor?: string | null;
   worldMarkers: PositioningBoard["worldMarkers"];
@@ -1492,7 +1911,7 @@ function EntityNode({
   targetMode: TargetMode | null;
   onTargetPick: (id: string) => void;
   onHover: (id: string | null) => void;
-  onEditLabel: (id: string) => void;
+  onEditLabel: (id: string, selection: TextEditSelection) => void;
   onCommit: (node: Konva.Node, operation: "move" | "resize" | "rotate") => void;
   onPreview: (node: Konva.Node, operation: "move" | "resize" | "rotate") => void;
   onTransformStart: () => void;
@@ -1528,6 +1947,41 @@ function EntityNode({
   const upright = useRef<Konva.Group>(null);
   const pulse = useRef<Konva.Path>(null);
   const animate = entity.kind === "CIRCLE" && !!entity.settings.pulse && entity.settings.fillEnabled !== false;
+  const localBounds = () => {
+    if (entity.kind === "PATH") {
+      const points = entity.settings.points;
+      const stroke = entity.settings.strokeWidth + 2 * (entity.settings.outlineWidth ?? 0);
+      const xs = points.map(([pointX]) => pointX);
+      const ys = points.map(([, pointY]) => pointY);
+      return {
+        x: Math.min(...xs) - stroke / 2,
+        y: Math.min(...ys) - stroke / 2,
+        width: Math.max(...xs) - Math.min(...xs) + stroke,
+        height: Math.max(...ys) - Math.min(...ys) + stroke,
+      };
+    }
+    if ("width" in entity.settings) {
+      return {
+        x: -entity.settings.width / 2,
+        y: -entity.settings.height / 2,
+        width: entity.settings.width,
+        height: entity.settings.height,
+      };
+    }
+    const text = labelLayout(entity, state, classColor ?? character?.color);
+    const metrics = measureTextLayout(state.label, text.fontFamily, text.size);
+    const paddingX = 6;
+    const paddingY = 4;
+    return {
+      x: text.x - (text.align === "CENTER" ? metrics.width / 2 : text.align === "RIGHT" ? metrics.width : 0) - paddingX,
+      y:
+        text.y -
+        (text.vertical === "MIDDLE" ? metrics.height / 2 : text.vertical === "BOTTOM" ? metrics.height : 0) -
+        paddingY,
+      width: metrics.width + paddingX * 2,
+      height: metrics.height + paddingY * 2,
+    };
+  };
   useEffect(() => {
     const node = pulse.current;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -1548,38 +2002,72 @@ function EntityNode({
   return (
     <Group
       id={entity.id}
-      ref={
-        "width" in entity.settings
-          ? (group) => {
-              if (!group) return;
-              const original = group.getClientRect;
-              // Konva 的 Transformer 只读实体本体边界，而非装饰（文字、圆环等）。
-              group.getClientRect = (options) =>
-                tokenBounds.current?.getClientRect({
-                  ...options,
-                  relativeTo: options?.skipTransform ? group : options?.relativeTo,
-                  skipTransform: false,
-                }) ?? original.call(group, options);
-              return () => {
-                group.getClientRect = original;
-              };
-            }
-          : undefined
-      }
+      ref={(group) => {
+        if (!group) return;
+        const original = group.getClientRect;
+        // Transformer 默认会把标签、职业环和方向标记一起算入包围盒。
+        // 这里明确只返回实体本体（文字实体则返回文字编辑区域）的边界。
+        group.getClientRect = (options) => {
+          const bounds = localBounds();
+          if (options?.skipTransform) return bounds;
+          const absolute = group.getAbsoluteTransform();
+          const relative = options?.relativeTo?.getAbsoluteTransform().copy().invert();
+          const points = [
+            { x: bounds.x, y: bounds.y },
+            { x: bounds.x + bounds.width, y: bounds.y },
+            { x: bounds.x + bounds.width, y: bounds.y + bounds.height },
+            { x: bounds.x, y: bounds.y + bounds.height },
+          ].map((point) => {
+            const transformed = absolute.point(point);
+            return relative ? relative.point(transformed) : transformed;
+          });
+          const xs = points.map((point) => point.x);
+          const ys = points.map((point) => point.y);
+          return {
+            x: Math.min(...xs),
+            y: Math.min(...ys),
+            width: Math.max(...xs) - Math.min(...xs),
+            height: Math.max(...ys) - Math.min(...ys),
+          };
+        };
+        return () => {
+          group.getClientRect = original;
+        };
+      }}
       x={x}
       y={y}
       rotation={state.rotationDeg}
       listening={!state.locked}
       draggable={draggable}
       onClick={(event) => {
-        if (event.evt.button === 0) targetMode ? onTargetPick(entity.id) : onSelect(entity.id);
+        if (event.evt.button !== 0) return;
+        if (targetMode) {
+          onTargetPick(entity.id);
+          return;
+        }
+        if (entity.kind === "TEXT" && selected && !multiTransform) {
+          onEditLabel(entity.id, { kind: "POINT", clientX: event.evt.clientX, clientY: event.evt.clientY });
+          return;
+        }
+        onSelect(entity.id);
       }}
-      onTap={() => (targetMode ? onTargetPick(entity.id) : onSelect(entity.id))}
+      onTap={(event) => {
+        if (targetMode) {
+          onTargetPick(entity.id);
+          return;
+        }
+        if (entity.kind === "TEXT" && selected && !multiTransform) {
+          const touch = event.evt.changedTouches[0];
+          if (touch) onEditLabel(entity.id, { kind: "POINT", clientX: touch.clientX, clientY: touch.clientY });
+          return;
+        }
+        onSelect(entity.id);
+      }}
       onDblClick={() => {
-        if (entity.kind === "TEXT") onEditLabel(entity.id);
+        if (entity.kind === "TEXT" && !targetMode) onEditLabel(entity.id, { kind: "ALL" });
       }}
       onDblTap={() => {
-        if (entity.kind === "TEXT") onEditLabel(entity.id);
+        if (entity.kind === "TEXT" && !targetMode) onEditLabel(entity.id, { kind: "ALL" });
       }}
       onMouseEnter={() => onHover(entity.id)}
       onMouseLeave={() => onHover(null)}
@@ -1776,7 +2264,9 @@ function EntityNode({
             listening={false}
           />
         ) : null}
-        {label ? <EntityLabel text={label} style={labelLayout(entity, state, classColor ?? character?.color)} /> : null}
+        {label && !editingText ? (
+          <EntityLabel text={label} style={labelLayout(entity, state, classColor ?? character?.color)} />
+        ) : null}
       </Group>
       {highlighted && (!selected || multiSelected) && (
         <Group name="editor-overlay">
@@ -1803,10 +2293,21 @@ function EntityOutline({
   if (entity.kind === "PATH") return <Path data={linePath(entity)} {...props} strokeWidth={2} />;
   if (entity.kind === "TEXT") {
     const text = labelLayout(entity, state);
-    const width = Math.max(1, state.label.length) * text.size;
-    const x = text.x - (text.align === "CENTER" ? width / 2 : text.align === "RIGHT" ? width : 0);
-    const y = text.y - (text.vertical === "MIDDLE" ? text.size / 2 : text.vertical === "BOTTOM" ? text.size : 0);
-    return <Rect x={x} y={y} width={width} height={text.size} {...props} />;
+    const metrics = measureTextLayout(state.label, text.fontFamily, text.size);
+    const paddingX = 6;
+    const paddingY = 4;
+    const x = text.x - (text.align === "CENTER" ? metrics.width / 2 : text.align === "RIGHT" ? metrics.width : 0);
+    const y =
+      text.y - (text.vertical === "MIDDLE" ? metrics.height / 2 : text.vertical === "BOTTOM" ? metrics.height : 0);
+    return (
+      <Rect
+        x={x - paddingX}
+        y={y - paddingY}
+        width={metrics.width + paddingX * 2}
+        height={metrics.height + paddingY * 2}
+        {...props}
+      />
+    );
   }
   const { width, height } = entity.settings;
   return <Rect x={-width / 2} y={-height / 2} width={width} height={height} {...props} />;

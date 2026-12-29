@@ -239,7 +239,7 @@ export function makePlacement(
       state.keepAspect = false;
       break;
     case "TEXT":
-      entity = { id, kind: "TEXT", settings: { fontSize: 14 } };
+      entity = { id, kind: "TEXT", settings: { fontSize: 40 } };
       state.label = "战术标注";
       state.color = "#ffffff";
       break;
@@ -254,13 +254,14 @@ export function makePlacement(
             [0, 0],
             [120, 0],
           ],
-          strokeWidth: tool.kind === "PEN" ? 4 : 5,
+          strokeWidth: tool.kind === "PEN" ? 4 : 3,
           arrows: tool.kind === "ARROW" ? "END" : "NONE",
           endCap: tool.kind === "ARROW" ? "ARROW" : "NONE",
+          ...(tool.kind !== "PEN" ? { outlineColor: "#000000", outlineWidth: 1 } : {}),
           ...(tool.kind === "PEN" ? { freehand: true } : {}),
         },
       };
-      if (tool.kind === "PEN") state.color = "#ffffff";
+      state.color = "#ffffff";
       break;
     case "FADE_PEN":
     case "MEASURE":

@@ -250,15 +250,40 @@ export function dashArray(dash: "SOLID" | "DASH" | "DOT" | undefined) {
 export function labelLayout(entity: PositioningEntity, state: PositioningState, classColor?: string | null) {
   const style = state.labelStyle;
   const size = style?.size ?? (entity.kind === "TEXT" ? entity.settings.fontSize : 14);
-  const anchor = style?.anchor ?? (entity.kind === "TEXT" ? "CENTER" : "BOTTOM");
+  const centeredShape =
+    entity.kind === "PATH" ||
+    entity.kind === "CIRCLE" ||
+    entity.kind === "RECTANGLE" ||
+    entity.kind === "TRIANGLE" ||
+    entity.kind === "CONE";
+  const anchor = style?.anchor ?? (entity.kind === "TEXT" || centeredShape ? "CENTER" : "BOTTOM");
   const { width, height } = "width" in entity.settings ? entity.settings : { width: 0, height: 0 };
+  const bounds =
+    entity.kind === "PATH"
+      ? {
+          left: Math.min(...entity.settings.points.map(([x]) => x)),
+          right: Math.max(...entity.settings.points.map(([x]) => x)),
+          top: Math.min(...entity.settings.points.map(([, y]) => y)),
+          bottom: Math.max(...entity.settings.points.map(([, y]) => y)),
+        }
+      : { left: -width / 2, right: width / 2, top: -height / 2, bottom: height / 2 };
   const gap = style?.gap ?? 2;
   const fontFamily = style?.font === "MONO" ? "monospace" : style?.font === "SERIF" ? "serif" : "sans-serif";
   return {
     size,
     fontFamily,
-    x: anchor === "LEFT" ? -width / 2 - gap : anchor === "RIGHT" ? width / 2 + gap : 0,
-    y: anchor === "TOP" ? -height / 2 - gap : anchor === "BOTTOM" ? height / 2 + gap : 0,
+    x:
+      anchor === "LEFT"
+        ? bounds.left - gap
+        : anchor === "RIGHT"
+          ? bounds.right + gap
+          : (bounds.left + bounds.right) / 2,
+    y:
+      anchor === "TOP"
+        ? bounds.top - gap
+        : anchor === "BOTTOM"
+          ? bounds.bottom + gap
+          : (bounds.top + bounds.bottom) / 2,
     align: style?.align ?? (anchor === "LEFT" ? "RIGHT" : anchor === "RIGHT" ? "LEFT" : "CENTER"),
     vertical: style?.vertical ?? (anchor === "TOP" ? "BOTTOM" : anchor === "BOTTOM" ? "TOP" : "MIDDLE"),
     color: style?.color ?? classColor ?? (entity.kind === "SPEC" ? entity.classColor : null) ?? state.color,

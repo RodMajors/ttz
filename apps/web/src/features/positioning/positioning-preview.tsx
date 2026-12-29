@@ -24,7 +24,8 @@ import {
 /** 活动页 SVG 使用和交互画布相同的几何、关系、可见性和覆盖顺序。 */
 export function PositioningPreview({ board }: { board: PositioningBoard }) {
   const grid = useId();
-  const width = logicalHeight * board.document.frames[0].aspect;
+  const aspect = board.map ? board.map.width / board.map.height : board.document.frames[0].aspect;
+  const width = logicalHeight * aspect;
   const scene = resolveScene(board.document);
   return (
     <svg
@@ -40,7 +41,7 @@ export function PositioningPreview({ board }: { board: PositioningBoard }) {
       </defs>
       <rect width={width} height={logicalHeight} fill="#111827" />
       {board.map?.url ? (
-        <image href={board.map.url} width={width} height={logicalHeight} />
+        <image href={board.map.url} width={width} height={logicalHeight} preserveAspectRatio="xMidYMid meet" />
       ) : (
         <rect width={width} height={logicalHeight} fill={`url(#${grid})`} />
       )}

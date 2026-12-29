@@ -108,6 +108,7 @@ export function PositioningProperties({
   };
   const isArea =
     entity.kind === "CIRCLE" || entity.kind === "RECTANGLE" || entity.kind === "CONE" || entity.kind === "TRIANGLE";
+  const defaultLabelAnchor = entity.kind === "TEXT" || entity.kind === "PATH" || isArea ? "CENTER" : "BOTTOM";
   const circle = entity.kind === "CIRCLE" ? entity.settings : null;
   const model = renderedEntity.kind === "CREATURE" ? creatureFacing(renderedEntity) : null;
   const gameClass = classes.find(({ id, specs }) =>
@@ -629,7 +630,7 @@ export function PositioningProperties({
             <Row label="位置">
               <Choice
                 label="文字位置"
-                value={state.labelStyle?.anchor ?? (entity.kind === "TEXT" ? "CENTER" : "BOTTOM")}
+                value={state.labelStyle?.anchor ?? defaultLabelAnchor}
                 options={[
                   ["TOP", "上方", <ArrowUp key="ArrowUp" />],
                   ["BOTTOM", "下方", <ArrowDown key="ArrowDown" />],
@@ -639,7 +640,7 @@ export function PositioningProperties({
                 ]}
                 onChange={(anchor) => setStyle({ anchor })}
               />
-              {(state.labelStyle?.anchor ?? (entity.kind === "TEXT" ? "CENTER" : "BOTTOM")) !== "CENTER" && (
+              {(state.labelStyle?.anchor ?? defaultLabelAnchor) !== "CENTER" && (
                 <NumberField
                   label="文字间距"
                   value={state.labelStyle?.gap ?? 2}

@@ -611,7 +611,7 @@ function Editor({
     setSelected(entry.entity.id);
     if (asset.kind !== "PEN" && asset.kind !== "FADE_PEN") setTool(null);
   }
-  function transformPreview(state: PositioningState, size?: { width: number; height: number }) {
+  function transformPreview(state: PositioningState, size?: Partial<PositioningEntity["settings"]>) {
     preview((value) => {
       const existing = value.frames[0].states.find(({ entityId }) => entityId === state.entityId);
       if (!existing || existing.locked) return value;
@@ -630,20 +630,19 @@ function Editor({
     });
   }
   function transformSelectionPreview(
-    changes: Array<{ state: PositioningState; size?: { width: number; height: number } }>,
+    changes: Array<{ state: PositioningState; size?: Partial<PositioningEntity["settings"]> }>,
   ) {
     preview((value) => {
       let next = value;
       for (const change of changes) {
         const existing = next.frames[0].states.find(({ entityId }) => entityId === change.state.entityId);
         if (!existing || existing.locked) continue;
+        const changeSize = change.size;
         next = {
           ...next,
-          entities: change.size
+          entities: changeSize
             ? next.entities.map((entity) =>
-                entity.id === change.state.entityId
-                  ? updateEntitySettings(entity, change.size as Partial<PositioningEntity["settings"]>)
-                  : entity,
+                entity.id === change.state.entityId ? updateEntitySettings(entity, changeSize) : entity,
               )
             : next.entities,
           frames: [
@@ -1227,6 +1226,7 @@ function Editor({
             <Canvas
               document={document}
               mapUrl={currentMap?.url}
+              mapAspect={currentMap ? currentMap.width / currentMap.height : null}
               mapYards={currentMap?.yards ?? null}
               mapLoading={!!context.bossId && maps.isPending && !currentMap?.url}
               characters={characters}

@@ -5,8 +5,8 @@ export const logicalHeight = 1000;
 
 /** Canvas 坐标原点为底图左上角，不包含 DPR。 */
 export function fitCamera(view: Size, logical: Size): Camera {
-  // 底图铺满画布；宽高比例相同的 RaidPlan 地图不会再留下四周空隙。
-  const scale = Math.max(0.001, Math.max(view.width / logical.width, view.height / logical.height));
+  // 以等比 contain 拟合逻辑画布；不能为铺满容器而拉伸或裁切底图。
+  const scale = Math.max(0.001, Math.min(view.width / logical.width, view.height / logical.height));
   return {
     scale,
     x: (view.width - logical.width * scale) / 2,
