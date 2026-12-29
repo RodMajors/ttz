@@ -1,0 +1,121 @@
+apps/worker/src/activity-maintenance.test.ts
+  s_30e1cdb29a12a7::t_4e58400badef30 130-131
+apps/api/src/warcraft-logs/warcraft-logs.controller.test.ts
+  s_30e1cdb29a12a7::t_06c309638b4182 61,169
+  s_30e1cdb29a12a7::t_fd1f961f48729e 179-180
+  s_30e1cdb29a12a7::t_4e58400badef30 71-72
+apps/api/src/activities/service/activities.service.ts
+  s_30e1cdb29a12a7::t_32943e454c60a2 117,166
+  s_30e1cdb29a12a7::t_a38a84b3c31712 28,165,167,215,357-381,383-392,450-453,482-483,515-521
+  s_30e1cdb29a12a7::t_49862d62fe1525 431-449,473-477,512-514
+  s_30e1cdb29a12a7::t_1b0c2e25cbbd5e 478-481
+apps/worker/src/raid-progress-sync.ts
+  s_30e1cdb29a12a7::t_07a740528a2d7c 82-85,96,142,145,155
+  s_30e1cdb29a12a7::t_47d2a08477f273 130
+  s_30e1cdb29a12a7::t_04cc06cc3b03b8 92-95,97-99,134,140,148,153-154,156-159
+  s_30e1cdb29a12a7::t_b03a19710f4c44 91
+  s_30e1cdb29a12a7::t_c8caa091e59a7a 77-78,80-81,86,89,100-101,118,135-136,141,143-144,163
+  s_30e1cdb29a12a7::t_0e71af8fd7d546 79
+  s_30e1cdb29a12a7::t_90726ad3c7f4ce 131-133,137-139,160-162,164-168,171-172,191,251-252
+apps/api/src/activities/__tests__/activity-detail.test.ts
+  s_30e1cdb29a12a7::t_bda541f48bb062 6-32
+packages/database/scripts/wowdata-apply.test.mjs
+  s_30e1cdb29a12a7::t_6381bc27529b15 250,355
+apps/api/src/raid-progress/raid-progress.service.ts
+  s_30e1cdb29a12a7::t_a89ec0f2081c6c 24-29,83-87,92-95,97,116-146,304,310,314,316-317,325,339,532
+  s_30e1cdb29a12a7::t_600e6730c20b72 23
+  s_30e1cdb29a12a7::t_a3563db2f33034 88-91,98,311-312,315
+  s_30e1cdb29a12a7::t_592f242aed1d82 308-309,313,337
+packages/database/scripts/wowdata-apply.mjs
+  s_30e1cdb29a12a7::t_1f28e4755c6b57 254-257,261
+packages/contracts/src/index.ts
+  s_30e1cdb29a12a7::t_236a6d76eb0939 507-518
+  s_30e1cdb29a12a7::t_32943e454c60a2 179
+  s_30e1cdb29a12a7::t_4e7f44b8fc1d67 178,180,411-419,465-468,475,480-483
+  s_30e1cdb29a12a7::t_640b16405f5317 469-470,1131-1148
+apps/web/src/app/(main)/dashboard/_components/activity-schedule-fields.tsx
+  s_30e1cdb29a12a7::t_2a82a79844ef34 25
+packages/database/prisma/migrations/20261227110000_move_raid_season_fields/migration.sql
+  s_30e1cdb29a12a7::t_ae7d4a3927377c 14
+  s_30e1cdb29a12a7::t_011addbff81425 1-13,15-31
+apps/api/src/activities/__tests__/activity-create.test.ts
+  s_30e1cdb29a12a7::t_24e09df0126065 7-32
+  s_30e1cdb29a12a7::t_2b42db98673550 33-85
+apps/api/src/activities/__tests__/activities.openapi.test.ts
+  s_30e1cdb29a12a7::t_84aed768fffdfb 48-49
+apps/worker/src/raid-progress-sync.test.ts
+  s_30e1cdb29a12a7::t_0e43a41a71cc0b 28-31,33,45-49
+  s_30e1cdb29a12a7::t_f168bca8a7e9d8 32,86
+  s_30e1cdb29a12a7::t_1cf3ed5719a300 93
+  s_30e1cdb29a12a7::t_615df7474e4a42 24,82-83,85,87-89
+  s_30e1cdb29a12a7::t_5e86b03d4a4e66 84
+  s_30e1cdb29a12a7::t_942325999c82eb 27,120
+  s_30e1cdb29a12a7::t_b03a19710f4c44 123-124,126,130-132
+  s_30e1cdb29a12a7::t_18581fa6fdc1ad 71-74
+  s_30e1cdb29a12a7::t_09a854129577fc 5,57-61
+  s_30e1cdb29a12a7::t_e878bdea2eaa02 122,129
+  s_30e1cdb29a12a7::t_8c60ee7d087402 125,133
+  s_30e1cdb29a12a7::t_aead0c9f415f39 8,11,37-40
+  s_30e1cdb29a12a7::t_315246ff17cbc3 13,26,36
+packages/database/prisma/migrations/20261226140000_central_game_version_catalog/migration.sql
+  s_30e1cdb29a12a7::t_56136c0a69a8ec 138
+  s_30e1cdb29a12a7::t_95552f8e265305 1-137,139-167
+apps/web/src/app/(main)/dashboard/activities/new/activity-create-form.tsx
+  s_30e1cdb29a12a7::t_ecd89af9cdae01 9,45-46,56-59,129-131,166-167,170-171,354-367,372-382,392-402,427-429
+  s_30e1cdb29a12a7::t_2a82a79844ef34 168-169,368-371,383-391
+apps/api/src/raid-progress/raid-progress.controller.ts
+  s_30e1cdb29a12a7::t_4f45d506311eb6 70-77
+  s_30e1cdb29a12a7::t_8c60ee7d087402 15
+docs/game-version-management-design.md
+  s_30e1cdb29a12a7::t_e3cf46b3adab40 29,164
+  s_30e1cdb29a12a7::t_a8235bad48a0e9 3,5-7,9,13-14
+  s_30e1cdb29a12a7::t_99945db02fe8b7 8,10-11,100,102,104-107,116,122,130,138-139,155,184
+  s_30e1cdb29a12a7::t_9c879caf998c31 1-2,4,15-28,30-99,101,103,108-115,117-121,123-129,131-137,140-154,156-163,165-183,185-204
+  s_30e1cdb29a12a7::t_395ac09fe55272 12
+apps/api/src/warcraft-logs/wcl-reports.service.ts
+  s_30e1cdb29a12a7::t_faf14304907fcb 124-126,130
+  s_30e1cdb29a12a7::t_df9ababd4d9dd3 103-104,119-123,127-129,131-133
+apps/web/src/app/(main)/dashboard/activities/[id]/activity-detail-screen.tsx
+  s_30e1cdb29a12a7::t_1c5f240ec16af3 234,238-248,406-412,569-578
+apps/web/src/app/(main)/dashboard/activities/_components/activities-screen.tsx
+  s_30e1cdb29a12a7::t_32943e454c60a2 119-124,126-132
+  s_30e1cdb29a12a7::t_1cc1de22a0a4d0 136-137
+packages/database/prisma/migrations/20261227120000_require_raid_season/migration.sql
+  s_30e1cdb29a12a7::t_99abbe61b1042c 1-6,10-11
+  s_30e1cdb29a12a7::t_152c4975d0ffa4 7-9
+apps/web/src/app/(main)/dashboard/default/dashboard-overview.tsx
+  s_30e1cdb29a12a7::t_32943e454c60a2 117-122,124-130,134-135
+packages/database/prisma/schema.prisma
+  s_30e1cdb29a12a7::t_25fa6142390d05 491
+  s_30e1cdb29a12a7::t_e924af7729b5a3 848,863
+  s_30e1cdb29a12a7::t_b32333047a1d44 550-551,1769
+  s_30e1cdb29a12a7::t_acba9f11ad3f3b 78
+  s_30e1cdb29a12a7::t_771e1bc13ca621 512,1806-1807,1815,1819-1821
+  s_30e1cdb29a12a7::t_66b3b65cc13cfe 465-490,492-511,513-544
+  s_30e1cdb29a12a7::t_c55fa45ede640d 1805,1814
+  s_30e1cdb29a12a7::t_8c59ce6a353864 548,565,575,577
+apps/api/src/activities/controller/activities.controller.ts
+  s_30e1cdb29a12a7::t_f35c0ee406408e 91-98
+  s_30e1cdb29a12a7::t_de677b190534f5 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3bf7f783f4ffda06baff51eba4742a8654bfa632",
+  "prompts": {},
+  "humans": {
+    "h_745ff005454789": {
+      "author": "RodMajors <pro-vana@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_30e1cdb29a12a7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ad5b-c010-7e11-b388-c4116c8b10ce",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}

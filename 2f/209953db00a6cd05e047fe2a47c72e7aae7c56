@@ -1,0 +1,142 @@
+apps/worker/src/raid-progress-sync.test.ts
+  s_30e1cdb29a12a7::t_1a542d7a206a66 5-13,18-63
+  s_30e1cdb29a12a7::t_edc373c9a52201 14-17
+apps/web/src/features/positioning/positioning-canvas.tsx
+  s_30e1cdb29a12a7::t_e3c285ce14e665 27
+  s_30e1cdb29a12a7::t_061d25bbc0b919 1162-1166
+  s_30e1cdb29a12a7::t_b152dc5d4955fc 1120,1169,1402-1403,1418,1450-1451
+  s_30e1cdb29a12a7::t_60413f2004243c 137,177,1161,1167-1168
+packages/database/docs/wowdata/README.md
+  s_30e1cdb29a12a7::t_136e063f4336ad 82-83
+  s_30e1cdb29a12a7::t_83b1e564faf04b 65,88
+  s_30e1cdb29a12a7::t_743b5beea215ec 98
+apps/api/src/positioning/service/positioning.service.ts
+  s_30e1cdb29a12a7::t_1a542d7a206a66 26,61,431-445,447-455,457-458,467-481,483
+  s_30e1cdb29a12a7::t_7e9f81f64193c0 670
+packages/database/scripts/wowdata-preflight-core.mjs
+  s_30e1cdb29a12a7::t_59cb31dc9cb01d 211,256-262
+  s_30e1cdb29a12a7::t_5ecf9535481921 252-255
+apps/api/src/tactics/__tests__/tactics.openapi.test.ts
+  s_30e1cdb29a12a7::t_c388a80f637355 66,69
+apps/api/src/tactics/tactics.controller.ts
+  s_30e1cdb29a12a7::t_4038acac614882 281,285,298
+  s_30e1cdb29a12a7::t_9b16b84779c613 72,282,288-289,294,299-301,305,309-310,314,317
+  s_30e1cdb29a12a7::t_b152dc5d4955fc 271,304
+  s_30e1cdb29a12a7::t_e7fa8ba431d712 274
+packages/database/scripts/wowdata-import-plan.test.mjs
+  s_30e1cdb29a12a7::t_f4795b6ef1ccee 73
+  s_30e1cdb29a12a7::t_6c2dd1bcf9540b 72,74-87,134,148-150
+apps/worker/src/positioning-map-sync.ts
+  s_30e1cdb29a12a7::t_bb54421c2c60c3 141
+  s_30e1cdb29a12a7::t_904c5f7c6723d8 21,32,94-95,104
+  s_30e1cdb29a12a7::t_5f6a646a4d68aa 93
+packages/database/prisma/migrations/20261225000000_encounter_section_creatures/migration.sql
+  s_30e1cdb29a12a7::t_c3e6ff745fa219 10,37-38
+  s_30e1cdb29a12a7::t_82a8703dea68c0 1-9
+  s_30e1cdb29a12a7::t_8b07c60a0d9702 14-27,39
+  s_30e1cdb29a12a7::t_298ba1d60124f5 11-13,28-36,40-41
+apps/web/src/features/positioning/positioning-workspace.tsx
+  s_30e1cdb29a12a7::t_37d6860a2f6233 245
+  s_30e1cdb29a12a7::t_6d00b88eb6073f 1339-1340,1342
+  s_30e1cdb29a12a7::t_25f3925b39687e 216,244,1035
+  s_30e1cdb29a12a7::t_170f3bf51466db 335
+  s_30e1cdb29a12a7::t_4c046cead03f19 750,753-754
+  s_30e1cdb29a12a7::t_a53e1c3e2819b1 1335-1338,1343-1351
+  s_30e1cdb29a12a7::t_7e357d5594b721 300,312
+  s_30e1cdb29a12a7::t_c9ce6902386223 1341
+  s_30e1cdb29a12a7::t_5a44d5072a5440 1231
+  s_30e1cdb29a12a7::t_e29c2ad77f19ff 323-326,948,953-956
+  s_30e1cdb29a12a7::t_12e9cba2838cef 299,301
+apps/api/src/tactics/encounter-creature-gif-storage.service.ts
+  s_30e1cdb29a12a7::t_24643ce3a9abd6 50-51,59,67
+  s_30e1cdb29a12a7::t_6c6350f0483fe4 52
+  s_30e1cdb29a12a7::t_231f588d640ac8 17-27,40
+  s_30e1cdb29a12a7::t_66daa007ba1fa9 8,10,28-29,35,39,41,43-45,49,55
+  s_30e1cdb29a12a7::t_b40db183f66b12 11-12
+  s_30e1cdb29a12a7::t_b152dc5d4955fc 13-16,30-34,36-38,42,46,54
+apps/worker/src/positioning-map-sync.test.ts
+  s_30e1cdb29a12a7::t_c1ea114b562aa7 9-10,21-23,35-36,45
+packages/database/scripts/wowdata-apply.test.mjs
+  s_30e1cdb29a12a7::t_92bbf5ec6e364a 407,411
+  s_30e1cdb29a12a7::t_156bfda88dc01e 501-545
+packages/database/scripts/wowdata-apply.mjs
+  s_30e1cdb29a12a7::t_d8cf7a5508fa34 46
+  s_30e1cdb29a12a7::t_fae5e61d3dfa8d 19,38
+  s_30e1cdb29a12a7::t_417b5e713eb70f 129
+  s_30e1cdb29a12a7::t_e9a4b62e8f4052 173-177
+  s_30e1cdb29a12a7::t_aa448e750db232 632
+  s_30e1cdb29a12a7::t_b5e504cbec7602 114-116,120,126
+apps/web/src/features/positioning/positioning-palette.tsx
+  s_30e1cdb29a12a7::t_85a40ae833d87c 408-414,416
+apps/api/src/common/encounter-creature-assets.ts
+  s_30e1cdb29a12a7::t_0dcb5e9c44113e 118-121
+  s_30e1cdb29a12a7::t_2862544328e5de 1-6,8-117,122-129
+  s_30e1cdb29a12a7::t_140e625373b1be 7
+apps/web/src/app/(main)/dashboard/raids/boss-content-management-screen.tsx
+  s_30e1cdb29a12a7::t_29eb50d25566ec 249-250,252,256,267-268,293,306,316
+  s_30e1cdb29a12a7::t_6dde4e215b3cdf 33,106,137,147
+  s_30e1cdb29a12a7::t_3c88ee2f9ee7ca 141,159,164,186,193,224,248,251,315,317
+apps/api/src/common/encounter-creature-assets.test.ts
+  s_30e1cdb29a12a7::t_c034bab484e22a 1-123
+  s_30e1cdb29a12a7::t_b0064164ba4ad3 124-126
+apps/api/src/tactics/tactics.service.ts
+  s_30e1cdb29a12a7::t_1a542d7a206a66 27,164,166-168,170-171,174,178,183,189-193,195,197-199,204-212,214,216-218,220-233,235,237-244,248-263,1213,1251-1252,1261,1309-1310,1318
+  s_30e1cdb29a12a7::t_d0730ba883acc3 1256,1314
+packages/contracts/src/positioning.ts
+  s_30e1cdb29a12a7::t_62e738a7251ead 30-31,34,43,184
+packages/database/scripts/wowdata-import-plan-cli.mjs
+  s_30e1cdb29a12a7::t_5a01e490bbf00f 182-183,188-193
+  s_30e1cdb29a12a7::t_5e523db8ac1d65 268,270-272
+docs/2026-12-26-boss-data-and-positioning-work.md
+  s_30e1cdb29a12a7::t_56d7727a33f061 61-62
+  s_30e1cdb29a12a7::t_38112e749db306 1-60
+packages/database/prisma/schema.prisma
+  s_30e1cdb29a12a7::t_edc373c9a52201 1721
+  s_30e1cdb29a12a7::t_15d6ba239ffe7f 617,646,1632,1645,1717,1731
+  s_30e1cdb29a12a7::t_f473982e0c0d31 670,727-732,739-740,749,754
+  s_30e1cdb29a12a7::t_dee92f20b814c7 1654
+apps/worker/src/raid-progress-sync.ts
+  s_30e1cdb29a12a7::t_dee92f20b814c7 142-148
+  s_30e1cdb29a12a7::t_5a388e9f734241 126
+  s_30e1cdb29a12a7::t_edc373c9a52201 130-131,138
+docs/positioning-workbench/iteration-log.md
+  s_30e1cdb29a12a7::t_92bbf5ec6e364a 33
+apps/api/src/tactics/encounter-creature-gif-storage.service.test.ts
+  s_30e1cdb29a12a7::t_1f82ee14cf212b 2,10,13,19,29,33,35-37,39-44
+  s_30e1cdb29a12a7::t_231f588d640ac8 23,30-32,38
+  s_30e1cdb29a12a7::t_b152dc5d4955fc 21-22,24,34
+  s_30e1cdb29a12a7::t_a418fdb5856f17 25-28
+  s_30e1cdb29a12a7::t_91b8045c14461e 3-5,12,16,20,45
+  s_30e1cdb29a12a7::t_0a5eb4559f6751 47
+packages/database/scripts/wowdata-import-plan.mjs
+  s_30e1cdb29a12a7::t_e33de58745ebbb 158-161,173-175,179,190-202,416-418,500
+packages/database/prisma/migrations/20261225170000_inline_journal_mappings_and_global_wcl_bosses/migration.sql
+  s_30e1cdb29a12a7::t_1a9d9dd30080ac 1-31
+apps/api/src/tactics/__tests__/tactics.service.test.ts
+  s_30e1cdb29a12a7::t_0dcb5e9c44113e 68
+  s_30e1cdb29a12a7::t_c1ea114b562aa7 60,81,360,407,471
+  s_30e1cdb29a12a7::t_e3748e6e9057f5 8-59,61-67,69-80,82-144
+apps/api/src/positioning/__tests__/positioning-creatures.test.ts
+  s_30e1cdb29a12a7::t_c1ea114b562aa7 8
+  s_30e1cdb29a12a7::t_df93b9e54cd4fe 1-7,9-62
+apps/web/src/features/positioning/board-store.ts
+  s_30e1cdb29a12a7::t_3197a5efd2a584 88-94,173
+packages/database/prisma/migrations/20261226100000_remove_raid_wcl_id_and_rename_map_id/migration.sql
+  s_30e1cdb29a12a7::t_4a5bd12d479086 1-3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2f209953db00a6cd05e047fe2a47c72e7aae7c56",
+  "prompts": {},
+  "sessions": {
+    "s_30e1cdb29a12a7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ad5b-c010-7e11-b388-c4116c8b10ce",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}

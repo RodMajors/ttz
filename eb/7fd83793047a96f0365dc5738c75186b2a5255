@@ -1,0 +1,33 @@
+apps/web/src/app/(main)/dashboard/members/_components/members-screen.tsx
+  s_f47557dd079fc0::t_64fcd6467e5d0e 15,42,101-103,113-132,140,145,147-149,152,250-251,254-255,277-283
+apps/web/src/app/(main)/dashboard/members/[memberId]/public-member-profile-screen.tsx
+  s_f47557dd079fc0::t_f64835e466661a 11,25,28,97,108,115,122,129-139,179,181-228,230-233
+apps/web/src/app/(main)/dashboard/_components/member-table.tsx
+  s_f47557dd079fc0::t_0663d126654686 127
+  s_f47557dd079fc0::t_4ce036957eec83 265
+  s_f47557dd079fc0::t_e3f3f3bde51499 34,44,285
+  s_f47557dd079fc0::t_93c2b77a41c533 18,258-264,266-284,287-291
+  s_f47557dd079fc0::t_bec3cafe35ce04 286
+apps/web/src/components/data-table.tsx
+  s_f47557dd079fc0::t_2f96c9afdf2d7c 275
+  s_f47557dd079fc0::t_19f2d30aa11074 269,272-274,276-281
+apps/web/src/app/(main)/dashboard/members/_components/member-management-dialogs.tsx
+  s_f47557dd079fc0::t_64fcd6467e5d0e 1-406,436-456
+  s_f47557dd079fc0::t_7c613aa8429fc7 407-435
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "eb7fd83793047a96f0365dc5738c75186b2a5255",
+  "prompts": {},
+  "sessions": {
+    "s_f47557dd079fc0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a238ce-7f7b-7622-b877-822e1b1d30c4",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}

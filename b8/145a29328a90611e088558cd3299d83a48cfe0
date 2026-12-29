@@ -1,0 +1,14 @@
+apps/web/src/app/(main)/dashboard/_components/member-table.tsx
+  h_745ff005454789 154,289
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b8145a29328a90611e088558cd3299d83a48cfe0",
+  "prompts": {},
+  "humans": {
+    "h_745ff005454789": {
+      "author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+apps/web/src/app/(main)/dashboard/members/[memberId]/public-member-profile-screen.tsx
+  s_f47557dd079fc0::t_952bb8679a24be 144-155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "123f53a780fc9a719a29cf0887d8af29aaf6d4c8",
+  "prompts": {},
+  "sessions": {
+    "s_f47557dd079fc0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a238ce-7f7b-7622-b877-822e1b1d30c4",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}
