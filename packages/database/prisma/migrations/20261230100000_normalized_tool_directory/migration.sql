@@ -1,0 +1,40 @@
+CREATE TABLE `tool_categories` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `name` VARCHAR(64) NOT NULL COMMENT '工具分类名称',
+  `description` VARCHAR(255) NULL COMMENT '工具分类说明',
+  `sort_order` INTEGER NOT NULL DEFAULT 0 COMMENT '分类排序值，越小越靠前',
+  `created_by` BIGINT UNSIGNED NULL COMMENT '创建管理员用户 ID，历史迁移数据可为空',
+  `updated_by` BIGINT UNSIGNED NULL COMMENT '最后更新管理员用户 ID',
+  `created_at` DATETIME(0) NOT NULL DEFAULT CURRENT_TIMESTAMP(0),
+  `updated_at` DATETIME(0) NOT NULL DEFAULT CURRENT_TIMESTAMP(0) ON UPDATE CURRENT_TIMESTAMP(0),
+  UNIQUE INDEX `uk_tool_category_name` (`name`),
+  INDEX `idx_tool_category_order` (`sort_order`, `id`),
+  INDEX `idx_tool_category_created_by` (`created_by`),
+  INDEX `idx_tool_category_updated_by` (`updated_by`),
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_tool_category_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE RESTRICT,
+  CONSTRAINT `fk_tool_category_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE RESTRICT
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci COMMENT='常用外部工具分类';
+
+CREATE TABLE `tool_links` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `category_id` BIGINT UNSIGNED NOT NULL COMMENT '工具分类 ID',
+  `name` VARCHAR(128) NOT NULL COMMENT '网站或工具名称',
+  `url` VARCHAR(2048) NOT NULL COMMENT '外部网站 HTTPS/HTTP 链接',
+  `description` VARCHAR(512) NULL COMMENT '网站用途说明',
+  `icon_asset_key` VARCHAR(512) NULL COMMENT '管理员上传到 COS 的图标对象键',
+  `sort_order` INTEGER NOT NULL DEFAULT 0 COMMENT '分类内排序值，越小越靠前',
+  `is_active` TINYINT NOT NULL DEFAULT 1 COMMENT '是否公开展示：0停用 1启用',
+  `created_by` BIGINT UNSIGNED NULL COMMENT '添加管理员用户 ID，历史迁移数据可为空',
+  `updated_by` BIGINT UNSIGNED NULL COMMENT '最后更新管理员用户 ID',
+  `created_at` DATETIME(0) NOT NULL DEFAULT CURRENT_TIMESTAMP(0),
+  `updated_at` DATETIME(0) NOT NULL DEFAULT CURRENT_TIMESTAMP(0) ON UPDATE CURRENT_TIMESTAMP(0),
+  INDEX `idx_tool_link_category_order` (`category_id`, `is_active`, `sort_order`, `id`),
+  INDEX `idx_tool_link_created_by` (`created_by`),
+  INDEX `idx_tool_link_updated_by` (`updated_by`),
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_tool_link_category` FOREIGN KEY (`category_id`) REFERENCES `tool_categories` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT `fk_tool_link_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE RESTRICT,
+  CONSTRAINT `fk_tool_link_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE RESTRICT,
+  CONSTRAINT `chk_tool_link_is_active` CHECK (`is_active` IN (0, 1))
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci COMMENT='公会常用外部工具目录';

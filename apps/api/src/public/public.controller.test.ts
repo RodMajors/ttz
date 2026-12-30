@@ -7,7 +7,7 @@ describe("SiteSettingsController", () => {
   it("records the administrator updating structured public content", async () => {
     const upsert = vi.fn().mockResolvedValue({ jsonValue: { tagline: "Updated" } });
     const controller = new SiteSettingsController(
-      new PublicService({ siteSetting: { upsert } } as unknown as PrismaService),
+      new PublicService({ siteSetting: { upsert } } as unknown as PrismaService, {} as never),
     );
 
     const body = {

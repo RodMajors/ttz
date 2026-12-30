@@ -76,6 +76,10 @@ model User {
   assignedActivityTeamSeats                                               ActivityTeamSeat[]              @relation("ActivityTeamSeatAssigner")
   updatedWclGuildProgressSetting                                          WclGuildProgressSetting[]
   updatedGameVersionStates                                                GameVersionState[]
+  createdToolCategories                                                   ToolCategory[] @relation("ToolCategoryCreatedBy")
+  updatedToolCategories                                                   ToolCategory[] @relation("ToolCategoryUpdatedBy")
+  createdToolLinks                                                        ToolLink[] @relation("ToolLinkCreatedBy")
+  updatedToolLinks                                                        ToolLink[] @relation("ToolLinkUpdatedBy")
 
   @@index([isApproved, status], map: "idx_users_approval")
   @@index([reviewedBy], map: "idx_users_reviewed_by")
@@ -1467,6 +1471,44 @@ model SiteSetting {
 
   @@index([updatedBy], map: "idx_site_setting_updated_by")
   @@map("site_settings")
+}
+
+model ToolCategory {
+  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  name        String   @unique(map: "uk_tool_category_name") @db.VarChar(64)
+  description String?  @db.VarChar(255)
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdBy   BigInt?  @map("created_by") @db.UnsignedBigInt
+  updatedBy   BigInt?  @map("updated_by") @db.UnsignedBigInt
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  creator     User?    @relation("ToolCategoryCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_tool_category_created_by")
+  updater     User?    @relation("ToolCategoryUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_tool_category_updated_by")
+  links       ToolLink[]
+
+  @@index([sortOrder, id], map: "idx_tool_category_order")
+  @@map("tool_categories")
+}
+
+model ToolLink {
+  id          BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  categoryId  BigInt       @map("category_id") @db.UnsignedBigInt
+  name        String       @db.VarChar(128)
+  url         String       @db.VarChar(2048)
+  description String?      @db.VarChar(512)
+  iconAssetKey String?     @map("icon_asset_key") @db.VarChar(512)
+  sortOrder   Int          @default(0) @map("sort_order")
+  isActive    Int          @default(1) @map("is_active") @db.TinyInt
+  createdBy   BigInt?      @map("created_by") @db.UnsignedBigInt
+  updatedBy   BigInt?      @map("updated_by") @db.UnsignedBigInt
+  createdAt   DateTime     @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
+  category    ToolCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_tool_link_category")
+  creator     User?        @relation("ToolLinkCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_tool_link_created_by")
+  updater     User?        @relation("ToolLinkUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_tool_link_updated_by")
+
+  @@index([categoryId, isActive, sortOrder, id], map: "idx_tool_link_category_order")
+  @@map("tool_links")
 }
 
 model WclGuildProgressSetting {

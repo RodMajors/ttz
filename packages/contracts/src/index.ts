@@ -1052,7 +1052,7 @@ export const applyWclActivityAttendanceSchema = z.object({
 export type ApplyWclActivityAttendanceInput = z.infer<typeof applyWclActivityAttendanceSchema>;
 export const applyWclActivityAttendanceResultSchema = z.object({ applied: z.number().int().nonnegative() });
 
-export const siteSettingKeySchema = z.enum(["guild_profile", "recruitment", "contact", "tool_links"]);
+export const siteSettingKeySchema = z.enum(["guild_profile", "recruitment", "contact"]);
 export const siteSettingSchema = z.object({ key: siteSettingKeySchema, value: z.record(z.string(), z.unknown()) });
 export const siteSettingValueSchema = z.record(z.string(), z.unknown());
 
@@ -1087,12 +1087,50 @@ export const contactSettingSchema = z
   .passthrough();
 export const toolLinkSchema = z.object({ name: z.string(), url: z.string().url(), description: z.string().optional() });
 export const toolLinksSettingSchema = z.object({ links: z.array(toolLinkSchema).default([]) }).passthrough();
-export const publicSiteSettingSchema = z.union([
-  guildProfileSchema,
-  recruitmentSettingSchema,
-  contactSettingSchema,
-  toolLinksSettingSchema,
-]);
+export const toolDirectoryLinkSchema = z.object({
+  id: idSchema,
+  categoryId: idSchema,
+  categoryName: z.string(),
+  name: z.string(),
+  url: z.string().url(),
+  description: z.string().nullable(),
+  iconUrl: z.string().url().nullable(),
+  sortOrder: z.number().int(),
+  isActive: z.boolean(),
+});
+export const toolDirectoryCategorySchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  description: z.string().nullable(),
+  sortOrder: z.number().int(),
+  links: z.array(toolDirectoryLinkSchema.omit({ categoryName: true, isActive: true })),
+});
+export const publicToolDirectorySchema = z.object({ categories: z.array(toolDirectoryCategorySchema) });
+export const toolDirectoryAdminSchema = z.object({
+  categories: z.array(toolDirectoryCategorySchema.extend({ links: z.array(toolDirectoryLinkSchema) })),
+});
+export const toolCategoryInputSchema = z.object({
+  name: z.string().trim().min(1).max(64),
+  description: z.string().trim().max(255).nullable().optional(),
+  sortOrder: z.number().int().default(0),
+});
+export const toolLinkInputSchema = z.object({
+  categoryId: idSchema,
+  name: z.string().trim().min(1).max(128),
+  url: z.string().url().max(2048),
+  description: z.string().trim().max(512).nullable().optional(),
+  sortOrder: z.number().int().default(0),
+  iconUrl: z.string().url().nullable().optional(),
+  isActive: z.boolean().default(true),
+});
+export const toolLinkIconUploadSchema = z.object({
+  iconUrl: z.string().url().nullable(),
+  iconAssetKey: z.string().min(1).nullable(),
+});
+export const toolIconSourceSchema = z.object({ url: z.string().url().max(2048) });
+export const toolDirectoryIdResultSchema = z.object({ id: idSchema });
+export const toolDirectoryDeleteResultSchema = z.object({ deleted: z.literal(true) });
+export const publicSiteSettingSchema = z.union([guildProfileSchema, recruitmentSettingSchema, contactSettingSchema]);
 export const wclGuildProgressSettingSchema = z.object({
   guildId: z.number().int().positive(),
   guildName: z.string().trim().min(1).max(128),

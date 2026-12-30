@@ -1,12 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  contactSettingSchema,
-  guildProfileSchema,
-  recruitmentSettingSchema,
-  toolLinksSettingSchema,
-} from "@ttz/contracts";
+import { contactSettingSchema, guildProfileSchema, recruitmentSettingSchema } from "@ttz/contracts";
 import { CircleAlert, Save, Settings2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -34,11 +29,7 @@ export function OperationsSettings() {
     queryKey: ["site-settings", "contact"],
     queryFn: () => apiRequest("/site-settings/contact", contactSettingSchema),
   });
-  const tools = useQuery({
-    queryKey: ["site-settings", "tool_links"],
-    queryFn: () => apiRequest("/site-settings/tool_links", toolLinksSettingSchema),
-  });
-  const queries = [guild, recruitment, contact, tools];
+  const queries = [guild, recruitment, contact];
   if (queries.some((query) => query.isPending)) return <Skeleton className="h-[36rem] w-full" />;
   const error = queries.find((query) => query.isError)?.error;
   if (error)
@@ -49,19 +40,18 @@ export function OperationsSettings() {
         <AlertDescription>{error.message}。此页面仅管理员可访问。</AlertDescription>
       </Alert>
     );
-  if (!guild.data || !recruitment.data || !contact.data || !tools.data) return null;
+  if (!guild.data || !recruitment.data || !contact.data) return null;
   return (
     <div className="flex flex-col gap-5">
       <div>
         <p className="text-sm text-muted-foreground">运营与公开内容</p>
         <h1 className="text-3xl font-semibold tracking-tight">系统设置</h1>
-        <p className="mt-2 text-sm text-muted-foreground">身份组不授予权限；工具链接统一保存在站点配置中。</p>
+        <p className="mt-2 text-sm text-muted-foreground">身份组不授予权限；常用工具请在工具页面统一维护。</p>
       </div>
       <div className="grid gap-5 xl:grid-cols-2">
         <GuildForm value={guild.data} />
         <RecruitmentForm value={recruitment.data} />
         <ContactForm value={contact.data} />
-        <ToolLinksForm value={tools.data} />
       </div>
     </div>
   );
@@ -206,38 +196,6 @@ function ContactForm({ value }: { value: z.infer<typeof contactSettingSchema> })
             <FieldDescription>二维码图片应上传到受控的 COS，再保存公开 URL。</FieldDescription>
           </Field>
         </>
-      )}
-    </SettingForm>
-  );
-}
-function ToolLinksForm({ value }: { value: z.infer<typeof toolLinksSettingSchema> }) {
-  return (
-    <SettingForm
-      settingKey="tool_links"
-      schema={toolLinksSettingSchema}
-      title="常用工具"
-      description="统一维护 WCL、Wipefest、Analyzer 等外部链接。"
-      initial={value}
-      build={(data) => ({
-        links: lines(data, "links").map((line) => {
-          const [name, url, description] = line.split("|").map((part) => part.trim());
-          return { name: name ?? "", url: url ?? "", description: description || undefined };
-        }),
-      })}
-    >
-      {(current) => (
-        <Field>
-          <FieldLabel htmlFor="tool-links">工具链接</FieldLabel>
-          <Textarea
-            id="tool-links"
-            name="links"
-            className="min-h-52"
-            defaultValue={current.links
-              .map((item) => [item.name, item.url, item.description].filter(Boolean).join(" | "))
-              .join("\n")}
-          />
-          <FieldDescription>每行：名称 | URL | 说明。</FieldDescription>
-        </Field>
       )}
     </SettingForm>
   );
