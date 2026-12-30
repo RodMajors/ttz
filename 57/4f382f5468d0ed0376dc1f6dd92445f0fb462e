@@ -1,0 +1,316 @@
+apps/api/src/positioning/controller/positioning.controller.ts
+  s_d0b0c16abfe273::t_7fcb84f841b9b8 168-169
+  s_d0b0c16abfe273::t_4c3e89793ef70b 6-9,13-15,17-20,82-85,108-111
+  s_d0b0c16abfe273::t_61a25b59a885ef 189-195
+  s_d0b0c16abfe273::t_75b3ba9c2b9f87 28
+  s_d0b0c16abfe273::t_736a4b39cc3ca2 1-4,21-27,29-35,44-49,61-62,73-81,86-87,99-107,112-113,123-133,144-155,163-167,196-197,208-220
+  s_d0b0c16abfe273::t_c2b703bffa1d23 50-56,58-60
+  s_d0b0c16abfe273::t_f7fa64e4659d61 5,10-12
+  s_d0b0c16abfe273::t_17fe44462a656a 16,175-181
+  s_d0b0c16abfe273::t_af645ff85eb6fa 36-43
+  s_d0b0c16abfe273::t_97179c43c6988c 57
+  s_d0b0c16abfe273::t_be36bde4f6b539 63-72,88-98,114-122,134-143,156-162,198-207
+  s_d0b0c16abfe273::t_624b88b7f46a11 170-174,182-188
+apps/web/src/features/positioning/positioning-workspace.tsx
+  s_d0b0c16abfe273::t_357e18b63bcb0b 1-34,42-179,181-230,244-284,287-293,295-539,541-547,555-556,558-983,985-994,1004-1038,1042-1064
+  s_d0b0c16abfe273::t_ac9b37dcc8ef89 241,286
+  s_d0b0c16abfe273::t_2e00ea625beba3 231-240,242-243
+  s_d0b0c16abfe273::t_4875b8cda4ff74 285,294,995-1002
+  s_d0b0c16abfe273::t_3d58ad83426ca9 557
+  s_d0b0c16abfe273::t_6f9cbe869e43d9 35-41,180,540,548-554,984,1003,1039-1041
+  s_d0b0c16abfe273::t_a11b1182a9231e 1065-1068
+pnpm-workspace.yaml
+  h_1dc22111645538 12
+apps/web/src/app/(main)/dashboard/raids/_components/encounter-mechanic-picker.tsx
+  s_d0b0c16abfe273::t_8af33020796466 18
+apps/api/src/positioning/service/positioning-map-sync.service.ts
+  s_d0b0c16abfe273::t_1753e61efb6b39 3,22-28,36-37,50-60,66-67,71-73,84-94,96-108,112-127,130-148
+  s_d0b0c16abfe273::t_28f2bb83a53090 1,11-14
+  s_d0b0c16abfe273::t_1f4e6ac18ceae0 35,40
+  s_d0b0c16abfe273::t_b6b5fb49d1acf6 2,4-10,15-21,29-34,38-39,41-49,61-65,68-70,74-83,95,109-111,128-129,149
+apps/web/src/features/positioning/positioning-preview.tsx
+  s_d0b0c16abfe273::t_4eafbf1ad9d657 74-75,77-81
+  s_d0b0c16abfe273::t_c04a104de8d062 88
+  s_d0b0c16abfe273::t_6e57893e0da523 71
+  s_d0b0c16abfe273::t_727c46ba3c4166 94,96
+  s_d0b0c16abfe273::t_3c4d4c1c011a85 1-70,72-73,82-87,89-93,95,97-164,174-186,191-229
+  s_d0b0c16abfe273::t_35a88bec1fea6d 76,165-173
+  s_d0b0c16abfe273::t_21e319829af9bc 187-190
+apps/api/src/positioning/__tests__/legacy-positioning.test.ts
+  s_d0b0c16abfe273::t_2754ad7513488f 6-38
+  s_d0b0c16abfe273::t_2eae17d5ca60bc 1-5,39-61,69-73,78-85,123-130,139,154-155
+  s_d0b0c16abfe273::t_14064b1c0f7ca3 62-68,74-77,131-138,140-153
+  s_d0b0c16abfe273::t_fdfbb87657289c 86-100,118-122
+  s_d0b0c16abfe273::t_e0f8f48240f4b6 101-117
+apps/web/src/app/globals.css
+  s_d0b0c16abfe273::t_cd7f7209d2d613 171-196
+apps/web/src/app/(workspace)/positioning/[boardId]/page.tsx
+  s_d0b0c16abfe273::t_ed1794886a9c86 1-4,9-17
+  s_d0b0c16abfe273::t_4c3e89793ef70b 5-8
+apps/web/src/features/positioning/positioning-canvas.tsx
+  s_d0b0c16abfe273::t_3f1c676c545794 13-23,25,185
+  s_d0b0c16abfe273::t_91c2c37fc6fe07 204,853-854,858-861
+  s_d0b0c16abfe273::t_d73599dfdbbdc6 583-590
+  s_d0b0c16abfe273::t_727c46ba3c4166 1120-1122,1124
+  s_d0b0c16abfe273::t_19de52080d7c47 1023,1247-1256
+  s_d0b0c16abfe273::t_d79d71380def66 927
+  s_d0b0c16abfe273::t_425d5c65e5988a 715-746
+  s_d0b0c16abfe273::t_168460bb1f54c5 154
+  s_d0b0c16abfe273::t_9b28361c4ed19e 1028-1035,1183-1191
+  s_d0b0c16abfe273::t_4fed5d19ecf23c 711-712,765-766
+  s_d0b0c16abfe273::t_8159453819bb1a 991,1009,1086-1091
+  s_d0b0c16abfe273::t_009e90ad6dd913 571,910,941-942,946-948,984,1002,1282
+  s_d0b0c16abfe273::t_0ba5e65b820ef7 665-669
+  s_d0b0c16abfe273::t_c18289ef21cc14 1280-1281
+  s_d0b0c16abfe273::t_ea477018c527e6 893-898,900-905,907,911-918,929,931-934,936,939-940,943,945,951-952,955-957,959-963,967,971-975
+  s_d0b0c16abfe273::t_72edecea9c1081 670-683
+  s_d0b0c16abfe273::t_aa4146acc0646b 664,839-845,847-852,855-857,862-872,1264
+  s_d0b0c16abfe273::t_dc9d815fa5134a 27,140,158,174,186,203
+  s_d0b0c16abfe273::t_34980bdc793bad 930
+  s_d0b0c16abfe273::t_201ee706e81137 636-644,651-653
+  s_d0b0c16abfe273::t_0b8221576425d9 846
+  s_d0b0c16abfe273::t_3a6ef0b35b0a7c 359-360
+  s_d0b0c16abfe273::t_3b1ae17b5bade9 699-702
+  s_d0b0c16abfe273::t_902edacc7e79e5 908,938,970
+  s_d0b0c16abfe273::t_9d093f38c28159 1-12,26,28-139,141-153,155-156,159-173,175-184,187-202,205-358,361-367,373-570,572-582,591-635,645-650,654-660,684-685,698,703-710,713-714,747-764,767-838,873-892,976-983,985-990,992-1001,1003-1008,1010-1014,1017-1022,1024-1027,1036-1085,1092-1119,1123,1125-1182,1192-1246,1257-1263,1265-1279,1283-1322
+  s_d0b0c16abfe273::t_c04a104de8d062 368-372,1015-1016
+  s_d0b0c16abfe273::t_e3afe02e593c11 694,899,906,909,935,937,968-969
+  s_d0b0c16abfe273::t_4557f76f07d7a4 919-926,928
+  s_d0b0c16abfe273::t_800981c3f0cc5b 953-954,964-966
+  s_d0b0c16abfe273::t_626a883db40c62 157,686-693,695-697
+  s_d0b0c16abfe273::t_a6017cbff93011 661-663
+  s_d0b0c16abfe273::t_dd88c2bc53ea87 944,958
+  s_d0b0c16abfe273::t_1dd272e7dcd816 24,949-950
+apps/web/src/app/(main)/dashboard/raids/tactical-strategy-management-screen.tsx
+  s_d0b0c16abfe273::t_29c12ed6ab1bee 44
+  s_d0b0c16abfe273::t_4c3e89793ef70b 465-467
+apps/api/src/positioning/__tests__/positioning.openapi.test.ts
+  s_d0b0c16abfe273::t_2eae17d5ca60bc 1-17,40-47,52-56
+  s_d0b0c16abfe273::t_14064b1c0f7ca3 18-26,49-51
+  s_d0b0c16abfe273::t_41182209f42bdf 27-39,48
+apps/web/src/components/ui/select.tsx
+  s_d0b0c16abfe273::t_8108237de19d30 136,143,164
+packages/config/src/index.ts
+  s_d0b0c16abfe273::t_71cabba2aac46a 19-20
+apps/worker/src/main.ts
+  s_d0b0c16abfe273::t_e4f07a42190c17 369-372
+  s_d0b0c16abfe273::t_71cabba2aac46a 9
+  s_d0b0c16abfe273::t_eafcd74d85bc77 29,214-225,323-326,335,339-343,350-368,373-382
+  s_d0b0c16abfe273::t_43cfbb122363c0 383-385
+  s_d0b0c16abfe273::t_abcb07e729bb82 1-4,12,386
+apps/web/src/features/positioning/workspace-message.tsx
+  s_d0b0c16abfe273::t_80a58687adb212 1-15
+apps/web/src/features/positioning/positioning-palette.tsx
+  s_d0b0c16abfe273::t_2e3118e23380c8 1-56,58-215,221-597
+  s_d0b0c16abfe273::t_19de52080d7c47 216-220
+  s_d0b0c16abfe273::t_c04a104de8d062 57
+apps/web/src/app/(main)/dashboard/raids/maps/positioning-map-management-screen.tsx
+  s_d0b0c16abfe273::t_36a475c258640e 5-11
+  s_d0b0c16abfe273::t_439a074fca5ccb 1-4,14-18,20-28,30-32,34-56,58-65,67-84,86-94,96-100,102,104-108,110-113,115-133,148-149,156-157,162,170,262-264
+  s_d0b0c16abfe273::t_6664e121a12b03 134-147,166-167,189-218,236
+  s_d0b0c16abfe273::t_03e62dd0618892 12-13
+  s_d0b0c16abfe273::t_8a099a813f0190 19,29,33,57,66,85,95,101,103,109,114,150-155,158-161,163-165,168-169,171-188,219-235,237-261
+apps/web/src/features/positioning/positioning-properties.tsx
+  s_d0b0c16abfe273::t_7104ed1b646c0c 479,481
+  s_d0b0c16abfe273::t_1d23c1b2bae390 282-283,285-293
+  s_d0b0c16abfe273::t_4fed5d19ecf23c 284,294-310,312-321
+  s_d0b0c16abfe273::t_6ed6236f7c09fc 888
+  s_d0b0c16abfe273::t_bc54a3e8255072 886-887,889
+  s_d0b0c16abfe273::t_301b42f4e66648 146-174,978-988
+  s_d0b0c16abfe273::t_6d6ea5b83f8cca 960
+  s_d0b0c16abfe273::t_c04a104de8d062 109-110
+  s_d0b0c16abfe273::t_357e18b63bcb0b 1-31,33-108,111-118,120-145,175-281,311,322-478,480,482-747,753-872,904-959,961-977,989-1076
+  s_d0b0c16abfe273::t_76fcc84fc7715a 119
+  s_d0b0c16abfe273::t_f9178a6c56fa18 32,873-885,890-903
+  s_d0b0c16abfe273::t_62ad3c6c23b50d 748-752
+packages/contracts/src/positioning-map-sync.ts
+  s_d0b0c16abfe273::t_d74c4734bbbdcf 1-84
+docs/positioning-workbench/iteration-log.md
+  s_d0b0c16abfe273::t_ff11959029decc 1-10,12-25,27-90,92-114
+  s_d0b0c16abfe273::t_859d1341379273 91
+  s_d0b0c16abfe273::t_eac98746796552 115-127
+  s_d0b0c16abfe273::t_d4ab11ea0a9292 128-139
+  s_d0b0c16abfe273::t_1e527f1f039a10 26
+  s_d0b0c16abfe273::t_9e84e70307352c 11
+apps/api/src/positioning/controller/positioning-map.controller.ts
+  s_d0b0c16abfe273::t_b6b5fb49d1acf6 2-3,14-26,28-31,35-40,46-51,55-58,62-66,74-77,81
+  s_d0b0c16abfe273::t_1f4e6ac18ceae0 45
+  s_d0b0c16abfe273::t_1753e61efb6b39 4-13,32-34,41-44,52-54,59-61,67-73,78-80
+  s_d0b0c16abfe273::t_28f2bb83a53090 1,27
+apps/api/src/tactics/__tests__/tactics.service.test.ts
+  s_d0b0c16abfe273::t_9657a356e4473a 905
+packages/contracts/package.json
+  s_d0b0c16abfe273::t_38b1b0f2f90830 9
+  s_d0b0c16abfe273::t_35450b1a2db769 10-11
+apps/web/src/features/positioning/positioning-entry.tsx
+  s_d0b0c16abfe273::t_ee6682be0dc9d8 20-21,58,69,81,102
+  s_d0b0c16abfe273::t_4c3e89793ef70b 25-34,41-54,61-62,80,82-83,85-87,89-96,101,103-106,108-112
+  s_d0b0c16abfe273::t_ed1794886a9c86 1-15,17-19,22-24,35-39,55-57,59-60,63-68,70-79,84,88,97-100,107,113-117
+  s_d0b0c16abfe273::t_47a1bcc165f551 16,40
+apps/api/src/positioning/service/positioning.service.ts
+  s_d0b0c16abfe273::t_c44d420ceb2ddb 19
+  s_d0b0c16abfe273::t_6de6e6a77689a0 456
+  s_d0b0c16abfe273::t_17fe44462a656a 336-343,567
+  s_d0b0c16abfe273::t_18b4058e625f50 274,300,478
+  s_d0b0c16abfe273::t_48e2d28fd8ecf4 30
+  s_d0b0c16abfe273::t_69fb9db110f324 138-139
+  s_d0b0c16abfe273::t_64d2799aa67af8 2,12-13,15-16,20,22-29,31-35,38-48,62-63,71,74-81,84-86,96-99,101-106,117-123,134-137,140-153,189-194,207-212,216-222,232-236,241-246,248-259,269-272,280-281,293-296,303-304,421-426,428-432,434-442,451-454,457-466,473-475,479-483,489-491,501-502,509-514,528-530,538-539,543-544,546-547,551,568-569,580-585,589,592-597,607-611
+  s_d0b0c16abfe273::t_6dee99de8549fb 36-37,154-155,176-178,540-542,545,556-562
+  s_d0b0c16abfe273::t_f7fa64e4659d61 1,14,52-60,354-356,366-369,381-392,404-407,476-477
+  s_d0b0c16abfe273::t_417a4fd9eb3e08 11,279,333,493,498
+  s_d0b0c16abfe273::t_b40ad8d611a3b1 548-550
+  s_d0b0c16abfe273::t_ee6682be0dc9d8 64,433
+  s_d0b0c16abfe273::t_75b3ba9c2b9f87 83
+  s_d0b0c16abfe273::t_d31aff2e6790ac 315
+  s_d0b0c16abfe273::t_e5ff5a8bf2f19c 21
+  s_d0b0c16abfe273::t_ecfbb2b24c816c 214-215
+  s_d0b0c16abfe273::t_967268fcaf42dd 82
+  s_d0b0c16abfe273::t_ac9b37dcc8ef89 276-277
+  s_d0b0c16abfe273::t_61a25b59a885ef 403,408-420
+  s_d0b0c16abfe273::t_7fcb84f841b9b8 307,310,323,401-402
+  s_d0b0c16abfe273::t_8ab75904020dc4 49,275,302,484-487,598-606
+  s_d0b0c16abfe273::t_a6776d8553ab03 156-157,159-175,213,247,305-306,308-309,311-314,316-322,324-330,332,334-335,344-350,352-353,360-365,370-380,393-400,455,555
+  s_d0b0c16abfe273::t_624b88b7f46a11 158,351
+  s_d0b0c16abfe273::t_4c3e89793ef70b 3-10,17-18,50-51,61,65-70,72-73,100,223-231,237-240,273,278,297-299,301,443-450,467-472,503-508,515-527,531-537,552-554,563-566,570-579,586-588,590-591
+  s_d0b0c16abfe273::t_622d97c058ea4a 87-95,107-116,179-188,195-206,260-268,282-292
+  s_d0b0c16abfe273::t_c3af79071afc49 492,494-497,499-500
+  s_d0b0c16abfe273::t_c6ff65d2032e57 124-133,357-359,488
+  s_d0b0c16abfe273::t_ad951063af4fb9 331
+  s_d0b0c16abfe273::t_3ad1595b8bb223 427
+packages/contracts/src/positioning.ts
+  s_d0b0c16abfe273::t_cfab8c4d657b3b 1-424
+apps/api/src/app.module.ts
+  s_d0b0c16abfe273::t_ca289a2ba7d48b 16,35
+packages/database/prisma/schema.prisma
+  s_d0b0c16abfe273::t_7222d6d0864520 1500,1514,1550
+  s_d0b0c16abfe273::t_3b3a39c728f0e2 1502,1504,1510,1512,1516,1518,1520,1522,1524,1526,1528,1530,1552,1556,1558,1564,1566,1568
+  s_d0b0c16abfe273::t_6518bd0fb007e9 68-69,969,992,1498-1499,1501,1503,1511,1513,1515,1517,1519,1521,1523,1525,1527,1529,1531,1535-1539,1542-1549,1551,1553,1557,1559,1565,1567,1569-1570,1572-1573,1575,1647-1648,1669
+  s_d0b0c16abfe273::t_1573b3ea3f48a7 1505-1509,1532-1534,1540-1541,1671,1754
+  s_d0b0c16abfe273::t_58fdc38287a2dd 1554-1555,1560-1563,1571,1574,1576-1646
+  s_d0b0c16abfe273::t_1018e3d97294d8 70
+  s_d0b0c16abfe273::t_41bdaff331bc90 1670,1753
+apps/web/src/features/positioning/free-positioning-screen.tsx
+  s_d0b0c16abfe273::t_4d72e64c021d8c 1-2,5-6,8-9,15-16,18
+  s_d0b0c16abfe273::t_f7fa64e4659d61 10-14,20
+  s_d0b0c16abfe273::t_8282c0824f3315 3-4,7,17,19
+apps/web/src/features/positioning/positioning-context-menu.tsx
+  s_d0b0c16abfe273::t_357e18b63bcb0b 1-163
+apps/web/src/features/positioning/positioning-inspector.tsx
+  s_d0b0c16abfe273::t_286255d8a5a882 26,52-54,77-79,129-170
+  s_d0b0c16abfe273::t_73363c04462bfc 171,198
+  s_d0b0c16abfe273::t_f2e0d57b3de43f 243
+  s_d0b0c16abfe273::t_9d74ecfc80397f 1-25,27-51,55-76,80-128,172-197,199-242,244-421,423-440
+  s_d0b0c16abfe273::t_19de52080d7c47 422
+  s_d0b0c16abfe273::t_cf3d5feea2618e 441-446
+apps/web/src/features/positioning/positioning-icon.tsx
+  s_d0b0c16abfe273::t_fa2ae85687bcae 1-19
+apps/web/src/features/positioning/board-store.ts
+  s_d0b0c16abfe273::t_0ba5e65b820ef7 158,170
+  s_d0b0c16abfe273::t_cfab8c4d657b3b 60,85-96,168-169,171-179,182,195
+  s_d0b0c16abfe273::t_a44ff0ad4d92f1 62-67,213,219
+  s_d0b0c16abfe273::t_2e3118e23380c8 1-59,61,68-84,97-157,159-167,180-181,183-194,196-212,214-218,220-244
+apps/web/src/features/positioning/positioning-target.ts
+  s_d0b0c16abfe273::t_ec6f7670669e8e 1-35
+apps/web/src/features/positioning/geometry.ts
+  s_d0b0c16abfe273::t_f03237a1905264 7,12-13
+  s_d0b0c16abfe273::t_4c3e89793ef70b 10-11,14
+  s_d0b0c16abfe273::t_2e00ea625beba3 8-9
+  s_d0b0c16abfe273::t_e5ff5a8bf2f19c 1-6,15-22
+apps/web/src/components/color-picker.tsx
+  s_d0b0c16abfe273::t_30ced95882c691 118
+  s_d0b0c16abfe273::t_2e3118e23380c8 11-22,36-38,45-50,63-66,71-73,78-80,97,102-112,115-117,120-121,123-128,130-132,135-138,141-142,154,156-160,162-163,165,172-177,181-193,196,198-209,211-216,220-225,227-232,235-240
+  s_d0b0c16abfe273::t_d89578001ee319 1-5,7-10,23-35,39-44,51-62,68-69,75-77,98-101,113-114,119,122,129,133-134,139-140,143,171,178-180,195,217-219,226,233-234,241-244
+  s_d0b0c16abfe273::t_87371929c08e14 70,74,144-148,150,161,164,166-170
+  s_d0b0c16abfe273::t_c965c476765b8a 152-153,194
+  s_d0b0c16abfe273::t_301b42f4e66648 6,81-96,151,155,197,210
+  s_d0b0c16abfe273::t_ebaa8c3114b31c 149
+  s_d0b0c16abfe273::t_33f9869ab29bef 67
+apps/api/src/positioning/service/legacy-positioning.ts
+  s_d0b0c16abfe273::t_4c3e89793ef70b 6-13,30-38,46-53,70-78,84-95,97-107,110-114
+  s_d0b0c16abfe273::t_7a2c771438477c 1-5,14-16,24-29,39-45,54-69,79-83,96,108-109,115-121
+  s_d0b0c16abfe273::t_967268fcaf42dd 17-23
+apps/web/src/navigation/sidebar/sidebar-items.ts
+  s_d0b0c16abfe273::t_ecfbb2b24c816c 9,57
+packages/database/prisma/migrations/20261222130000_positioning_free_boards/migration.sql
+  s_d0b0c16abfe273::t_1573b3ea3f48a7 1-20
+apps/web/src/features/positioning/scene.ts
+  s_d0b0c16abfe273::t_ac9b37dcc8ef89 155
+  s_d0b0c16abfe273::t_80a58687adb212 1-31,33-146,152-154,156-158,160-315
+  s_d0b0c16abfe273::t_0ba5e65b820ef7 147-151
+  s_d0b0c16abfe273::t_cfab8c4d657b3b 32,159
+apps/api/src/positioning/__tests__/positioning-free.test.ts
+  s_d0b0c16abfe273::t_772b937a2be38c 1-114
+apps/api/src/positioning/__tests__/world-markers.test.ts
+  s_d0b0c16abfe273::t_65b740b44a6798 2-18,21,25-26
+  s_d0b0c16abfe273::t_ee451183c9b070 19-20
+  s_d0b0c16abfe273::t_9d6f0afec70cbc 1
+  s_d0b0c16abfe273::t_fe63a030753823 22-24
+apps/web/src/app/(main)/dashboard/raids/maps/page.tsx
+  s_d0b0c16abfe273::t_439a074fca5ccb 1-8
+apps/api/src/positioning/service/positioning-map-sync.queue.ts
+  s_d0b0c16abfe273::t_28f2bb83a53090 15
+  s_d0b0c16abfe273::t_1753e61efb6b39 1,19-23,30-36,44-45,47-53,57-69,79-85,95-96
+  s_d0b0c16abfe273::t_b6b5fb49d1acf6 2-14,16-18,24-29,37-43,46,54-56,70-78,86-94,97-104
+apps/web/src/app/(main)/dashboard/activities/[id]/_components/activity-tactic-workspace.tsx
+  s_d0b0c16abfe273::t_2438cff7b7d583 26,191,202
+  s_d0b0c16abfe273::t_4c3e89793ef70b 192-201
+apps/worker/.env.example
+  s_d0b0c16abfe273::t_71cabba2aac46a 3-13
+apps/web/src/app/(main)/dashboard/raids/raid-directory-screen.tsx
+  s_d0b0c16abfe273::t_36a475c258640e 5,59-67
+apps/api/scripts/bundle.mjs
+  s_d0b0c16abfe273::t_fec22ad9fd2fa7 13
+  s_d0b0c16abfe273::t_be73af9ac5cf21 12
+apps/worker/src/positioning-map-sync.ts
+  s_d0b0c16abfe273::t_44acd25e19d9af 1-73,75-84,88,90-133,135-181
+  s_d0b0c16abfe273::t_1f4e6ac18ceae0 74,85-87,89
+  s_d0b0c16abfe273::t_e4f07a42190c17 134
+  s_d0b0c16abfe273::t_fd44fd10dd963d 182-184
+  s_d0b0c16abfe273::t_4940e9e300b4c6 185-305
+apps/web/src/features/positioning/positioning-map-dialog.tsx
+  s_d0b0c16abfe273::t_c61e7e22be7907 1-5,14-18,26-29,40,45-47,60-62,66,75,84,93-94,103-107
+  s_d0b0c16abfe273::t_4c3e89793ef70b 6-13,19-25,30-35,37-39,41-44,48-59,63-65,67-74,76-83,85-92,95-102
+  s_d0b0c16abfe273::t_ee6682be0dc9d8 36
+apps/api/src/positioning/positioning.module.ts
+  s_d0b0c16abfe273::t_1753e61efb6b39 5
+  s_d0b0c16abfe273::t_835a3c8964314f 4,6-7,10-14
+  s_d0b0c16abfe273::t_ca289a2ba7d48b 1-3,8,15
+  s_d0b0c16abfe273::t_967268fcaf42dd 9
+packages/database/prisma/migrations/20261218110000_positioning_map_sync/migration.sql
+  s_d0b0c16abfe273::t_f4e0015e2a50f6 1-70
+packages/database/prisma/migrations/20261218100000_positioning_boards/migration.sql
+  s_d0b0c16abfe273::t_1ec73d3af4f530 1-54
+apps/web/src/app/(workspace)/positioning/page.tsx
+  s_d0b0c16abfe273::t_4d72e64c021d8c 1-5
+apps/web/src/features/positioning/positioning-route.tsx
+  s_d0b0c16abfe273::t_4c3e89793ef70b 11-15,19-23
+  s_d0b0c16abfe273::t_47a1bcc165f551 9
+  s_d0b0c16abfe273::t_ed1794886a9c86 1-8,10,16-18,24-26
+apps/web/src/features/positioning/drafts.ts
+  s_d0b0c16abfe273::t_67eae1135214de 1-39
+apps/worker/package.json
+  h_1dc22111645538 14-15,21-22,26
+pnpm-lock.yaml
+  h_1dc22111645538 508-513,529-534,539-541,856-873,3621-3624,3863-3867,3978-3981,5169-5171,5695-5702,6183-6212,8698-8699,8895-8896,9057-9089,10270-10273,10848-10851
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "574f382f5468d0ed0376dc1f6dd92445f0fb462e",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
