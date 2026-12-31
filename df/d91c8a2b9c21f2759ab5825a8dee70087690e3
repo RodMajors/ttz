@@ -1,0 +1,51 @@
+apps/web/src/features/positioning/scene.ts
+  s_f0055cd79fdd92::t_f5412e75666e34 196-198,223-255
+apps/web/src/features/positioning/board-store.ts
+  s_f0055cd79fdd92::t_f5412e75666e34 257
+apps/web/src/app/(main)/dashboard/raids/boss-content-management-screen.tsx
+  h_1dc22111645538 171,190,194,201,206,274,292-294,296-300,302-304,306,308-310
+  s_d0b0c16abfe273::t_d3048e8d93d8f5 105,295,301,305,307
+apps/web/src/features/positioning/positioning-canvas.tsx
+  s_f0055cd79fdd92::t_6222f5d7c34158 47-48,57,59-65,70-71,78-93,163,165,169,171-172,178-183,263,284-285,577,681,698,710,740,748,759-763,989,997,1004,1367,1372
+apps/web/src/app/(main)/dashboard/profile/profile-screen.tsx
+  h_1dc22111645538 359,365
+apps/web/src/app/(main)/dashboard/raid-progress/raid-progress-screen.tsx
+  h_1dc22111645538 729
+apps/web/src/features/positioning/positioning-workspace.tsx
+  s_f0055cd79fdd92::t_f5412e75666e34 190,192,195-204,255,260,264-269,430,1042
+  s_f0055cd79fdd92::t_76dcc8e874b515 1047
+apps/web/src/app/(main)/dashboard/raids/tactical-strategy-management-screen.tsx
+  h_1dc22111645538 310-311,313,316,324,329-331
+  s_d0b0c16abfe273::t_18ac0461332adc 317-318,320-323,325-328
+apps/web/src/app/(main)/dashboard/raids/raid-directory-screen.tsx
+  h_1dc22111645538 70,90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dfd91c8a2b9c21f2759ab5825a8dee70087690e3",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "unknown"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    },
+    "s_f0055cd79fdd92": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c4ff-471f-7433-ac73-a1655e4d4088",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
