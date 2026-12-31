@@ -254,7 +254,7 @@ export function makePlacement(
             [0, 0],
             [120, 0],
           ],
-          strokeWidth: tool.kind === "PEN" ? 4 : 3,
+          strokeWidth: tool.kind === "PEN" ? 5 : 3,
           arrows: tool.kind === "ARROW" ? "END" : "NONE",
           endCap: tool.kind === "ARROW" ? "ARROW" : "NONE",
           ...(tool.kind !== "PEN" ? { outlineColor: "#000000", outlineWidth: 1 } : {}),

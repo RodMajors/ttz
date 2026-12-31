@@ -356,13 +356,13 @@ function CharacterCard({ characters }: { characters: z.infer<typeof characterLis
     },
     {
       id: "actions",
-      header: "操作",
+      header: () => <div className="text-right">操作</div>,
       enableSorting: false,
       enableGlobalFilter: false,
       cell: ({ row }) => {
         const character = row.original;
         return (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 text-right justify-end">
             {!character.isMain && !character.isRetired ? (
               <Button
                 size="sm"

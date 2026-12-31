@@ -726,7 +726,7 @@ function BossProgressRow({ planId, boss }: { planId: string; boss: Plan["bosses"
                 ) : (
                   <Empty className="border">
                     <EmptyHeader>
-                      <EmptyTitle>暂无 WCL 拉次数据</EmptyTitle>
+                      <EmptyTitle>暂无 WCL pulls数据</EmptyTitle>
                       <EmptyDescription>同步完成后会显示 Boss 剩余血量、整体战斗进度和阶段信息。</EmptyDescription>
                     </EmptyHeader>
                   </Empty>

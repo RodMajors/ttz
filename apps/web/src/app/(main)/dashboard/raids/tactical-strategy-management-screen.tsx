@@ -166,13 +166,6 @@ export function TacticalStrategyManagementScreen({ raidId, strategyId }: { raidI
           <h1 className="text-3xl font-semibold tracking-tight">战术预案管理</h1>
         </div>
       </div>
-      <Alert>
-        <ShieldCheck />
-        <AlertTitle>Boss 级战术预案</AlertTitle>
-        <AlertDescription>
-          预案直接归属于 Boss；内容项使用稳定 ID。本场人员安排与笔记由活动独立保存。归档预案不会破坏既有活动执行记录。
-        </AlertDescription>
-      </Alert>
       {list.length === 0 ? (
         <Empty className="min-h-48 border">
           <EmptyHeader>
@@ -201,7 +194,6 @@ function RaidSection({
         <GameIcon src={raid.icon} className="size-16 object-contain" />
         <div className="text-center">
           <h2 className="text-2xl font-bold">{raid.name}</h2>
-          <CardDescription>每个 Boss 可维护多套可复用战术预案</CardDescription>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
@@ -315,27 +307,28 @@ function StrategyCard({
   });
 
   return (
-    <div className="flex min-w-[42rem] items-center justify-between gap-3 rounded-md border bg-card px-3 py-2">
-      <div className="flex min-w-0 items-center gap-2">
+    <div className="flex justify-between gap-3">
+      <Button asChild variant="ghost" className="flex-1 min-w-2xl rounded-md border bg-card justify-start">
         <Link
-          className="truncate font-medium underline-offset-4 hover:underline"
+          className="block"
           href={`/dashboard/raids/${encodeURIComponent(raidId)}/strategies/${encodeURIComponent(strategy.id)}`}
         >
-          {strategy.name}
-        </Link>
-        <Badge variant={strategy.status === "ACTIVE" ? "outline" : "secondary"}>
-          {strategy.status === "ACTIVE" ? "启用" : "已归档"}
-        </Badge>
-        {strategy.isDefault ? (
-          <Badge>
-            <Check data-icon="inline-start" />
-            默认
+          <span className="truncate font-medium underline-offset-4">{strategy.name}</span>
+          <Badge variant={strategy.status === "ACTIVE" ? "outline" : "secondary"}>
+            {strategy.status === "ACTIVE" ? "启用" : "已归档"}
           </Badge>
-        ) : null}
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {strategy.items.filter((item) => !item.archivedAt).length} 项
-        </span>
-      </div>
+          {strategy.isDefault ? (
+            <Badge>
+              <Check data-icon="inline-start" />
+              默认
+            </Badge>
+          ) : null}
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {strategy.items.filter((item) => !item.archivedAt).length} 项
+          </span>
+        </Link>
+      </Button>
+
       <div className="flex shrink-0 items-center gap-1.5">
         <StrategyInfoDialog strategy={strategy} onChanged={onChanged} />
         {strategy.status === "ACTIVE" && !strategy.isDefault ? (

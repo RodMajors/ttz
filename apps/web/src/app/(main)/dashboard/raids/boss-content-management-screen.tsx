@@ -18,7 +18,6 @@ import {
   AttachmentAction,
   AttachmentActions,
   AttachmentContent,
-  AttachmentDescription,
   AttachmentMedia,
   AttachmentTitle,
 } from "@/components/ui/attachment";
@@ -103,9 +102,7 @@ export function BossContentManagementScreen({ raidId, bossId }: { raidId: string
         <CardHeader>
           <CardTitle>战斗生物模型</CardTitle>
           <CardDescription>
-            上传 GIF、PNG、JPEG 或 WebP 后会作为站位工作台左侧的生物资产，并可拖入画布。文件保存在 COS 的
-            <code className="mx-1 rounded bg-muted px-1">wowdata/creatures/</code>
-            目录下，作为站位工具等功能共用的游戏资源；单文件不超过 32 MiB。
+            上传 GIF、PNG、JPEG 或 WebP 后会作为站位工作台左侧的生物资产，并可拖入画布。单文件不超过 32 MiB。
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
@@ -171,7 +168,7 @@ function EncounterCreatureRow({ bossId, creature }: { bossId: string; creature: 
   });
 
   return (
-    <div className="grid min-w-0 grid-cols-1 items-center gap-3 rounded-lg border p-3 sm:grid-cols-[5rem_minmax(0,1fr)_auto]">
+    <div className="grid min-w-0 grid-cols-1 items-center gap-3 p-3 sm:grid-cols-[5rem_minmax(0,1fr)_auto]">
       <div className="grid size-20 place-items-center overflow-hidden rounded-md bg-muted/50">
         {creature.gifUrl ? (
           <GameIcon src={creature.gifUrl} alt={`${creature.name} 模型预览`} className="size-full object-contain" />
@@ -190,23 +187,23 @@ function EncounterCreatureRow({ bossId, creature }: { bossId: string; creature: 
         ) : null}
         <p className="mt-1 text-xs text-muted-foreground">
           生物 ID {creature.id}
-          {` · ${creature.source === "CREATURE" ? "JournalEncounterCreature" : "JournalEncounterSection"}`}
+          {` · ${creature.source === "CREATURE" ? "生物实体" : "阶段技能"}`}
           {creature.modelFileDataId !== null ? ` · 模型文件 ID ${creature.modelFileDataId}` : " · 未关联模型文件"}
         </p>
       </div>
-      <div className="flex min-w-0 flex-col items-stretch gap-2 sm:w-72">
+      <div className="flex min-w-0 items-center flex-row gap-2">
         <CreatureGifFilePicker
           creatureName={creature.name}
           file={file}
           onFileChange={setFile}
           disabled={upload.isPending || remove.isPending}
         />
-        <div className="flex gap-2">
+        <div className="flex gap-2 justify-end">
           {creature.gifUrl ? (
             <Button
               type="button"
               size="sm"
-              variant="ghost"
+              variant="destructive"
               disabled={remove.isPending || upload.isPending}
               onClick={() => remove.mutate()}
             >
@@ -273,33 +270,13 @@ function CreatureGifFilePicker({
           event.currentTarget.value = "";
         }}
       />
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="h-9 shrink-0 border-dashed bg-muted/20 hover:bg-muted/40"
-        disabled={disabled}
-        onDragOver={(event) => {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "copy";
-        }}
-        onDrop={(event) => {
-          event.preventDefault();
-          if (!disabled) acceptFile(event.dataTransfer.files.item(0));
-        }}
-        onClick={() => inputRef.current?.click()}
-      >
-        <ImageUp data-icon="inline-start" />
-        选择图片文件
-      </Button>
       {file ? (
-        <Attachment size="sm" state="done" className="min-w-0 flex-1">
+        <Attachment size="xs" state="done" className="min-w-0 flex-1">
           <AttachmentMedia>
             <ImageUp aria-hidden="true" />
           </AttachmentMedia>
           <AttachmentContent>
             <AttachmentTitle title={file.name}>{file.name}</AttachmentTitle>
-            <AttachmentDescription>{formatFileSize(file.size)}</AttachmentDescription>
           </AttachmentContent>
           <AttachmentActions>
             <AttachmentAction
@@ -312,16 +289,26 @@ function CreatureGifFilePicker({
           </AttachmentActions>
         </Attachment>
       ) : (
-        <span className="min-w-0 truncate text-xs text-muted-foreground">
-          拖入 GIF、PNG、JPEG 或 WebP · 最大 32 MiB
-        </span>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="shrink-0 border-dashed bg-muted/20 hover:bg-muted/40"
+          disabled={disabled}
+          onDragOver={(event) => {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            if (!disabled) acceptFile(event.dataTransfer.files.item(0));
+          }}
+          onClick={() => inputRef.current?.click()}
+        >
+          <ImageUp data-icon="inline-start" />
+          选择图片文件
+        </Button>
       )}
     </div>
   );
-}
-
-function formatFileSize(bytes: number) {
-  return bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KiB`
-    : `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }

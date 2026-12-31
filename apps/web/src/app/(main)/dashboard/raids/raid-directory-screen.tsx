@@ -67,7 +67,7 @@ export function RaidDirectoryScreen() {
         </div>
       </header>
       {catalog.length ? (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 xl:grid-cols-3">
           {catalog.map((raid) => (
             <Card key={raid.id} className="relative isolate overflow-hidden">
               {raid.background ? (
@@ -87,17 +87,7 @@ export function RaidDirectoryScreen() {
                 </div>
               </CardHeader>
               <CardContent className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-2">
-                  {raid.bosses.slice(0, 5).map((boss) => (
-                    <span key={boss.id} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                      {boss.icon ? <GameIcon src={boss.icon} alt="" className="size-5 object-contain" /> : null}
-                      {boss.name}
-                    </span>
-                  ))}
-                  {raid.bosses.length > 5 ? (
-                    <span className="text-sm text-muted-foreground">等 {raid.bosses.length} 个 Boss</span>
-                  ) : null}
-                </div>
+                <div></div>
                 <Button asChild>
                   <Link href={`/dashboard/raids/${encodeURIComponent(raid.id)}/strategies`}>
                     管理战术预案

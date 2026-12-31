@@ -187,11 +187,21 @@ function Editor({
   };
   const [hovered, setHovered] = useState<string | null>(null);
   const [tool, setTool] = useState<Placement | null>(null);
-  const [brushSettings, setBrushSettings] = useState<BrushSettings>({
+  const [penSettings, setPenSettings] = useState<BrushSettings>({
     color: "#ffffff",
-    strokeWidth: 4,
+    strokeWidth: 5,
     dash: "SOLID",
   });
+  const [laserSettings, setLaserSettings] = useState<BrushSettings>({
+    color: "#ff0000",
+    strokeWidth: 2,
+    dash: "SOLID",
+  });
+  const brushSettings = tool?.kind === "FADE_PEN" ? laserSettings : penSettings;
+  const setBrushSettings = (settings: BrushSettings) => {
+    if (tool?.kind === "FADE_PEN") setLaserSettings(settings);
+    else setPenSettings(settings);
+  };
   const [targetMode, setTargetMode] = useState<TargetMode | null>(null);
   const [contextIds, setContextIds] = useState<string[]>([]);
   const [clipboard, setClipboard] = useState<
@@ -242,14 +252,20 @@ function Editor({
   const currentMap =
     maps.data?.find((map) => map.id === frameMapId) ??
     (board.map && board.map.id === frameMapId && board.bossId === context.bossId ? board.map : null) ??
-    (!maps.isPending ? maps.data?.at(-1) : null);
+    (!maps.isPending ? maps.data?.[0] : null);
 
   useEffect(() => {
     if (board.scope !== "FREE" || context.raidId || !catalog.data?.length || document.entities.length) return;
     const raid = catalog.data.at(-1);
-    const boss = raid?.bosses.at(-1);
+    const boss = raid?.bosses[0];
     if (raid && boss) setContext({ raidId: raid.id, bossId: boss.id });
   }, [board.scope, catalog.data, context.raidId, document.entities.length]);
+
+  useEffect(() => {
+    const defaultMap = maps.data?.[0];
+    if (board.scope !== "FREE" || !context.bossId || frameMapId || !defaultMap) return;
+    chooseMap(defaultMap.id);
+  }, [board.scope, context.bossId, frameMapId, maps.data]);
 
   const save = useMutation({
     mutationFn: (input: PositioningSaveInput) =>
@@ -411,6 +427,7 @@ function Editor({
     }));
   }
   function chooseContext(raidId: string, bossId: string) {
+    if (!bossId) bossId = catalog.data?.find((raid) => raid.id === raidId)?.bosses[0]?.id ?? "";
     if (!editable || board.scope !== "FREE" || (raidId === context.raidId && bossId === context.bossId)) return;
     if (context.bossId && document.entities.length && !window.confirm("更换 Boss 会清空当前画布。确定继续吗？")) return;
     setContext({ raidId, bossId });
@@ -1022,20 +1039,15 @@ function Editor({
           </Select>
           <Select
             value={document.frames[0].mapVersionId ?? currentMap?.id ?? "__blank__"}
-            onValueChange={(value) => chooseMap(value === "__blank__" ? "" : value)}
+            onValueChange={chooseMap}
             isDisabled={!editable || !context.bossId}
             aria-label="站位底图"
           >
             <SelectTrigger aria-label="站位底图" className="w-44 border-transparent bg-transparent shadow-none">
-              <SelectValue placeholder={maps.isFetching ? "加载底图…" : "空白网格"} />
+              <SelectValue placeholder={maps.isFetching ? "加载底图…" : "暂无底图"} />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                {!maps.isPending && !maps.data?.length ? (
-                  <SelectItem value="__blank__" textValue="空白网格">
-                    空白网格
-                  </SelectItem>
-                ) : null}
                 {currentMap && !maps.data?.some(({ id }) => id === currentMap.id) ? (
                   <SelectItem value={currentMap.id} textValue={currentMap.name}>
                     {currentMap.name}

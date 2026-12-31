@@ -193,7 +193,9 @@ export function regionPath(entity: Extract<PositioningEntity, { kind: "CIRCLE" |
 
 export function linePath(entity: Extract<PositioningEntity, { kind: "PATH" }>) {
   const { points, arrows, strokeWidth, startCap, endCap } = entity.settings;
-  const segments = points.map(([x, y], i) => [i === 0 ? "M" : "L", x, y].join(" "));
+  const segments = entity.settings.freehand
+    ? [smoothOpenPath(points)]
+    : points.map(([x, y], i) => [i === 0 ? "M" : "L", x, y].join(" "));
   const head = (tip: [number, number] | undefined, previous: [number, number] | undefined) => {
     if (!tip || !previous) return;
     const angle = Math.atan2(tip[1] - previous[1], tip[0] - previous[0]);
@@ -216,6 +218,39 @@ export function linePath(entity: Extract<PositioningEntity, { kind: "PATH" }>) {
     segments.push(`M ${x - r} ${y} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0`);
   }
   return segments.join(" ");
+}
+
+export function smoothOpenPath(points: readonly [number, number][]) {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0][0]} ${points[0][1]}`;
+
+  const path = [`M ${points[0][0]} ${points[0][1]}`];
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const point = points[index];
+    const next = points[index + 1];
+    const midpointX = (point[0] + next[0]) / 2;
+    const midpointY = (point[1] + next[1]) / 2;
+    path.push(`Q ${point[0]} ${point[1]} ${midpointX} ${midpointY}`);
+  }
+  const last = points.at(-1) as [number, number];
+  path.push(`Q ${last[0]} ${last[1]} ${last[0]} ${last[1]}`);
+  return path.join(" ");
+}
+
+export function smoothClosedPath(points: readonly [number, number][]) {
+  if (points.length < 3) return "";
+  const midpoint = (a: [number, number], b: [number, number]): [number, number] => [
+    (a[0] + b[0]) / 2,
+    (a[1] + b[1]) / 2,
+  ];
+  const path: Array<string | [number, number]> = ["M", points[0], "Q"];
+  const last = points.length - 1;
+  for (let index = 0; index < points.length; index += 1) {
+    const point = points[index];
+    if (index === last) path.push(point, midpoint(point, points[0]), "L", points[0], "Z");
+    else path.push(point, midpoint(point, points[index + 1]));
+  }
+  return path.join(" ");
 }
 
 export function isIcon(entity: PositioningEntity) {

@@ -10,7 +10,6 @@ import type {
   PositioningState,
 } from "@ttz/contracts/positioning";
 import type Konva from "konva";
-import { getStroke } from "perfect-freehand";
 import { createElement, type ImgHTMLAttributes, type RefObject, useEffect, useRef, useState } from "react";
 import {
   Circle as CanvasCircle,
@@ -45,6 +44,8 @@ import {
   regionPath,
   resolveScene,
   sceneConnections,
+  smoothClosedPath,
+  smoothOpenPath,
   withAlpha,
 } from "./scene";
 import { WorkspaceMessage } from "./workspace-message";
@@ -53,78 +54,43 @@ type TextEditSelection = { kind: "ALL" } | { kind: "POINT"; clientX: number; cli
 type TextEditState = { id: string; value: string; selection: TextEditSelection };
 type TransformSettings = Partial<PositioningEntity["settings"]>;
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
-const laserTrailDuration = 720;
+const laserTrailDuration = 1000;
 type LaserSample = { point: [number, number, number]; at: number };
-type LaserStroke = { id: number; start: Point; samples: LaserSample[]; color: string; width: number };
-type LaserVisualSegment = {
-  glow: [number, number][];
-  outline: [number, number][];
-  opacity: number;
+type LaserStroke = {
+  id: number;
+  start: Point;
+  samples: LaserSample[];
+  color: string;
+  width: number;
+  keepHead: boolean;
 };
 
 function appendLaserSample(previous: LaserSample[], point: [number, number, number], at: number) {
   const last = previous.at(-1);
-  if (!last) return [{ point, at }];
-  const distance = Math.hypot(point[0] - last.point[0], point[1] - last.point[1]);
-  const steps = Math.max(1, Math.ceil(distance / 2.5));
-  const additions = Array.from({ length: steps }, (_, index) => {
-    const t = (index + 1) / steps;
-    return {
-      point: [
-        last.point[0] + (point[0] - last.point[0]) * t,
-        last.point[1] + (point[1] - last.point[1]) * t,
-        last.point[2] + (point[2] - last.point[2]) * t,
-      ] as [number, number, number],
-      at: last.at + (at - last.at) * t,
-    };
-  });
-  return [...previous, ...additions].filter((sample) => at - sample.at < laserTrailDuration);
+  if (last && last.point[0] === point[0] && last.point[1] === point[1]) return previous;
+  return [...previous, { point, at }].filter((sample) => at - sample.at < laserTrailDuration);
 }
 
 function laserVisual(stroke: LaserStroke, now: number, cameraScale: number) {
   const samples = stroke.samples.filter(({ at }) => now - at < laserTrailDuration);
   if (!samples.length) return null;
 
-  // 不能给整条轨迹使用同一个 opacity，否则鼠标按住时会“整条一起淡出”。
-  // 将尾部切成带少量重叠的平滑片段，最早的片段先消失，形成类似贪吃蛇的效果。
-  const logicalSize = Math.max(0.2, (stroke.width / Math.max(cameraScale, 0.001)) * 0.48);
-  const segments: LaserVisualSegment[] = [];
-  const chunkSize = 14;
-  const overlap = 3;
-  for (let start = 0; start < samples.length - 1; start += chunkSize - overlap) {
-    const chunk = samples.slice(start, Math.min(samples.length, start + chunkSize));
-    if (chunk.length < 2) continue;
-    const pressurePoints = chunk.map(
-      ({ point, at }) =>
-        [point[0], point[1], clamp(1 - (now - at) / laserTrailDuration, 0.04, 1)] as [number, number, number],
-    );
-    const outline = getStroke(pressurePoints, {
-      size: logicalSize,
-      thinning: 0.08,
-      smoothing: 0.9,
-      streamline: 0.72,
-      simulatePressure: false,
-      last: start + chunk.length >= samples.length,
-      start: { cap: true },
-      end: { cap: true },
-    });
-    const laser = new LaserPointer({
-      size: logicalSize * 0.32,
-      streamline: 0.72,
-      simplify: 0.04,
-      simplifyPhase: "output",
-      keepHead: true,
-      sizeMapping: ({ runningLength, totalLength }) => clamp(runningLength / Math.max(totalLength, 1), 0.12, 1),
-    });
-    for (const point of pressurePoints) laser.addPoint(point);
-    const newest = chunk.at(-1);
-    segments.push({
-      glow: laser.getStrokeOutline().map(([x, y]) => [x, y]),
-      outline: outline.map(([x, y]) => [x, y]),
-      opacity: newest ? clamp(1 - (now - newest.at) / laserTrailDuration, 0, 1) : 0,
-    });
-  }
-  return { segments, shadowBlur: 1.5 / Math.max(cameraScale, 0.001) };
+  const laser = new LaserPointer({
+    size: Math.max(0.5, (stroke.width * 1.4) / Math.max(cameraScale, 0.001)),
+    streamline: 0.4,
+    simplify: 0,
+    simplifyPhase: "output",
+    keepHead: stroke.keepHead,
+    sizeMapping: ({ pressure, currentIndex, totalLength }) => {
+      const timeDecay = clamp(1 - (now - pressure) / laserTrailDuration, 0, 1);
+      const lengthDecay = (50 - Math.min(50, totalLength - currentIndex)) / 50;
+      const easeOut = (value: number) => 1 - (1 - value) ** 4;
+      return Math.min(easeOut(lengthDecay), easeOut(timeDecay));
+    },
+  });
+  for (const { point } of samples) laser.addPoint(point);
+  const outline = laser.getStrokeOutline().map(([x, y]) => [x, y] as [number, number]);
+  return outline.length >= 3 ? { path: smoothClosedPath(outline) } : null;
 }
 
 function loadImage(url: string) {
@@ -194,19 +160,27 @@ async function exportCanvasPng(board: Konva.Stage, camera: Camera, width: number
   });
 }
 
-function useImage(url?: string | null) {
+function useImageState(url?: string | null) {
   const [result, setResult] = useState<{ url: string; image: HTMLImageElement | null }>();
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!url) return;
     let active = true;
+    setFailedUrl(null);
     void loadImage(url).then((image) => {
-      if (active) setResult({ url, image });
+      if (active && image) setResult({ url, image });
+      if (active && !image) setFailedUrl(url);
     });
     return () => {
       active = false;
     };
   }, [url]);
-  return result && result.url === url ? result.image : undefined;
+  return { image: result?.image, matches: result?.url === url, failed: !!url && failedUrl === url };
+}
+
+function useImage(url?: string | null) {
+  const state = useImageState(url);
+  return state.matches ? state.image : undefined;
 }
 
 type Props = {
@@ -286,7 +260,7 @@ export default function PositioningCanvas({
   const [transformingIds, setTransformingIds] = useState<Set<string>>(new Set());
   const transformBase = useRef(new Map<string, PositioningEntity["settings"]>());
   const traceOutline = useRef<Konva.Line>(null);
-  const trace = useRef<Konva.Line>(null);
+  const trace = useRef<Konva.Path>(null);
   const brush = useRef<{
     start: Point;
     points: [number, number][];
@@ -307,7 +281,8 @@ export default function PositioningCanvas({
   const cancelTextEditing = useRef(false);
   const selectionStart = useRef<Point | null>(null);
   const [view, setView] = useState({ width: 1, height: 1 });
-  const map = useImage(mapUrl);
+  const loadedMap = useImageState(mapUrl);
+  const map = loadedMap.image;
   // 旧草稿可能保留了切换底图前的 aspect。渲染时以实际底图比例为准，避免底图在
   // 固定坐标画布中被 contain 成上下/左右大片空白；保存时后端仍会把 aspect 固化到文档。
   const canvasAspect = map
@@ -599,6 +574,7 @@ export default function PositioningCanvas({
             samples,
             color: stroke.laserColor ?? brushSettings.color,
             width: stroke.laserWidth ?? brushSettings.strokeWidth,
+            keepHead: false,
           },
         ]);
       }
@@ -701,11 +677,8 @@ export default function PositioningCanvas({
             if (tool && canEdit && inside(logicalPoint)) {
               const now = performance.now();
               setLaserNow(now);
-              const pressure = Math.max(event.evt.pressure, 0.25);
               const laserSamples =
-                tool.kind === "FADE_PEN"
-                  ? [{ point: [0, 0, pressure] as [number, number, number], at: now }]
-                  : undefined;
+                tool.kind === "FADE_PEN" ? [{ point: [0, 0, now] as [number, number, number], at: now }] : undefined;
               brush.current = {
                 start: logicalPoint,
                 points: [[0, 0]],
@@ -722,6 +695,7 @@ export default function PositioningCanvas({
                   samples: laserSamples ?? [],
                   color: brushSettings.color,
                   width: brushSettings.strokeWidth,
+                  keepHead: true,
                 });
                 setDrawing(null);
               } else {
@@ -733,7 +707,7 @@ export default function PositioningCanvas({
               setSelectionRect({ start: logicalPoint, end: logicalPoint });
             }
           }}
-          onPointerMove={(event) => {
+          onPointerMove={() => {
             const p = pointer();
             if (!p) return;
             if (pan.current) {
@@ -763,11 +737,7 @@ export default function PositioningCanvas({
             if (active.placement.kind === "FADE_PEN") {
               const now = performance.now();
               setLaserNow(now);
-              const samples = appendLaserSample(
-                active.laserSamples ?? [],
-                [next[0], next[1], Math.max(event.evt.pressure, 0.25)],
-                now,
-              );
+              const samples = appendLaserSample(active.laserSamples ?? [], [next[0], next[1], now], now);
               active.laserSamples = samples;
               setActiveLaser({
                 id: active.laserId ?? now,
@@ -775,6 +745,7 @@ export default function PositioningCanvas({
                 samples,
                 color: active.laserColor ?? brushSettings.color,
                 width: active.laserWidth ?? brushSettings.strokeWidth,
+                keepHead: true,
               });
               return;
             }
@@ -785,7 +756,11 @@ export default function PositioningCanvas({
               else active.points[359] = next;
             }
             trace.current?.position(active.start);
-            trace.current?.points(active.points.flat());
+            trace.current?.data(
+              active.placement.kind === "PEN"
+                ? smoothOpenPath(active.points)
+                : active.points.map(([x, y], index) => `${index === 0 ? "M" : "L"} ${x} ${y}`).join(" "),
+            );
             trace.current?.visible(["PEN", "ARROW", "LINE"].includes(active.placement.kind));
             traceOutline.current?.position(active.start);
             traceOutline.current?.points(active.points.flat());
@@ -1011,7 +986,7 @@ export default function PositioningCanvas({
                 lineCap="round"
                 lineJoin="round"
               />
-              <Line
+              <Path
                 ref={trace}
                 visible={false}
                 listening={false}
@@ -1019,36 +994,14 @@ export default function PositioningCanvas({
                 strokeWidth={tool?.kind === "PEN" ? brushSettings.strokeWidth : 3}
                 dash={tool?.kind === "PEN" ? dashArray(brushSettings.dash) : undefined}
                 lineCap="round"
+                lineJoin="round"
               />
               {[...laserStrokes, ...(activeLaser ? [activeLaser] : [])].map((stroke) => {
                 const visual = laserVisual(stroke, laserNow, camera.scale);
                 if (!visual) return null;
                 return (
                   <Group key={stroke.id} x={stroke.start.x} y={stroke.start.y}>
-                    {visual.segments.map((segment, index) => (
-                      <Group key={`${stroke.id}-${index}`} listening={false} opacity={segment.opacity}>
-                        {segment.glow.length >= 3 ? (
-                          <Line
-                            points={segment.glow.flat()}
-                            closed
-                            listening={false}
-                            fill={stroke.color}
-                            opacity={0.16}
-                            shadowColor={stroke.color}
-                            shadowBlur={visual.shadowBlur}
-                          />
-                        ) : null}
-                        {segment.outline.length >= 3 ? (
-                          <Line
-                            points={segment.outline.flat()}
-                            closed
-                            listening={false}
-                            fill={stroke.color}
-                            lineJoin="round"
-                          />
-                        ) : null}
-                      </Group>
-                    ))}
+                    <Path data={visual.path} listening={false} fill={stroke.color} />
                   </Group>
                 );
               })}
@@ -1411,12 +1364,12 @@ export default function PositioningCanvas({
             );
           })()}
       </section>
-      {mapUrl && map === null ? (
+      {mapUrl && loadedMap.failed ? (
         <p role="status" className="absolute top-3 left-3 rounded bg-slate-900 px-2 py-1 text-xs text-white">
           底图加载失败，仍可使用网格
         </p>
       ) : null}
-      {mapLoading || (mapUrl && map === undefined) ? (
+      {(mapLoading || (mapUrl && map === undefined && !loadedMap.failed)) && !map ? (
         <div
           className="absolute inset-0 z-30 grid place-items-center bg-slate-950"
           role="status"
