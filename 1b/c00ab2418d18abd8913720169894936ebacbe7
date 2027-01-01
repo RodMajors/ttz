@@ -1,0 +1,24 @@
+deploy/release.sh
+  s_0276b303c16fe0::t_ea31f49acedbbc 17-42,52-53,60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1bc00ab2418d18abd8913720169894936ebacbe7",
+  "prompts": {},
+  "humans": {
+    "h_745ff005454789": {
+      "author": "RodMajors <pro-vana@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_0276b303c16fe0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d18a-f6a3-7553-a6a6-2a335e067c54",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}
