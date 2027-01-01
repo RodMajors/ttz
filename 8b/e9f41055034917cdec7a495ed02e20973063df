@@ -1,0 +1,25 @@
+apps/miniapp/project.config.json
+  s_0276b303c16fe0::t_917432bd5d1fee 39
+  s_0276b303c16fe0::t_7625de3196a1a9 30,37-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8be9f41055034917cdec7a495ed02e20973063df",
+  "prompts": {},
+  "humans": {
+    "h_745ff005454789": {
+      "author": "RodMajors <pro-vana@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_0276b303c16fe0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d18a-f6a3-7553-a6a6-2a335e067c54",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}
