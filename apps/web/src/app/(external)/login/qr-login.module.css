@@ -1,0 +1,60 @@
+.dial {
+  width: min(100%, clamp(16rem, 42svh, 21.5rem));
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  color: var(--primary);
+  background: radial-gradient(circle, var(--muted), transparent 68%);
+}
+
+.orbit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  fill: none;
+  stroke: currentColor;
+  pointer-events: none;
+  animation: orbit 48s linear infinite;
+}
+
+.face {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0.8rem;
+  width: 61%;
+  animation: reveal 360ms cubic-bezier(0.15, 0.85, 0.3, 1) both;
+}
+
+.face img {
+  width: 100%;
+  image-rendering: pixelated;
+  box-shadow: 0 0 3rem var(--input);
+}
+
+.face > svg {
+  width: 3.5rem;
+  height: 3.5rem;
+  stroke-width: 1;
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit,
+  .face {
+    animation: none;
+  }
+}

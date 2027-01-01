@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from "@nestjs/common";
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -32,6 +44,8 @@ import {
   guildGroupMembershipResultSchema,
   guildGroupRemoveResultSchema,
   guildGroupUpdateSchema,
+  HR_ACCESS,
+  HR_GROUP,
   idSchema,
   type MemberListQuery,
   memberApprovalResultSchema,
@@ -50,8 +64,8 @@ import {
   pendingMemberListSchema,
   publicMemberProfileSchema,
 } from "@ttz/contracts";
-import { CurrentUser, MinPrivilege } from "../auth/auth.decorators";
-import type { AuthUser } from "../auth/auth.types";
+import { CurrentUser, MinPrivilege, RequirePrivilegeOrGuildGroup } from "../auth/auth.decorators";
+import type { AuthRequest, AuthUser } from "../auth/auth.types";
 import { API_ERROR_ENVELOPE, apiSuccessResponse, toOpenApiSchema } from "../common/openapi";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { CharactersService, serializeCharacter } from "./characters.service";
@@ -71,9 +85,13 @@ export class MembersController {
   ) {}
 
   @Get("members")
+  @RequirePrivilegeOrGuildGroup(HR_ACCESS.minPrivilege, HR_GROUP.code, {
+    groupId: HR_GROUP.id,
+    whenQuery: "includeUnapproved",
+  })
   @ApiOperation({
     summary: "分页查询成员",
-    description: "默认仅返回已审核成员；管理员可请求包含待审核和已拒绝成员。",
+    description: "默认仅返回已审核成员。管理员和 HR 可请求包含待审核和已拒绝成员。",
   })
   @ApiQuery({ name: "page", required: false, type: Number, minimum: 1 })
   @ApiQuery({ name: "pageSize", required: false, type: Number, minimum: 1, maximum: 100 })
@@ -83,14 +101,17 @@ export class MembersController {
     name: "includeUnapproved",
     required: false,
     type: Boolean,
-    description: "管理员：包含待审核及已拒绝成员",
+    description: "管理员和 HR 可包含待审核及已拒绝成员",
   })
   @apiSuccessResponse(200, toOpenApiSchema(memberListSchema), "成员列表与分页信息")
   membersList(
     @Query(new ZodValidationPipe(memberListQuerySchema)) query: MemberListQuery,
     @CurrentUser() user: AuthUser,
+    @Req() request: AuthRequest,
   ) {
-    return this.members.list(query, user.privilege >= 1);
+    const canIncludeUnapproved =
+      user.privilege >= HR_ACCESS.minPrivilege || request.authorizedGuildGroups?.includes(HR_GROUP.code);
+    return this.members.list(query, query.includeUnapproved === true && !!canIncludeUnapproved);
   }
 
   @Get("members/:id/profile")
@@ -125,11 +146,14 @@ export class MembersController {
   }
 
   @Get("members/pending")
-  @MinPrivilege(1)
-  @ApiOperation({ summary: "查询待审核成员", description: "需要成员管理权限。" })
+  @RequirePrivilegeOrGuildGroup(HR_ACCESS.minPrivilege, HR_GROUP.code, { groupId: HR_GROUP.id })
+  @ApiOperation({ summary: "查询待审核成员", description: "管理员和 HR 可查看待审核成员。管理账号仅由管理员审核。" })
   @apiSuccessResponse(200, toOpenApiSchema(pendingMemberListSchema), "待审核成员列表")
-  pendingMembers(@Query(new ZodValidationPipe(pageQuerySchema)) query: { page: number; pageSize: number }) {
-    return this.members.pending(query);
+  pendingMembers(
+    @Query(new ZodValidationPipe(pageQuerySchema)) query: { page: number; pageSize: number },
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.members.pending(query, user);
   }
 
   @Get("characters/search")
@@ -248,17 +272,20 @@ export class MembersController {
   }
 
   @Post("members/:id/approval")
-  @MinPrivilege(1)
+  @RequirePrivilegeOrGuildGroup(HR_ACCESS.minPrivilege, HR_GROUP.code, { groupId: HR_GROUP.id })
   @ApiOperation({ summary: "审核成员申请" })
   @ApiParam({ name: "id", description: "成员 ID" })
   @ApiBody({ schema: toOpenApiSchema(memberApprovalSchema, "input") })
   @apiSuccessResponse(201, toOpenApiSchema(memberApprovalResultSchema), "成员审核结果")
-  approve(
+  async approve(
     @CurrentUser() user: AuthUser,
     @Param("id", new ZodValidationPipe(idSchema)) id: string,
     @Body(new ZodValidationPipe(memberApprovalSchema)) body: { approved: boolean; reason?: string },
   ) {
-    return this.members.approve(id, user.id, body);
+    if (user.id === BigInt(id)) {
+      throw new ForbiddenException({ code: "SELF_MEMBERSHIP_APPROVAL", message: "不能审核或撤销自己的成员资格" });
+    }
+    return this.members.approve(id, user, body);
   }
 
   @Patch("members/:id/status")

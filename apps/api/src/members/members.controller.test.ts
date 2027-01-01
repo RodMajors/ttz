@@ -6,6 +6,21 @@ import { MembersController } from "./members.controller";
 import { MembersService } from "./members.service";
 
 describe("MembersController current-state settings", () => {
+  it("rejects self-approval and self-revocation before calling the service", async () => {
+    const approve = vi.fn();
+    const controller = new MembersController({ approve } as unknown as MembersService, {} as CharactersService);
+
+    await expect(controller.approve(member(), "3", { approved: true })).rejects.toMatchObject({
+      response: { code: "SELF_MEMBERSHIP_APPROVAL" },
+    });
+    await expect(
+      controller.approve(member(), "3", { approved: false, reason: "需要由其他管理员审核" }),
+    ).rejects.toMatchObject({
+      response: { code: "SELF_MEMBERSHIP_APPROVAL" },
+    });
+    expect(approve).not.toHaveBeenCalled();
+  });
+
   it("returns a public profile only for approved active members and omits private character identifiers", async () => {
     const character = {
       id: 12n,

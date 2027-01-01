@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { authUserSchema } from "@ttz/contracts";
+import { authUserSchema, hasAccess } from "@ttz/contracts";
 import Link from "next/link";
 
 import { useShallow } from "zustand/react/shallow";
@@ -36,10 +36,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const variant = isSynced ? sidebarVariant : props.variant;
   const collapsible = isSynced ? sidebarCollapsible : props.collapsible;
-  const visibleItems = sidebarItems.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => !item.minPrivilege || (user.data?.privilege ?? 0) >= item.minPrivilege),
-  }));
+  const visibleItems = sidebarItems
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => hasAccess(user.data, item)),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <Sidebar {...props} variant={variant} collapsible={collapsible}>

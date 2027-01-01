@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { authUserSchema } from "@ttz/contracts";
+import { type AccessRule, authUserSchema, hasAccess } from "@ttz/contracts";
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -21,7 +21,7 @@ import { apiRequest } from "@/lib/api-client";
 import type { NavMainItem } from "@/navigation/sidebar/sidebar-items";
 import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
 
-type SearchItem = {
+type SearchItem = AccessRule & {
   id: string;
   group: string;
   label: string;
@@ -29,7 +29,6 @@ type SearchItem = {
   icon?: NavMainItem["icon"];
   disabled?: boolean;
   newTab?: boolean;
-  minPrivilege?: 1 | 2;
 };
 
 const sidebarGroupLabels = new Set(sidebarItems.flatMap((group) => (group.label ? [group.label] : [])));
@@ -50,6 +49,7 @@ const searchItems: SearchItem[] = sidebarItems.flatMap((group) =>
         disabled: sub.disabled,
         newTab: sub.newTab,
         minPrivilege: item.minPrivilege,
+        groupId: item.groupId,
       }));
     }
     return [
@@ -62,6 +62,7 @@ const searchItems: SearchItem[] = sidebarItems.flatMap((group) =>
         disabled: item.disabled,
         newTab: item.newTab,
         minPrivilege: item.minPrivilege,
+        groupId: item.groupId,
       },
     ];
   }),
@@ -84,9 +85,7 @@ export function SearchDialog() {
   const [query, setQuery] = React.useState("");
   const router = useRouter();
   const user = useQuery({ queryKey: ["auth", "me"], queryFn: () => apiRequest("/auth/me", authUserSchema) });
-  const visibleItems = searchItems.filter(
-    (item) => !item.minPrivilege || (user.data?.privilege ?? 0) >= item.minPrivilege,
-  );
+  const visibleItems = searchItems.filter((item) => hasAccess(user.data, item));
   const visibleRecommendations = getAvailableItems(visibleItems);
 
   React.useEffect(() => {

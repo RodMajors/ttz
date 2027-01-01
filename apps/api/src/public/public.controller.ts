@@ -26,9 +26,9 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import {
-  contactSettingSchema,
   guildProfileSchema,
   idSchema,
+  publicGuildRosterSchema,
   publicProgressSchema,
   publicSiteSettingSchema,
   publicToolDirectorySchema,
@@ -55,6 +55,13 @@ import { PublicService } from "./public.service";
 export class PublicController {
   constructor(@Inject(PublicService) private readonly service: PublicService) {}
 
+  @Get("roster")
+  @ApiOperation({ summary: "获取核心组成员的主力游戏角色" })
+  @apiSuccessResponse(200, toOpenApiSchema(publicGuildRosterSchema), "公开阵容")
+  roster() {
+    return this.service.roster();
+  }
+
   @Get("guild")
   @ApiOperation({ summary: "获取公会公开资料" })
   @apiSuccessResponse(200, toOpenApiSchema(guildProfileSchema), "公会资料")
@@ -67,13 +74,6 @@ export class PublicController {
   @apiSuccessResponse(200, toOpenApiSchema(recruitmentSettingSchema), "招募信息")
   recruitment() {
     return this.service.getSetting("recruitment");
-  }
-
-  @Get("contact")
-  @ApiOperation({ summary: "获取联系信息" })
-  @apiSuccessResponse(200, toOpenApiSchema(contactSettingSchema), "联系方式")
-  contact() {
-    return this.service.getSetting("contact");
   }
 
   @Get("tools")
@@ -104,7 +104,7 @@ export class SiteSettingsController {
   @Get(":key")
   @MinPrivilege(1)
   @ApiOperation({ summary: "读取站点配置" })
-  @ApiParam({ name: "key", enum: ["guild_profile", "recruitment", "contact"] })
+  @ApiParam({ name: "key", enum: ["guild_profile", "recruitment"] })
   @apiSuccessResponse(200, toOpenApiSchema(publicSiteSettingSchema), "配置值结构由 key 决定")
   get(@Param("key", new ZodValidationPipe(siteSettingKeySchema)) key: string) {
     return this.service.getSetting(key);
@@ -113,7 +113,7 @@ export class SiteSettingsController {
   @Put(":key")
   @MinPrivilege(1)
   @ApiOperation({ summary: "更新站点配置", description: "按配置键选择对应 schema 校验并保存结构化配置。" })
-  @ApiParam({ name: "key", enum: ["guild_profile", "recruitment", "contact"] })
+  @ApiParam({ name: "key", enum: ["guild_profile", "recruitment"] })
   @ApiBody({ schema: toOpenApiSchema(publicSiteSettingSchema, "input") })
   @apiSuccessResponse(200, toOpenApiSchema(publicSiteSettingSchema), "已保存的站点配置")
   put(

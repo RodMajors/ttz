@@ -4,6 +4,7 @@ import type { MemberProfileInput, WechatCodeLoginInput, WechatProfileInput } fro
 import { PrismaService } from "../database/prisma.service";
 import type { AuthUser } from "./auth.types";
 import { LOCAL_DEV_OPENID, LOCAL_DEV_OPENID_PREFIX } from "./local-dev-auth.constants";
+import { activeGroupIds, activeMemberships, type Memberships } from "./membership";
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 
@@ -14,6 +15,7 @@ export class AuthService {
   async loginWithWechat(input: WechatCodeLoginInput) {
     const identity = await this.exchangeWechatCode(input.code);
     const user = await this.prisma.user.upsert({
+      include: activeMemberships,
       where: { openid: identity.openid },
       create: {
         openid: identity.openid,
@@ -35,6 +37,7 @@ export class AuthService {
   async listLocalDevAccounts() {
     this.requireLocalDevLogin();
     const users = await this.prisma.user.findMany({
+      include: activeMemberships,
       where: { openid: { startsWith: LOCAL_DEV_OPENID_PREFIX }, status: 1, isApproved: 1 },
       orderBy: [{ privilege: "desc" }, { id: "asc" }],
     });
@@ -45,10 +48,11 @@ export class AuthService {
     this.requireLocalDevLogin();
     const user = accountId
       ? await this.prisma.user.findFirst({
+          include: activeMemberships,
           where: { id: BigInt(accountId), openid: { startsWith: LOCAL_DEV_OPENID_PREFIX } },
         })
-      : await this.prisma.user.findUnique({ where: { openid: LOCAL_DEV_OPENID } });
-    if (!user || user.status !== 1 || user.isApproved !== 1) {
+      : await this.prisma.user.findUnique({ include: activeMemberships, where: { openid: LOCAL_DEV_OPENID } });
+    if (user?.status !== 1 || user.isApproved !== 1) {
       throw new ConflictException({
         code: "LOCAL_DEV_ACCOUNT_NOT_SEEDED",
         message: "本地测试账号不存在或不可用，请先运行本地测试数据 seed",
@@ -66,7 +70,7 @@ export class AuthService {
   async refresh(refreshToken: string) {
     const session = await this.prisma.authSession.findUnique({
       where: { refreshTokenHash: hash(refreshToken) },
-      include: { user: true },
+      include: { user: { include: activeMemberships } },
     });
     if (
       !session ||
@@ -117,6 +121,7 @@ export class AuthService {
 
   async updateProfile(user: AuthUser, input: MemberProfileInput) {
     const updated = await this.prisma.user.update({
+      include: activeMemberships,
       where: { id: user.id },
       data: {
         name: input.name,
@@ -132,7 +137,7 @@ export class AuthService {
   async updateAvatar(userId: bigint, avatar: string) {
     const changed = await this.prisma.user.updateMany({ where: { id: userId, avatar: null }, data: { avatar } });
     if (changed.count !== 1) throw new ConflictException("微信头像已经授权，不能再次修改");
-    const updated = await this.prisma.user.findUnique({ where: { id: userId } });
+    const updated = await this.prisma.user.findUnique({ include: activeMemberships, where: { id: userId } });
     if (!updated) throw new NotFoundException();
     return this.toAuthUser(updated);
   }
@@ -143,7 +148,7 @@ export class AuthService {
       data: { wxNickname: input.wxNickname },
     });
     if (changed.count !== 1) throw new ConflictException("微信名称已经授权，不能再次修改");
-    const updated = await this.prisma.user.findUnique({ where: { id: userId } });
+    const updated = await this.prisma.user.findUnique({ include: activeMemberships, where: { id: userId } });
     if (!updated) throw new NotFoundException();
     return this.toAuthUser(updated);
   }
@@ -279,17 +284,19 @@ export class AuthService {
     return { openid: payload.openid, unionid: payload.unionid };
   }
 
-  private toAuthUser(user: {
-    id: bigint;
-    name: string | null;
-    guildNickname: string | null;
-    wxNickname: string | null;
-    avatar: string | null;
-    privilege: number;
-    isApproved: number;
-    rejectReason?: string | null;
-    status: number;
-  }) {
+  private toAuthUser(
+    user: Memberships & {
+      id: bigint;
+      name: string | null;
+      guildNickname: string | null;
+      wxNickname: string | null;
+      avatar: string | null;
+      privilege: number;
+      isApproved: number;
+      rejectReason?: string | null;
+      status: number;
+    },
+  ) {
     return {
       id: user.id.toString(),
       name: user.name ?? user.guildNickname ?? user.wxNickname ?? "TTZ 成员",
@@ -297,6 +304,7 @@ export class AuthService {
       guildNickname: user.guildNickname,
       avatar: user.avatar,
       privilege: user.privilege as 0 | 1 | 2,
+      guildGroupIds: activeGroupIds(user),
       isApproved: user.isApproved === 1,
       approvalStatus: (["PENDING", "APPROVED", "REJECTED"] as const)[user.isApproved] ?? "PENDING",
       rejectReason: user.rejectReason ?? null,

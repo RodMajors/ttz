@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { contactSettingSchema, guildProfileSchema, recruitmentSettingSchema } from "@ttz/contracts";
+import { guildProfileSchema, recruitmentSettingSchema } from "@ttz/contracts";
 import { CircleAlert, Save, Settings2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -25,11 +25,7 @@ export function OperationsSettings() {
     queryKey: ["site-settings", "recruitment"],
     queryFn: () => apiRequest("/site-settings/recruitment", recruitmentSettingSchema),
   });
-  const contact = useQuery({
-    queryKey: ["site-settings", "contact"],
-    queryFn: () => apiRequest("/site-settings/contact", contactSettingSchema),
-  });
-  const queries = [guild, recruitment, contact];
+  const queries = [guild, recruitment];
   if (queries.some((query) => query.isPending)) return <Skeleton className="h-[36rem] w-full" />;
   const error = queries.find((query) => query.isError)?.error;
   if (error)
@@ -40,18 +36,19 @@ export function OperationsSettings() {
         <AlertDescription>{error.message}。此页面仅管理员可访问。</AlertDescription>
       </Alert>
     );
-  if (!guild.data || !recruitment.data || !contact.data) return null;
+  if (!guild.data || !recruitment.data) return null;
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <p className="text-sm text-muted-foreground">运营与公开内容</p>
+        <p className="text-sm text-muted-foreground">运营资料</p>
         <h1 className="text-3xl font-semibold tracking-tight">系统设置</h1>
-        <p className="mt-2 text-sm text-muted-foreground">身份组不授予权限；常用工具请在工具页面统一维护。</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          这里的资料仍可通过公开接口读取。修改后不会更新网站首页或招募页。
+        </p>
       </div>
       <div className="grid gap-5 xl:grid-cols-2">
         <GuildForm value={guild.data} />
         <RecruitmentForm value={recruitment.data} />
-        <ContactForm value={contact.data} />
       </div>
     </div>
   );
@@ -62,8 +59,8 @@ function GuildForm({ value }: { value: z.infer<typeof guildProfileSchema> }) {
     <SettingForm
       settingKey="guild_profile"
       schema={guildProfileSchema}
-      title="公会主页"
-      description="公开首页的名称、口号、介绍与固定活动时间。"
+      title="公会资料"
+      description="公会名称、口号、介绍与固定活动时间。"
       initial={value}
       build={(data) => ({
         name: string(data, "name"),
@@ -160,40 +157,6 @@ function RecruitmentForm({ value }: { value: z.infer<typeof recruitmentSettingSc
           <Field>
             <FieldLabel htmlFor="ngaUrl">NGA 招募帖</FieldLabel>
             <Input id="ngaUrl" name="ngaUrl" type="url" defaultValue={current.ngaUrl ?? ""} />
-          </Field>
-        </>
-      )}
-    </SettingForm>
-  );
-}
-function ContactForm({ value }: { value: z.infer<typeof contactSettingSchema> }) {
-  return (
-    <SettingForm
-      settingKey="contact"
-      schema={contactSettingSchema}
-      title="联系方式"
-      description="公开邮箱、HR 微信说明与二维码 URL。"
-      initial={value}
-      build={(data) => ({
-        email: nullableString(data, "email"),
-        wechatLabel: nullableString(data, "wechatLabel"),
-        wechatQrUrl: nullableString(data, "wechatQrUrl"),
-      })}
-    >
-      {(current) => (
-        <>
-          <Field>
-            <FieldLabel htmlFor="contact-email">公开邮箱</FieldLabel>
-            <Input id="contact-email" name="email" type="email" defaultValue={current.email ?? ""} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="wechatLabel">HR 微信说明</FieldLabel>
-            <Input id="wechatLabel" name="wechatLabel" defaultValue={current.wechatLabel ?? ""} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="wechatQrUrl">微信二维码 URL</FieldLabel>
-            <Input id="wechatQrUrl" name="wechatQrUrl" type="url" defaultValue={current.wechatQrUrl ?? ""} />
-            <FieldDescription>二维码图片应上传到受控的 COS，再保存公开 URL。</FieldDescription>
           </Field>
         </>
       )}

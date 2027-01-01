@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../database/prisma.service";
 import { AuthService, hash } from "./auth.service";
+import { activeMemberships } from "./membership";
 
 describe("AuthService QR session state machine", () => {
   it("lists only approved, active local test accounts in a stable order", async () => {
@@ -34,6 +35,7 @@ describe("AuthService QR session state machine", () => {
       { id: "8", privilege: 0, isApproved: true },
     ]);
     expect(findMany).toHaveBeenCalledWith({
+      include: activeMemberships,
       where: { openid: { startsWith: "local-dev-" }, status: 1, isApproved: 1 },
       orderBy: [{ privilege: "desc" }, { id: "asc" }],
     });
@@ -58,7 +60,10 @@ describe("AuthService QR session state machine", () => {
 
     const result = await service.loginWithLocalDevAccount(0, "8");
 
-    expect(findFirst).toHaveBeenCalledWith({ where: { id: 8n, openid: { startsWith: "local-dev-" } } });
+    expect(findFirst).toHaveBeenCalledWith({
+      include: activeMemberships,
+      where: { id: 8n, openid: { startsWith: "local-dev-" } },
+    });
     expect(create).toHaveBeenCalledWith({
       data: expect.objectContaining({ userId: 8n, kind: 0, refreshTokenHash: null }),
     });
@@ -84,7 +89,7 @@ describe("AuthService QR session state machine", () => {
 
     const result = await service.loginWithLocalDevAccount();
 
-    expect(findUnique).toHaveBeenCalledWith({ where: { openid: "local-dev-admin" } });
+    expect(findUnique).toHaveBeenCalledWith({ include: activeMemberships, where: { openid: "local-dev-admin" } });
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ userId: 7n, kind: 1, refreshTokenHash: expect.any(String) }),
@@ -137,6 +142,7 @@ describe("AuthService QR session state machine", () => {
     );
 
     expect(update).toHaveBeenCalledWith({
+      include: activeMemberships,
       where: { id: 7n },
       data: {
         name: "Updated",

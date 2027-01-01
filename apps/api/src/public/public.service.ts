@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import {
-  contactSettingSchema,
   guildProfileSchema,
+  publicGuildRosterSchema,
   publicToolDirectorySchema,
   recruitmentSettingSchema,
   siteSettingKeySchema,
@@ -23,7 +23,6 @@ import { ToolIconStorageService } from "./tool-icon-storage.service";
 const siteSettingSchemas = {
   guild_profile: guildProfileSchema,
   recruitment: recruitmentSettingSchema,
-  contact: contactSettingSchema,
 } as const;
 
 /** 公开站点内容读取与管理员配置写入用例。 */
@@ -33,6 +32,39 @@ export class PublicService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(ToolIconStorageService) private readonly toolIcons: ToolIconStorageService,
   ) {}
+
+  async roster() {
+    const users = await this.prisma.user.findMany({
+      where: { status: 1, isApproved: 1, groupMemberships: { some: { groupId: 1n, group: { isActive: 1 } } } },
+      orderBy: { id: "asc" },
+      select: {
+        characters: {
+          where: { isMain: 1, isRetired: 0 },
+          orderBy: { id: "desc" },
+          take: 1,
+          select: {
+            name: true,
+            activeSpecName: true,
+            characterClass: { select: { name: true, color: true, specs: { select: { name: true, role: true } } } },
+          },
+        },
+      },
+    });
+    return publicGuildRosterSchema.parse(
+      users.flatMap(({ characters }) =>
+        characters.map(({ name, activeSpecName, characterClass }) => {
+          const role = activeSpecName ? characterClass.specs.find((s) => s.name === activeSpecName)?.role : null;
+          return {
+            name,
+            activeSpecName,
+            className: characterClass.name ?? "未知职业",
+            classColor: characterClass.color,
+            role: role === 1 ? "TANK" : role === 2 ? "HEALER" : role === 3 || role === 4 ? "DPS" : null,
+          };
+        }),
+      ),
+    );
+  }
 
   getSetting(key: string) {
     return this.prisma.siteSetting.findUnique({ where: { key } }).then((setting) => setting?.jsonValue ?? {});

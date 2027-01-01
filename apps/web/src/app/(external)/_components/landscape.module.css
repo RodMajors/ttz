@@ -1,0 +1,238 @@
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--night);
+  --sun-top: 26%;
+  --sun-size: min(65svh, 53vw);
+  --ground-top: 79.8%;
+  --ridge-width: max(110%, calc(100% + 110px), 106svh);
+}
+.scene[data-interior] {
+  position: fixed;
+  z-index: -1;
+}
+.sky,
+.sun,
+.ridges,
+.crag,
+.warrior,
+.shade,
+.foreground,
+.aurora {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+.sky {
+  inset: -3% -4%;
+  background-image: url("/twilight/firmament.webp");
+  transform-origin: 50% 28%;
+}
+.aurora {
+  inset: 0 -10%;
+  background-image: url("/twilight/aurora.webp");
+  mix-blend-mode: screen;
+  animation: curtain 7s ease-in-out infinite alternate;
+}
+@keyframes curtain {
+  from {
+    translate: -7% -7%;
+    scale: 1 1.07;
+  }
+  55% {
+    translate: 0 2%;
+    scale: 1.08 1.05;
+  }
+  to {
+    translate: 7% -3%;
+    scale: 1.02 1.15;
+  }
+}
+.sun {
+  width: var(--sun-size);
+  aspect-ratio: 1;
+  top: var(--sun-top);
+  left: 50%;
+  translate: -50% -50%;
+  background-image: url("/twilight/eclipse.webp");
+  animation: corona 11s ease-in-out infinite alternate;
+  transition:
+    translate 1s var(--glide),
+    filter 0.7s;
+}
+.sun:has(canvas[data-live]) {
+  background-image: none;
+  animation: none;
+}
+.sun:has(canvas[data-live])::after {
+  content: none;
+}
+.observe {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  top: var(--sun-top);
+  translate: -50% -50%;
+  width: calc(var(--sun-size) / 3);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.observe span {
+  color: var(--ice);
+  letter-spacing: 0.4em;
+  padding-left: 0.4em;
+  font: 400 0.82rem/2 var(--song);
+  text-shadow: 0 0 10px var(--ice);
+  opacity: 0;
+  translate: 0 6px;
+  transition:
+    opacity 0.4s,
+    translate 0.55s var(--glide);
+}
+.observe:is(:hover, :focus-visible, [aria-pressed="true"]) span {
+  opacity: 1;
+  translate: 0;
+}
+.scene:has(.observe:hover) .sun {
+  filter: brightness(1.24);
+}
+.scene[data-observing] .sun {
+  translate: -50% calc(-50% + 9svh);
+}
+.observe[aria-pressed="true"] {
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  translate: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+  align-items: end;
+  padding-bottom: 6svh;
+}
+.observe[aria-pressed="true"] span {
+  font-family: inherit;
+  letter-spacing: 0.2em;
+}
+@keyframes corona {
+  from {
+    rotate: -3deg;
+  }
+  to {
+    rotate: 6deg;
+  }
+}
+.sun::after {
+  content: "";
+  position: absolute;
+  inset: 31% 59% 55% 16%;
+  background: radial-gradient(closest-side, var(--ice), transparent);
+  mix-blend-mode: screen;
+  animation: shine 4.5s ease-in-out infinite alternate;
+}
+@keyframes shine {
+  from {
+    scale: 0.4 0.04;
+    opacity: 0.35;
+  }
+  to {
+    scale: 1.85 0.13;
+    opacity: 0.95;
+  }
+}
+.ridges {
+  top: 49%;
+  left: 50%;
+  translate: -50%;
+  width: var(--ridge-width);
+  height: max(56%, calc(51% + 27px));
+  transform-origin: 50% -30%;
+  background-image: url("/twilight/ridges.webp");
+}
+.foreground {
+  inset: 0;
+  transform-origin: 50% 48%;
+}
+.crag {
+  width: max(49vw, 76svh);
+  height: 28%;
+  left: 50%;
+  top: calc(var(--ground-top) - 0.85%);
+  translate: -50%;
+  background-image: url("/twilight/crag.webp");
+}
+.warrior {
+  height: 11.7%;
+  aspect-ratio: 1;
+  left: 50%;
+  top: var(--ground-top);
+  translate: -61.8% -94%;
+  background-image: url("/twilight/vanguard.webp");
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ice) 55%, transparent));
+}
+.shade {
+  inset: 0;
+  background: linear-gradient(105deg, var(--night) 20%, color-mix(in srgb, var(--night) 84%, transparent));
+}
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 77% 76% at 50% 48%, transparent 51%, color-mix(in srgb, var(--night) 57%, transparent)),
+    linear-gradient(transparent 87%, color-mix(in srgb, var(--night) 64%, transparent));
+}
+@media (min-width: 64rem) {
+  .scene[data-interior] {
+    --sun-top: 33%;
+    --sun-size: 93svh;
+  }
+  .scene[data-interior] :is(.sky, .ridges, .foreground) {
+    left: -4%;
+    right: -46%;
+  }
+  .scene[data-interior] .ridges {
+    left: 71%;
+    width: 150%;
+  }
+  .scene[data-interior] .sun {
+    left: 71%;
+  }
+}
+@media (max-width: 63.999rem) {
+  .scene[data-interior]::after {
+    background: color-mix(in srgb, var(--night) 63%, transparent);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .scene {
+    --sun-size: min(58svh, 125vw);
+    --sun-top: 24%;
+    --ground-top: 81%;
+    --ridge-width: max(123%, calc(100% + 106px), 70svh);
+  }
+  .sky {
+    inset: -2% -42%;
+  }
+  .ridges {
+    top: 51%;
+    height: 55%;
+  }
+  .warrior {
+    height: 10%;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .scene {
+    --sun-size: 50svh;
+    --sun-top: 24%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene[data-observing] .sun {
+    translate: -50% -50%;
+  }
+}

@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
 
-const PUBLIC_ROUTES = ["/", "/progress", "/recruitment", "/login"] as const;
+const PUBLIC_ROUTES = ["/", "/recruitment", "/login"] as const;
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return PUBLIC_ROUTES.map((route) => ({

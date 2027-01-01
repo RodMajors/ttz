@@ -56,6 +56,11 @@ model User {
   wcl_reports                                                             WclReport[]
   wclUserLink                                                             WclUserLink?
   wclOAuthSessions                                                        WclOAuthSession[]
+  currentHrContacts                                                       HrContactConfig[] @relation("HrContactOwner")
+  updatedHrContacts                                                       HrContactConfig[] @relation("HrContactConfigUpdater")
+  ownedHrContactHistory                                                   HrContactHistory[] @relation("HrContactHistoryOwner")
+  changedHrContactHistory                                                 HrContactHistory[] @relation("HrContactHistoryActor")
+  firstKillHighlights                                                     RaidHighlight[] @relation("RaidHighlightUploader")
   memberManagementEvents                                                  MemberManagementEvent[]         @relation("MemberManagementEventSubject")
   memberManagementActions                                                 MemberManagementEvent[]         @relation("MemberManagementEventActor")
   verifiedCharacters                                                      Character[]                     @relation("CharacterVerifiedBy")
@@ -575,6 +580,7 @@ model RaidProgressPlan {
   guildGroups               GuildGroupProgressPlan[]
   signupSnapshots           ActivitySignupSnapshot[]
   wclAttendanceReports      WclGuildAttendanceReport[]
+  raidHighlights            RaidHighlight[]
 
   @@unique([raidId, difficulty, seasonId], map: "uk_raid_progress_plan_raid_difficulty_season")
   @@index([status, difficulty], map: "idx_raid_progress_plan_status")
@@ -624,6 +630,55 @@ model RaidBossProgressOverrideLog {
 
   @@index([progressId, createdAt], map: "idx_raid_boss_override_history")
   @@map("raid_boss_progress_override_logs")
+}
+
+model HrContactConfig {
+  id          Int      @id @db.TinyInt
+  assetKey    String   @map("asset_key") @db.VarChar(512)
+  ownerUserId BigInt   @map("owner_user_id") @db.UnsignedBigInt
+  updatedBy   BigInt   @map("updated_by") @db.UnsignedBigInt
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  owner       User     @relation("HrContactOwner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_hr_contact_owner")
+  updater     User     @relation("HrContactConfigUpdater", fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_hr_contact_updater")
+
+  @@index([ownerUserId], map: "idx_hr_contact_owner")
+  @@index([updatedBy], map: "idx_hr_contact_updater")
+  @@map("hr_contact_config")
+}
+
+model HrContactHistory {
+  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  assetKey    String   @map("asset_key") @db.VarChar(512)
+  ownerUserId BigInt   @map("owner_user_id") @db.UnsignedBigInt
+  changedBy   BigInt   @map("changed_by") @db.UnsignedBigInt
+  changedAt   DateTime @default(now()) @map("changed_at") @db.DateTime(3)
+  owner       User     @relation("HrContactHistoryOwner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_hr_contact_history_owner")
+  actor       User     @relation("HrContactHistoryActor", fields: [changedBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_hr_contact_history_actor")
+
+  @@index([ownerUserId], map: "idx_hr_contact_history_owner")
+  @@index([changedBy], map: "idx_hr_contact_history_actor")
+  @@map("hr_contact_history")
+}
+
+model RaidHighlight {
+  id             BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  progressPlanId BigInt           @map("progress_plan_id") @db.UnsignedBigInt
+  bossId         BigInt           @map("boss_id") @db.UnsignedBigInt
+  assetKey       String           @map("asset_key") @db.VarChar(512)
+  videoUrl       String?          @map("video_url") @db.VarChar(2048)
+  isDefault      Boolean          @default(false) @map("is_default")
+  defaultSlot    Int?             @map("default_slot") @db.TinyInt
+  uploadedBy     BigInt           @map("uploaded_by") @db.UnsignedBigInt
+  createdAt      DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  progressPlan   RaidProgressPlan @relation(fields: [progressPlanId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_raid_highlight_plan")
+  boss           bosses           @relation(fields: [bossId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_highlight_boss")
+  uploader       User             @relation("RaidHighlightUploader", fields: [uploadedBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_raid_highlight_uploader")
+
+  @@unique([progressPlanId, bossId, defaultSlot], map: "uk_raid_highlight_default")
+  @@index([bossId], map: "idx_raid_highlight_boss")
+  @@index([uploadedBy], map: "idx_raid_highlight_uploader")
+  @@map("raid_highlights")
 }
 
 model RaidProgressSyncRun {
@@ -1767,6 +1822,7 @@ model bosses {
   updated_at          DateTime             @default(now()) @db.DateTime(0)
   activity_raid_ext   activity_raid_ext[]
   raidProgress        RaidBossProgress[]
+  raidHighlights      RaidHighlight[]
   bossStrategies      BossStrategy[]
   journalEncounter    GameEncounter?       @relation(fields: [journalEncounterId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_boss_journal_encounter")
   defaultStrategy     BossStrategy?        @relation("BossDefaultStrategy", fields: [defaultStrategyId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_boss_default_strategy")

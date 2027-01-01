@@ -196,10 +196,72 @@ describe("MembersService guild group membership history", () => {
     );
   });
 
+  it("reserves the fixed HR code when creating and editing groups", async () => {
+    const service = new MembersService({} as PrismaService);
+    await expect(
+      service.createGroup({ code: "hr", name: "Other", sort: 1, isActive: true, progressPlanIds: [] }),
+    ).rejects.toMatchObject({ response: { code: "RESERVED_GROUP_CODE" } });
+    await expect(service.updateGroup("02", { code: "other" })).rejects.toMatchObject({
+      response: { code: "RESERVED_GROUP_CODE" },
+    });
+    await expect(service.updateGroup("4", { code: "hr" })).rejects.toMatchObject({
+      response: { code: "RESERVED_GROUP_CODE" },
+    });
+  });
+
+  it("limits HR pending counts and rows to active non-admin applicants", async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const count = vi.fn().mockResolvedValue(0);
+    const service = new MembersService({
+      user: { findMany, count },
+      $transaction: vi.fn((q) => Promise.all(q)),
+    } as unknown as PrismaService);
+    await service.pending({ page: 1, pageSize: 10 }, { privilege: 0 });
+    const where = { isApproved: 0, status: 1, privilege: 0 };
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+    expect(count).toHaveBeenCalledWith({ where });
+    await service.pending({ page: 1, pageSize: 10 }, { privilege: 1 });
+    expect(count).toHaveBeenLastCalledWith({ where: { isApproved: 0, status: 1 } });
+  });
+
+  it.each([1, 2])("prevents HR deciding membership of privilege %i accounts", async (privilege) => {
+    const transaction = {
+      user: { findUnique: vi.fn().mockResolvedValue({ privilege, isApproved: 1 }), update: vi.fn() },
+      memberManagementEvent: { create: vi.fn() },
+    };
+    const service = new MembersService({
+      $transaction: vi.fn((callback) => callback(transaction)),
+    } as unknown as PrismaService);
+    for (const approved of [true, false]) {
+      await expect(service.approve("9", { id: 2n, privilege: 0 }, { approved })).rejects.toMatchObject({
+        response: { code: "ADMIN_MEMBERSHIP_PROTECTED" },
+      });
+    }
+    expect(transaction.user.update).not.toHaveBeenCalled();
+    expect(transaction.memberManagementEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("reports a concurrent change without appending a second decision", async () => {
+    const transaction = {
+      user: {
+        findUnique: vi.fn().mockResolvedValue({ isApproved: 0, privilege: 0 }),
+        update: vi.fn().mockRejectedValue({ code: "P2025" }),
+      },
+      memberManagementEvent: { create: vi.fn() },
+    };
+    const service = new MembersService({
+      $transaction: vi.fn((callback) => callback(transaction)),
+    } as unknown as PrismaService);
+    await expect(service.approve("9", { id: 2n, privilege: 0 }, { approved: true })).rejects.toMatchObject({
+      response: { code: "MEMBERSHIP_CHANGED" },
+    });
+    expect(transaction.memberManagementEvent.create).not.toHaveBeenCalled();
+  });
+
   it("records member approval and audit event atomically", async () => {
     const transaction = {
       user: {
-        findUnique: vi.fn().mockResolvedValue({ isApproved: 0 }),
+        findUnique: vi.fn().mockResolvedValue({ isApproved: 0, privilege: 0 }),
         update: vi
           .fn()
           .mockResolvedValue({ id: 9n, isApproved: 1, reviewedBy: 2n, reviewedAt: new Date(), rejectReason: null }),
@@ -209,7 +271,10 @@ describe("MembersService guild group membership history", () => {
     const prisma = { $transaction: vi.fn((callback) => callback(transaction)) };
     const service = new MembersService(prisma as unknown as PrismaService);
 
-    await service.approve("9", 2n, { approved: true });
+    await service.approve("9", { id: 2n, privilege: 0 }, { approved: true });
+    expect(transaction.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 9n, privilege: 0, isApproved: 0 } }),
+    );
 
     expect(transaction.memberManagementEvent.create).toHaveBeenCalledWith({
       data: { userId: 9n, actorId: 2n, action: "MEMBER_APPROVED", details: "批准为 TTZ 公会成员" },
@@ -219,7 +284,7 @@ describe("MembersService guild group membership history", () => {
   it("records revoking approved membership as a distinct audit action", async () => {
     const transaction = {
       user: {
-        findUnique: vi.fn().mockResolvedValue({ isApproved: 1 }),
+        findUnique: vi.fn().mockResolvedValue({ isApproved: 1, privilege: 1 }),
         update: vi.fn().mockResolvedValue({
           id: 9n,
           isApproved: 2,
@@ -233,7 +298,8 @@ describe("MembersService guild group membership history", () => {
     const prisma = { $transaction: vi.fn((callback) => callback(transaction)) };
     const service = new MembersService(prisma as unknown as PrismaService);
 
-    await service.approve("9", 2n, { approved: false, reason: "不再属于公会" });
+    await service.approve("9", { id: 2n, privilege: 1 }, { approved: false, reason: "不再属于公会" });
+    expect(transaction.user.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 9n, isApproved: 1 } }));
 
     expect(transaction.memberManagementEvent.create).toHaveBeenCalledWith({
       data: {

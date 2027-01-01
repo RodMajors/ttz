@@ -4,6 +4,7 @@ import { PrismaService } from "../database/prisma.service";
 import { IS_PUBLIC_KEY } from "./auth.decorators";
 import { hash } from "./auth.service";
 import type { AuthRequest } from "./auth.types";
+import { activeGroupIds, activeMemberships, type Memberships } from "./membership";
 
 @Injectable()
 export class SessionAuthGuard implements CanActivate {
@@ -22,7 +23,7 @@ export class SessionAuthGuard implements CanActivate {
     if (!credential) throw required();
     const session = await this.prisma.authSession.findUnique({
       where: { accessTokenHash: hash(credential) },
-      include: { user: true },
+      include: { user: { include: activeMemberships } },
     });
     if (!session || session.revokedAt || session.accessExpiresAt <= new Date() || session.user.status !== 1)
       throw required();
@@ -55,17 +56,19 @@ function cookieName() {
   return process.env.SESSION_COOKIE_NAME ?? "ttz_session";
 }
 
-function toAuthUser(user: {
-  id: bigint;
-  name: string | null;
-  guildNickname: string | null;
-  wxNickname: string | null;
-  avatar: string | null;
-  privilege: number;
-  isApproved: number;
-  rejectReason?: string | null;
-  status: number;
-}) {
+function toAuthUser(
+  user: Memberships & {
+    id: bigint;
+    name: string | null;
+    guildNickname: string | null;
+    wxNickname: string | null;
+    avatar: string | null;
+    privilege: number;
+    isApproved: number;
+    rejectReason?: string | null;
+    status: number;
+  },
+) {
   return {
     id: user.id,
     name: user.name ?? user.guildNickname ?? user.wxNickname ?? "TTZ 成员",
@@ -73,6 +76,7 @@ function toAuthUser(user: {
     guildNickname: user.guildNickname,
     avatar: user.avatar,
     privilege: user.privilege as 0 | 1 | 2,
+    guildGroupIds: activeGroupIds(user),
     isApproved: user.isApproved === 1,
     approvalStatus: (["PENDING", "APPROVED", "REJECTED"] as const)[user.isApproved] ?? "PENDING",
     rejectReason: user.rejectReason ?? null,

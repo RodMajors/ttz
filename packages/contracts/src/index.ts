@@ -35,6 +35,7 @@ export const authUserSchema = z.object({
   guildNickname: z.string().nullable(),
   avatar: z.string().nullable(),
   privilege: privilegeSchema,
+  guildGroupIds: z.array(idSchema).default([]),
   isApproved: z.boolean(),
   approvalStatus: z.enum(["PENDING", "APPROVED", "REJECTED"]),
   rejectReason: z.string().nullable(),
@@ -42,6 +43,93 @@ export const authUserSchema = z.object({
   status: z.number().int(),
 });
 export type AuthUserDto = z.infer<typeof authUserSchema>;
+export const HR_GROUP = { id: "2", code: "hr" } as const;
+export const HR_ACCESS = { minPrivilege: 1, groupId: HR_GROUP.id } as const;
+export interface AccessRule {
+  minPrivilege?: 1 | 2;
+  groupId?: string;
+}
+export function hasAccess(
+  user: { privilege: number; guildGroupIds?: readonly string[] } | null | undefined,
+  rule: AccessRule,
+) {
+  if (!rule.minPrivilege && !rule.groupId) return true;
+  return Boolean(
+    user &&
+      ((rule.minPrivilege && user.privilege >= rule.minPrivilege) ||
+        (rule.groupId && user.guildGroupIds?.includes(rule.groupId))),
+  );
+}
+export const publicGuildRosterSchema = z.array(
+  z.object({
+    name: z.string(),
+    className: z.string(),
+    classColor: z.string().nullable(),
+    activeSpecName: z.string().nullable(),
+    role: z.enum(["TANK", "HEALER", "DPS"]).nullable(),
+  }),
+);
+export type PublicRosterMember = z.infer<typeof publicGuildRosterSchema>[number];
+export const hrContactOwnerSchema = z.object({ id: idSchema, displayName: z.string() });
+export const hrContactConfigSchema = z.object({
+  id: z.literal("1"),
+  assetKey: z.string(),
+  qrUrl: z.url(),
+  ownerUserId: idSchema,
+  owner: hrContactOwnerSchema,
+  updatedAt: isoDateTimeSchema,
+  updatedBy: hrContactOwnerSchema,
+});
+export const hrContactHistorySchema = z.array(
+  z.object({
+    id: idSchema,
+    assetKey: z.string(),
+    qrUrl: z.url(),
+    owner: hrContactOwnerSchema,
+    changedBy: hrContactOwnerSchema,
+    changedAt: isoDateTimeSchema,
+  }),
+);
+export const publicHrContactSchema = z.object({ qrUrl: z.url(), ownerName: z.string() }).nullable();
+export const hrContactUpsertSchema = z.object({ ownerUserId: idSchema }).strict();
+const videoLink = z
+  .url({ protocol: /^https$/ })
+  .max(2048)
+  .refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return !url.username && !url.password;
+  }, "视频链接不能包含账号或密码");
+export const raidHighlightSchema = z.object({
+  id: idSchema,
+  progressPlanId: idSchema,
+  bossId: idSchema,
+  raidName: z.string(),
+  season: z.string(),
+  bossName: z.string(),
+  assetKey: z.string(),
+  imageUrl: z.url(),
+  videoUrl: videoLink.nullable(),
+  isDefault: z.boolean(),
+});
+export const raidHighlightListSchema = z.array(raidHighlightSchema);
+export const publicRaidHighlightsSchema = z.array(raidHighlightSchema.omit({ assetKey: true, isDefault: true }));
+export type PublicHighlight = z.infer<typeof publicRaidHighlightsSchema>[number];
+export const raidHighlightInputSchema = z
+  .object({
+    progressPlanId: idSchema,
+    bossId: idSchema,
+    videoUrl: videoLink.nullable().optional(),
+    isDefault: z.union([z.boolean(), z.enum(["true", "false"]).transform((value) => value === "true")]).default(false),
+  })
+  .strict();
+export const raidHighlightUpdateSchema = z
+  .object({ videoUrl: videoLink.nullable().optional(), isDefault: z.boolean().optional() })
+  .strict()
+  .refine((v) => v.videoUrl !== undefined || v.isDefault !== undefined, "未指定要更新的内容");
+export const raidHighlightDeleteResultSchema = z.object({ deleted: z.literal(true) });
+export type RaidHighlightInputDto = z.infer<typeof raidHighlightInputSchema>;
+export type RaidHighlightUpdateDto = z.infer<typeof raidHighlightUpdateSchema>;
 export const localDevAccountListSchema = z.array(authUserSchema);
 export const authSessionResultSchema = z.object({
   sessionId: idSchema,
@@ -1052,7 +1140,7 @@ export const applyWclActivityAttendanceSchema = z.object({
 export type ApplyWclActivityAttendanceInput = z.infer<typeof applyWclActivityAttendanceSchema>;
 export const applyWclActivityAttendanceResultSchema = z.object({ applied: z.number().int().nonnegative() });
 
-export const siteSettingKeySchema = z.enum(["guild_profile", "recruitment", "contact"]);
+export const siteSettingKeySchema = z.enum(["guild_profile", "recruitment"]);
 export const siteSettingSchema = z.object({ key: siteSettingKeySchema, value: z.record(z.string(), z.unknown()) });
 export const siteSettingValueSchema = z.record(z.string(), z.unknown());
 
@@ -1076,13 +1164,6 @@ export const recruitmentSettingSchema = z
       .default([]),
     requirements: z.array(z.string()).default([]),
     ngaUrl: z.string().url().nullable().optional(),
-  })
-  .passthrough();
-export const contactSettingSchema = z
-  .object({
-    email: z.string().email().nullable().optional(),
-    wechatLabel: z.string().nullable().optional(),
-    wechatQrUrl: z.string().url().nullable().optional(),
   })
   .passthrough();
 export const toolLinkSchema = z.object({ name: z.string(), url: z.string().url(), description: z.string().optional() });
@@ -1130,7 +1211,7 @@ export const toolLinkIconUploadSchema = z.object({
 export const toolIconSourceSchema = z.object({ url: z.string().url().max(2048) });
 export const toolDirectoryIdResultSchema = z.object({ id: idSchema });
 export const toolDirectoryDeleteResultSchema = z.object({ deleted: z.literal(true) });
-export const publicSiteSettingSchema = z.union([guildProfileSchema, recruitmentSettingSchema, contactSettingSchema]);
+export const publicSiteSettingSchema = z.union([guildProfileSchema, recruitmentSettingSchema]);
 export const wclGuildProgressSettingSchema = z.object({
   guildId: z.number().int().positive(),
   guildName: z.string().trim().min(1).max(128),

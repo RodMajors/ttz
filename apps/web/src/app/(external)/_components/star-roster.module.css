@@ -1,0 +1,335 @@
+@reference "tailwindcss";
+
+.roster {
+  position: absolute;
+  inset: 13% 9%;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 4vw;
+}
+.copy {
+  min-width: min(24rem, 32vw);
+}
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 1.3rem;
+  color: var(--ice);
+  text-transform: uppercase;
+  font: 500 clamp(0.625rem, 0.91vw, 0.86rem)/1.5 var(--roman);
+  letter-spacing: 0.4em;
+}
+.kicker::after {
+  content: "";
+  width: 5.5rem;
+  height: 1px;
+  background: linear-gradient(to right, var(--ice), transparent);
+}
+.copy h2 {
+  margin: 1.2rem 0 2rem;
+  font: 400 clamp(2.45rem, min(4.5vw, 8svh), 6rem)/1.4 var(--song);
+  letter-spacing: 0.12em;
+}
+.filters {
+  display: flex;
+  gap: clamp(1rem, 2vw, 2.75rem);
+  color: var(--mist);
+  font-size: clamp(0.79rem, 1.05vw, 1rem);
+}
+.filters button {
+  position: relative;
+  min-height: 44px;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  opacity: 0.72;
+  transition:
+    opacity 0.25s,
+    translate 0.4s var(--glide);
+}
+.filters button:hover {
+  translate: 0 -2px;
+}
+.filters sup {
+  color: var(--ice);
+  font-family: var(--roman);
+  margin-left: 0.3em;
+}
+.filters button:is(:hover, [aria-pressed="true"]) {
+  color: white;
+  opacity: 1;
+  text-shadow: 0 0 10px var(--ice);
+}
+.filters button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: calc(50% - 0.55em);
+  rotate: 45deg;
+  width: 5px;
+  height: 5px;
+  background: var(--ice);
+  box-shadow: 0 0 10px var(--ice);
+}
+.selected span {
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+  color: var(--mist);
+  margin: 2.75rem 0 0.9rem;
+  font-size: clamp(0.81rem, 1.08vw, 1.15rem);
+  letter-spacing: 0.07em;
+  animation: choose 0.46s var(--glide);
+}
+.selected svg {
+  color: var(--ice);
+}
+.selected strong {
+  font: 400 1.6em/1.4 var(--song);
+  color: white;
+  letter-spacing: 0.14em;
+}
+@keyframes choose {
+  from {
+    translate: 0 10px;
+    opacity: 0;
+  }
+}
+.preview,
+.hint {
+  font-size: 0.74rem;
+  color: var(--mist);
+  letter-spacing: 0.16em;
+  opacity: 0.78;
+}
+.cloud {
+  position: relative;
+  width: min(44vw, 65svh);
+  aspect-ratio: 1;
+  flex: none;
+}
+.hint {
+  position: absolute;
+  width: 100%;
+  top: 101%;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  justify-content: center;
+}
+.map {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
+  background: radial-gradient(ellipse at 48% 47%, color-mix(in srgb, var(--ice) 12%, transparent), transparent 64%);
+}
+.map:active {
+  cursor: grabbing;
+}
+.map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.map::before,
+.map::after {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+  inset: 4%;
+  border: 1px solid color-mix(in srgb, var(--ice) 14%, transparent);
+  border-radius: 50%;
+}
+.map::before {
+  inset: 31% -10%;
+  rotate: -25deg;
+  mask-image: linear-gradient(10deg, white 14%, transparent 52%, white 92%);
+  box-shadow: inset 0 -6px 22px color-mix(in srgb, var(--ice) 4%, transparent);
+}
+.map button {
+  --point: var(--ice);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: fit-content;
+  min-width: 2.2rem;
+  height: 2.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  line-height: 1.35;
+  font-size: clamp(0.88rem, 1.1vw, 1.16rem);
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
+  white-space: nowrap;
+  color: var(--silver);
+  text-shadow:
+    0 0 5px var(--night),
+    0 1px 7px var(--night);
+  transition:
+    opacity 230ms,
+    color 280ms,
+    text-shadow 0.38s;
+}
+.map button span {
+  max-width: min(6em, 16vw);
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.filters button:disabled {
+  opacity: 0.35;
+}
+.hint[hidden] {
+  display: none;
+}
+.map button:not([style]) {
+  visibility: hidden;
+}
+.map button:disabled {
+  pointer-events: none;
+}
+.map button[data-role="2"] {
+  --point: --theme(--color-teal-200 inline);
+}
+.map button[data-role="3"] {
+  --point: --theme(--color-indigo-200 inline);
+}
+.map i {
+  width: 5px;
+  aspect-ratio: 1;
+  rotate: 45deg;
+  background: var(--point);
+  box-shadow:
+    0 0 6px 1px var(--point),
+    0 0 18px 2px var(--point);
+  transition: scale 0.32s var(--glide);
+}
+.map button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  opacity: 1 !important;
+  color: white;
+  text-shadow:
+    0 0 8px var(--point),
+    0 0 18px var(--point);
+}
+.map button:is(:hover, :focus-visible, [aria-pressed="true"]) i {
+  scale: 1.65;
+  background: white;
+}
+.map button::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: -180% -135%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--point) 24%, transparent), transparent);
+  opacity: 0;
+  transform: scale(0.35);
+  transition:
+    opacity 360ms,
+    transform 560ms var(--glide);
+}
+.map button:is(:hover, :focus-visible, [aria-pressed="true"])::before {
+  opacity: 1;
+  transform: scale(1);
+}
+.map button[aria-pressed="true"] i::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1px solid var(--point);
+  border-radius: 50%;
+  animation: beacon 2.35s ease-out infinite;
+}
+@keyframes beacon {
+  from {
+    scale: 0.48;
+    opacity: 1;
+  }
+  to {
+    scale: 1.8;
+    opacity: 0;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .roster {
+    inset: 14% 4% 16%;
+    flex-direction: column;
+    gap: 1svh;
+    justify-content: center;
+  }
+  .copy {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+  }
+  .kicker {
+    font-size: 0.68rem;
+  }
+  .kicker::after {
+    display: none;
+  }
+  .copy h2 {
+    font-size: clamp(1.9rem, 4.8svh, 3.75rem);
+    margin: 0.25rem 0;
+  }
+  .filters {
+    gap: 3.5vw;
+  }
+  .selected span {
+    margin: 0.7rem 0 0.2rem;
+  }
+  .preview,
+  .hint {
+    font-size: 0.65rem;
+  }
+  .cloud {
+    width: min(87vw, 42svh);
+  }
+  .map button {
+    font-size: clamp(0.73rem, 1.8svh, 0.92rem);
+  }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .hint,
+  .kicker {
+    display: none;
+  }
+  .roster {
+    inset: 16% 4% 14%;
+  }
+  .selected span {
+    margin: 0.15rem 0;
+  }
+  .copy h2 {
+    margin: 0;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .roster {
+    inset: 15% 6%;
+    gap: 2vw;
+  }
+  .cloud {
+    width: min(45vw, 64svh);
+  }
+  .map button {
+    font-size: 0.72rem;
+  }
+  .copy h2 {
+    font-size: 1.85rem;
+    margin: 0.2rem 0;
+  }
+  .hint {
+    display: none;
+  }
+  .selected span {
+    margin: 0.5rem 0;
+  }
+}

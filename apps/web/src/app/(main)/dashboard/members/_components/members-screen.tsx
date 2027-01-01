@@ -8,6 +8,7 @@ import {
   guildGroupInputSchema,
   guildGroupListSchema,
   guildGroupSchema,
+  HR_GROUP,
   memberListSchema,
   pendingCharacterVerificationSchema,
   pendingMemberListSchema,
@@ -41,6 +42,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { apiRequest } from "@/lib/api-client";
 import { MemberDirectory } from "../../_components/member-table";
+import { invalidateMembership } from "./invalidate-membership";
 import { CharacterVerificationActions, MemberManagementDialogs } from "./member-management-dialogs";
 
 const changedSchema = z.unknown();
@@ -120,7 +122,7 @@ export function MembersScreen() {
         members={members.data.items}
         groups={groups.data}
         title="成员列表"
-        description="身份组只用于展示和统计，权限由审核状态与管理员决定。"
+        description="HR 身份组成员可以管理招募二维码和审核入会申请。开荒组成员的主力角色会展示在公会站。"
         emptyDescription="成员完成微信登录和管理员审核后会出现在这里。"
         currentUserId={me.data.id}
         showPrivilegeFilter={me.data.privilege >= 1}
@@ -364,7 +366,7 @@ function GroupManagement({ groups }: { groups: z.infer<typeof guildGroupListSche
     onSuccess: async () => {
       setOpen(false);
       setEditingGroup(undefined);
-      await client.invalidateQueries({ queryKey: ["guild-groups"] });
+      await invalidateMembership(client);
     },
     onError: (reason) => setError(reason.message),
   });
@@ -421,6 +423,7 @@ function GroupManagement({ groups }: { groups: z.infer<typeof guildGroupListSche
                     <Input
                       id="group-code"
                       name="code"
+                      readOnly={editingGroup?.id === HR_GROUP.id}
                       required
                       pattern="[a-z0-9_-]{2,32}"
                       defaultValue={editingGroup?.code}

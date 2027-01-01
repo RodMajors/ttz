@@ -1,5 +1,18 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { GuildGroupInput, GuildGroupUpdateInput, MemberListQuery, PublicMemberProfile } from "@ttz/contracts";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import {
+  type GuildGroupInput,
+  type GuildGroupUpdateInput,
+  HR_GROUP,
+  type MemberListQuery,
+  type PublicMemberProfile,
+} from "@ttz/contracts";
 import type { Prisma } from "@ttz/database";
 import type { AuthUser } from "../auth/auth.types";
 import { PrismaService } from "../database/prisma.service";
@@ -11,7 +24,7 @@ import { serializePublicMember } from "./public-member";
 export class MembersService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-  /** 查询成员，并按成员、角色名称或身份组筛选；未审核成员仅供管理员显式请求。
+  /** 查询成员，并按成员、角色名称或身份组筛选。未审核成员仅供管理员或 HR 显式请求。
    *
    * @param query 页码、分页大小及可选筛选条件。
    * @returns 成员摘要、成员审核状态和分页总数。
@@ -149,9 +162,9 @@ export class MembersService {
     };
   }
 
-  /** 列出等待管理员审核的成员。 */
-  async pending(query: { page: number; pageSize: number }) {
-    const where = { isApproved: 0, status: 1 };
+  /** 列出当前审核人可以处理的待审核申请。 */
+  async pending(query: { page: number; pageSize: number }, reviewer: Pick<AuthUser, "privilege">) {
+    const where = { isApproved: 0, status: 1, ...(reviewer.privilege === 0 ? { privilege: 0 } : {}) };
     const [users, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
         where,
@@ -216,28 +229,49 @@ export class MembersService {
     return body;
   }
 
-  async approve(id: string, reviewerId: bigint, input: { approved: boolean; reason?: string }) {
+  async approve(
+    id: string,
+    reviewer: Pick<AuthUser, "id" | "privilege">,
+    input: { approved: boolean; reason?: string },
+  ) {
     const userId = BigInt(id);
     return this.prisma.$transaction(async (transaction) => {
       const previous = await transaction.user.findUnique({
         where: { id: userId },
-        select: { isApproved: true },
+        select: { isApproved: true, privilege: true },
       });
-      const revokingMembership = !input.approved && previous?.isApproved === 1;
-      const result = await transaction.user.update({
-        where: { id: userId },
-        data: {
-          isApproved: input.approved ? 1 : 2,
-          reviewedBy: reviewerId,
-          reviewedAt: new Date(),
-          rejectReason: input.approved ? null : input.reason,
-        },
-        select: { id: true, isApproved: true, reviewedBy: true, reviewedAt: true, rejectReason: true },
-      });
+      if (!previous) throw new NotFoundException({ code: "MEMBER_NOT_FOUND", message: "成员不存在" });
+      if (reviewer.privilege === 0 && previous.privilege !== 0) {
+        throw new ForbiddenException({
+          code: "ADMIN_MEMBERSHIP_PROTECTED",
+          message: "仅管理员可以审核管理账号的成员资格",
+        });
+      }
+      const revokingMembership = !input.approved && previous.isApproved === 1;
+      const result = await transaction.user
+        .update({
+          where: { id: userId, isApproved: previous.isApproved, ...(reviewer.privilege === 0 ? { privilege: 0 } : {}) },
+          data: {
+            isApproved: input.approved ? 1 : 2,
+            reviewedBy: reviewer.id,
+            reviewedAt: new Date(),
+            rejectReason: input.approved ? null : input.reason,
+          },
+          select: { id: true, isApproved: true, reviewedBy: true, reviewedAt: true, rejectReason: true },
+        })
+        .catch((error: unknown) => {
+          if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
+            throw new ConflictException({
+              code: "MEMBERSHIP_CHANGED",
+              message: "成员资格或权限已变更，请刷新后重新审核",
+            });
+          }
+          throw error;
+        });
       await transaction.memberManagementEvent.create({
         data: {
           userId,
-          actorId: reviewerId,
+          actorId: reviewer.id,
           action: input.approved ? "MEMBER_APPROVED" : revokingMembership ? "MEMBERSHIP_REVOKED" : "MEMBER_REJECTED",
           details: input.approved
             ? "批准为 TTZ 公会成员"
@@ -353,6 +387,9 @@ export class MembersService {
   }
 
   async createGroup(input: GuildGroupInput) {
+    if (input.code === HR_GROUP.code) {
+      throw new BadRequestException({ code: "RESERVED_GROUP_CODE", message: "hr 为 HR 身份组保留编码" });
+    }
     const progressPlanIds = [...new Set(input.progressPlanIds.map((id) => BigInt(id)))];
     const group = await this.prisma.$transaction(async (transaction) => {
       await assertProgressPlansExist(transaction, progressPlanIds);
@@ -381,6 +418,12 @@ export class MembersService {
 
   async updateGroup(id: string, input: GuildGroupUpdateInput) {
     const groupId = BigInt(id);
+    if (input.code !== undefined && (groupId === BigInt(HR_GROUP.id)) !== (input.code === HR_GROUP.code)) {
+      throw new BadRequestException({
+        code: "RESERVED_GROUP_CODE",
+        message: "HR 身份组的编码固定为 hr，其他组不能使用该编码",
+      });
+    }
     const group = await this.prisma.$transaction(async (transaction) => {
       const affectedPlanIds = new Set<bigint>();
       const existingGroup =

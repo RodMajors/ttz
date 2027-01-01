@@ -1,128 +1,140 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { authUserSchema, memberProfileSchema } from "@ttz/contracts";
-import { Clock3, LogOut, UserRoundCheck } from "lucide-react";
+import { authLogoutResultSchema, authUserSchema, type MemberProfileInput, memberProfileSchema } from "@ttz/contracts";
+import { ArrowRight, Check, LogOut, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
-import { z } from "zod";
-import { MotionMain } from "@/components/motion-reveal";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError, apiRequest } from "@/lib/api-client";
+import { MemberStage } from "../_components/member-stage";
 
-const loggedOutSchema = z.object({ loggedOut: z.boolean() });
 export function MemberStatus() {
   const router = useRouter();
   const client = useQueryClient();
-  const [error, setError] = useState<string>();
+  const [invalid, setInvalid] = useState(false);
   const query = useQuery({
     queryKey: ["auth", "me"],
-    queryFn: () => apiRequest("/auth/me", authUserSchema),
+    queryFn: ({ signal }) => apiRequest("/auth/me", authUserSchema, { signal }),
     retry: false,
+    refetchOnWindowFocus: true,
   });
   const profile = useMutation({
-    mutationFn: (body: z.infer<typeof memberProfileSchema>) =>
+    mutationFn: (body: MemberProfileInput) =>
       apiRequest("/auth/profile", authUserSchema, { method: "PATCH", body: JSON.stringify(body) }),
-    onSuccess: (user) => {
-      client.setQueryData(["auth", "me"], user);
-      if (user.isApproved) router.replace("/dashboard");
-    },
-    onError: (reason) => setError(reason.message),
+    onSuccess: (user) => client.setQueryData(["auth", "me"], user),
   });
-  if (query.isPending)
+  const logout = useMutation({
+    mutationFn: () => apiRequest("/auth/logout", authLogoutResultSchema, { method: "POST" }),
+    onSuccess: () => {
+      client.clear();
+      router.replace("/login");
+    },
+  });
+  const user = query.data;
+  const expired = [query.error, profile.error, logout.error].some(
+    (error) => error instanceof ApiError && error.code === "AUTH_REQUIRED",
+  );
+  useEffect(() => {
+    if (expired) router.replace("/login");
+    else if (user?.isApproved) router.replace("/dashboard");
+  }, [expired, router, user?.isApproved]);
+
+  if (!user || user.isApproved || expired) {
+    const failed = query.isError && !expired;
     return (
-      <main className="grid min-h-screen place-items-center">
-        <Spinner />
-      </main>
+      <MemberStage label="Guild Member" title={failed ? "无法读取成员资料" : "正在验证身份"}>
+        {failed ? (
+          <Button type="button" variant="link" onClick={() => void query.refetch()} disabled={query.isFetching}>
+            <RefreshCw data-icon="inline-start" />
+            重新加载
+          </Button>
+        ) : (
+          <Spinner aria-label="正在验证身份" />
+        )}
+      </MemberStage>
     );
-  if (query.error instanceof ApiError && query.error.code === "AUTH_REQUIRED") {
-    router.replace("/login");
-    return null;
   }
-  if (!query.data) return null;
-  if (query.data.isApproved) {
-    router.replace("/dashboard");
-    return null;
-  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const parsed = memberProfileSchema.safeParse({
-      name: data.get("name") || null,
+      name: String(data.get("name") ?? "").trim() || null,
       guildNickname: data.get("guildNickname"),
     });
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "请完善成员资料");
-    setError(undefined);
+    if (!parsed.success) {
+      setInvalid(true);
+      return;
+    }
     profile.mutate(parsed.data);
   }
-  async function logout() {
-    await apiRequest("/auth/logout", loggedOutSchema, { method: "POST" });
-    client.clear();
-    router.replace("/login");
-  }
+
+  const rejected = user.approvalStatus === "REJECTED";
+  const pending = profile.isPending || logout.isPending;
+  const title = rejected ? "成员申请未通过" : user.profileComplete ? "等待审核" : "完善成员资料";
+  const description = rejected
+    ? user.rejectReason || "请核对资料后重新提交。"
+    : user.profileComplete
+      ? "管理员审核通过后即可进入工作台，审核前仍可修改资料。"
+      : "请填写你在 TTZ 微信群中的昵称，方便管理员核对身份。";
+
   return (
-    <MotionMain className="grid min-h-screen place-items-center px-6 py-10">
-      <Card className="w-full max-w-lg">
-        <CardHeader>
-          <CardTitle>
-            {query.data.approvalStatus === "REJECTED"
-              ? "成员申请未通过"
-              : query.data.profileComplete
-                ? "成员申请审核中"
-                : "完善成员资料"}
-          </CardTitle>
-          <CardDescription>请确认 TTZ 群昵称和站内显示名；微信名来自登录身份，只读展示。</CardDescription>
-        </CardHeader>
-        <form onSubmit={submit}>
-          <CardContent>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="guildNickname">TTZ 群昵称</FieldLabel>
-                <Input id="guildNickname" name="guildNickname" defaultValue={query.data.guildNickname ?? ""} required />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="name">站内显示名（可选）</FieldLabel>
-                <Input id="name" name="name" defaultValue={query.data.name === "TTZ 成员" ? "" : query.data.name} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="wxNickname">微信名</FieldLabel>
-                <Input id="wxNickname" value={query.data.wxNickname ?? "未获取"} disabled readOnly />
-              </Field>
-              <Alert>
-                {query.data.profileComplete ? <Clock3 /> : <UserRoundCheck />}
-                <AlertTitle>{query.data.profileComplete ? "等待管理员审核" : "资料尚未完成"}</AlertTitle>
-                <AlertDescription>资料可在审核前继续修改；身份组只作为当前标签，不授予权限。</AlertDescription>
-              </Alert>
-              {query.data.approvalStatus === "REJECTED" ? (
-                <Alert variant="destructive">
-                  <AlertTitle>审核未通过</AlertTitle>
-                  <AlertDescription>{query.data.rejectReason ?? "请修改资料后重新提交审核。"}</AlertDescription>
-                </Alert>
-              ) : null}
-              {error ? (
-                <Alert variant="destructive">
-                  <AlertTitle>无法保存</AlertTitle>
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              ) : null}
-            </FieldGroup>
-          </CardContent>
-          <CardFooter className="mt-5 justify-between">
-            <Button type="button" variant="ghost" onClick={() => void logout()}>
-              <LogOut data-icon="inline-start" />
+    <MemberStage label="Guild Member" title={title}>
+      <p aria-live="polite" className="text-balance text-center text-muted-foreground text-sm leading-7">
+        {description}
+      </p>
+      <form
+        className="w-full"
+        onSubmit={submit}
+        onChange={() => {
+          setInvalid(false);
+          if (!pending) profile.reset();
+        }}
+      >
+        <FieldGroup>
+          <Field data-invalid={invalid}>
+            <FieldLabel htmlFor="guildNickname">TTZ 群昵称</FieldLabel>
+            <Input
+              id="guildNickname"
+              name="guildNickname"
+              defaultValue={user.guildNickname ?? ""}
+              required
+              maxLength={255}
+              readOnly={pending}
+              aria-invalid={invalid}
+              aria-describedby={invalid ? "nickname-error" : undefined}
+            />
+            {invalid && <FieldError id="nickname-error">请输入 TTZ 群昵称。</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="name">站内显示名（可选）</FieldLabel>
+            <Input
+              id="name"
+              name="name"
+              defaultValue={user.name === "TTZ 成员" ? "" : user.name}
+              maxLength={255}
+              readOnly={pending}
+            />
+          </Field>
+          <p className="text-muted-foreground text-sm">微信名　{user.wxNickname || "未获取"}</p>
+          <FieldError>{logout.error?.message ?? profile.error?.message}</FieldError>
+          <div className="flex items-center justify-between">
+            <Button type="button" variant="ghost" onClick={() => logout.mutate()} disabled={pending}>
+              {logout.isPending ? <Spinner data-icon="inline-start" /> : <LogOut data-icon="inline-start" />}
               退出登录
             </Button>
-            <Button type="submit" disabled={profile.isPending}>
-              {profile.isPending ? <Spinner data-icon="inline-start" /> : null}保存资料
+            <Button type="submit" variant="link" disabled={pending}>
+              {profile.isPending && <Spinner data-icon="inline-start" />}
+              <span aria-live="polite">{profile.isSuccess ? "已保存" : rejected ? "重新提交" : "保存资料"}</span>
+              {profile.isSuccess ? <Check data-icon="inline-end" /> : <ArrowRight data-icon="inline-end" />}
             </Button>
-          </CardFooter>
-        </form>
-      </Card>
-    </MotionMain>
+          </div>
+        </FieldGroup>
+      </form>
+    </MemberStage>
   );
 }

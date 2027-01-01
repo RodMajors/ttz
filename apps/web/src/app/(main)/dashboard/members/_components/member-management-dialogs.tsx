@@ -31,6 +31,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { UserIdentity } from "@/components/user-identity";
 import { apiRequest } from "@/lib/api-client";
 import { getInitials } from "@/lib/utils";
+import { invalidateMembership } from "./invalidate-membership";
 
 type DialogSection = "verification" | "permissions" | "history";
 type AdminAction =
@@ -111,15 +112,7 @@ export function MemberManagementDialogs({
       );
     },
     onSuccess: async (_result, action) => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["member-management-profile", memberId] }),
-        client.invalidateQueries({ queryKey: ["public-member-profile", memberId] }),
-        client.invalidateQueries({ queryKey: ["member-management-history", memberId] }),
-        client.invalidateQueries({ queryKey: ["members"] }),
-        client.invalidateQueries({ queryKey: ["members", "pending"] }),
-        client.invalidateQueries({ queryKey: ["guild-groups"] }),
-        client.invalidateQueries({ queryKey: ["characters"] }),
-      ]);
+      await invalidateMembership(client, memberId);
       const messages: Record<AdminAction["type"], string> = {
         approve: "成员审核已通过",
         reject: "成员申请已拒绝",
@@ -320,7 +313,7 @@ export function MemberManagementDialogs({
                     <div className="flex flex-col gap-2">
                       <p className="font-medium">身份组</p>
                       <p className="text-xs text-muted-foreground">
-                        身份组用于成员展示和进度统计范围，不授予接口权限。
+                        加入 HR 组会授予招募管理和入会审批权限。加入开荒组会在公会站公开主力角色、职业与专精。
                       </p>
                       {groups.data?.map((group) => {
                         const included = profile.data.groups.some((memberGroup) => memberGroup.id === group.id);
