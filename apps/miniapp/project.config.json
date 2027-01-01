@@ -27,12 +27,13 @@
       "outputPath": ""
     }
   },
-  "appid": "wxe208580360e87031",
+  "appid": "wx55c7abae89182264",
   "projectname": "暮色营地",
   "simulatorPluginLibVersion": {},
   "packOptions": {
     "ignore": [],
     "include": []
   },
-  "editorSetting": {}
+  "editorSetting": {},
+  "isGameTourist": false
 }
