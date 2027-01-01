@@ -1,0 +1,86 @@
+apps/api/src/tools/tools.service.ts
+  s_d0b0c16abfe273::t_ac3d21c3c33a56 4-5
+  s_d0b0c16abfe273::t_61bde821631fba 2
+  s_d0b0c16abfe273::t_48e968f341dfde 1,3,6-238
+apps/api/src/tools/tools.controller.ts
+  s_d0b0c16abfe273::t_8f3db68e295960 124
+  s_d0b0c16abfe273::t_7fb4652f998acc 50-58,80,90,104,120,132,146,162,173,196
+  s_d0b0c16abfe273::t_61bde821631fba 31,40
+  s_d0b0c16abfe273::t_698c0f6d082a5d 1,4-7,9-15,189
+  s_d0b0c16abfe273::t_ac3d21c3c33a56 45,179-181
+  s_d0b0c16abfe273::t_7e32ccdaac35eb 8,174
+  s_d0b0c16abfe273::t_f068cd6ffcd4d9 16-20,22-30,32-35,37-39,41-44,46-49,59-79,81-89,91-103,105-119,121-122,125-131,133-145,147-161,163-164,166-172,175-178,182-188,190-195,197-204
+  s_d0b0c16abfe273::t_e0f34369936e03 2
+  s_d0b0c16abfe273::t_34dd3b3d61554e 36,123,165
+  s_d0b0c16abfe273::t_4d3d576cc243b8 3
+  s_d0b0c16abfe273::t_f4b21de63c1a62 21
+packages/contracts/package.json
+  s_d0b0c16abfe273::t_91d4124a1546ee 10
+apps/api/src/tools/tool-icon-storage.service.ts
+  s_d0b0c16abfe273::t_e7a60ef17035e6 1-8,28-35,37-56
+  s_d0b0c16abfe273::t_ac3d21c3c33a56 9-27
+  s_d0b0c16abfe273::t_8f3db68e295960 36
+apps/api/src/public/public.controller.ts
+  s_d0b0c16abfe273::t_c64128d6029c64 76,85
+apps/api/src/tools/tools.module.ts
+  s_d0b0c16abfe273::t_698c0f6d082a5d 1-13
+packages/database/prisma/schema.prisma
+  s_d0b0c16abfe273::t_96bcf93fc7cee2 51-54,1476-1518
+apps/api/src/common/api-openapi.test.ts
+  s_d0b0c16abfe273::t_6b445b32a10c62 22-24,36,49-50,66,80-81,116,118-119
+  s_d0b0c16abfe273::t_11001acb4498ae 117
+packages/database/prisma/migrations/20261230110000_tool_link_active_boolean_default/migration.sql
+  s_d0b0c16abfe273::t_57529fa8d4dbce 1-2
+apps/api/src/app.module.ts
+  s_d0b0c16abfe273::t_698c0f6d082a5d 20,37
+packages/contracts/src/index.ts
+  s_d0b0c16abfe273::t_ac3d21c3c33a56 1055,1088
+apps/web/src/app/(main)/dashboard/system/operations-settings.tsx
+  s_d0b0c16abfe273::t_c64128d6029c64 32,43,49
+  s_d0b0c16abfe273::t_d3ed2d9f81d0f0 4
+apps/web/src/app/(main)/dashboard/tools/tools-screen.tsx
+  s_d0b0c16abfe273::t_f8226688978a44 156-159
+  s_d0b0c16abfe273::t_cb268bb98eb6c2 75-82,108-109,115-116,120,124,178-179
+  s_d0b0c16abfe273::t_61bde821631fba 4,13
+  s_d0b0c16abfe273::t_18ad6abe94e4b2 9,15,17,56,219-230,232-234,240,242-250,282,371,454-455
+  s_d0b0c16abfe273::t_dd6834fcbcfe90 139,231
+  s_d0b0c16abfe273::t_b477eea7b4521b 206
+  s_d0b0c16abfe273::t_a11b1b3193a428 83,121-123,125-138,140-155,161-177
+  s_d0b0c16abfe273::t_3fc40ba2c61ca8 2-3,5-8,10-12,14,16,18-24,26-27,29,31,33-34,36-37,39-42,44-48,50-55,57-74,85-97,99-100,103-104,107,110-114,117-119,180-184,188,190-193,196,200-205,207-218,235-239,241,251-281,283-370,372-382,384-386,388-411,414-453,456-498,501-545,547-549,551-552,554-563,565-589
+  s_d0b0c16abfe273::t_9b2080be308719 25
+  s_d0b0c16abfe273::t_70399bafdd0749 160
+  s_d0b0c16abfe273::t_f8564ee57dcb32 383
+  s_d0b0c16abfe273::t_826d9f2c3b2aaf 387
+  s_d0b0c16abfe273::t_2513013522c02e 412-413
+  s_d0b0c16abfe273::t_3877ad5f35b891 499-500
+  s_d0b0c16abfe273::t_19e79b7c9d7716 546
+  s_d0b0c16abfe273::t_06169c463a513b 550
+  s_d0b0c16abfe273::t_10c9602e5bd2ba 553
+  s_d0b0c16abfe273::t_ddec41d87b92e1 564
+packages/contracts/src/site-tools.ts
+  s_d0b0c16abfe273::t_34dd3b3d61554e 4
+  s_d0b0c16abfe273::t_de6ac9e7e25dd4 1-3,5-71
+packages/database/prisma/migrations/20261230100000_normalized_tool_directory/migration.sql
+  s_d0b0c16abfe273::t_ee1e43c253d278 1-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0c82d8bcf0591a70c4b1a9118ffafe9f3dff1342",
+  "prompts": {},
+  "humans": {
+    "h_1dc22111645538": {
+      "author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  },
+  "sessions": {
+    "s_d0b0c16abfe273": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f796-5bec-7292-ac04-125fbae10083",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "rodmajors <liangzerui@eccom.com.cn>"
+    }
+  }
+}
