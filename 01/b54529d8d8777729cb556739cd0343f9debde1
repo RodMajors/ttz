@@ -1,0 +1,14 @@
+.github/workflows/ci.yml
+  h_745ff005454789 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "01b54529d8d8777729cb556739cd0343f9debde1",
+  "prompts": {},
+  "humans": {
+    "h_745ff005454789": {
+      "author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}
