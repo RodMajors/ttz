@@ -1,0 +1,394 @@
+apps/miniapp/src/miniprogram/app.wxss
+  s_0276b303c16fe0::t_289dfb86bbcbb5 99-100
+  s_0276b303c16fe0::t_bb91c2d2b8a184 1-9,11-13,15-19,22-23,25,28,49-54,56-58,60-62,67-69,81,91-94,96-98,101
+  s_0276b303c16fe0::t_fc50dad4716c63 20,86,103-104
+  s_0276b303c16fe0::t_f431058dc7b69c 24,143-148
+  s_0276b303c16fe0::t_03fd35826e1d6f 10,29,34,102,105-107
+  s_0276b303c16fe0::t_5148c91e39cb7b 26-27,30-33,35-47,108
+  s_0276b303c16fe0::t_53a48e66364ac8 109-142
+  s_0276b303c16fe0::t_15528513911109 14,21,48,55,59,63-66,70-80,82-85,87-90,95
+apps/web/src/app/(external)/member-status/member-status.tsx
+  s_0276b303c16fe0::t_b7ad328f582dd9 24,139-143,145-149
+  s_0276b303c16fe0::t_0a61494356e6d8 27-28,31,77,83-89
+  s_0276b303c16fe0::t_686a53ca03efb4 152-157
+  s_0276b303c16fe0::t_f3f8f86a949eb8 29-30,78,138,144
+  s_0276b303c16fe0::t_b9aab2b8f269f1 137
+apps/api/src/common/api-openapi.test.ts
+  s_0276b303c16fe0::t_e57c7388cd09a1 17-19,34,47,76-77,111-117
+apps/api/src/members/members.service.ts
+  s_0276b303c16fe0::t_f3f8f86a949eb8 174-182,186-193
+  s_0276b303c16fe0::t_1d067991743c75 129,173,265-266
+  s_0276b303c16fe0::t_442c34604deddf 267
+apps/api/src/activities/service/activities.service.ts
+  s_0276b303c16fe0::t_7592c8bc93d697 947,957
+  s_0276b303c16fe0::t_1f5010304c37ef 982-986
+  s_0276b303c16fe0::t_8d522cf8d8b67d 214-220,344-346,897-903,924-926,1606-1607
+apps/miniapp/src/miniprogram/pages/settings/index.json
+  s_0276b303c16fe0::t_8d522cf8d8b67d 1
+apps/miniapp/src/miniprogram/lib/guild.ts
+  s_0276b303c16fe0::t_8d522cf8d8b67d 3-7,10-11,13,16-18,20-21,23-33,36-42,45-51,54-67,69-77,80-107
+  s_0276b303c16fe0::t_a2b1f04f347afc 8
+  s_0276b303c16fe0::t_e56a7d1bcbf4ae 1-2
+  s_0276b303c16fe0::t_7f10e037d109de 9,12,14-15,19,22,34-35,43-44,52-53,68,78-79,108
+apps/miniapp/src/miniprogram/pages/camp/index.ts
+  s_0276b303c16fe0::t_070769ef86533b 1,8-10,19-25,35-38,47-48,53
+  s_0276b303c16fe0::t_f3f8f86a949eb8 2-3,5,11-17,26-34,39-46,49-52,54-63,65
+  s_0276b303c16fe0::t_8d522cf8d8b67d 4
+  s_0276b303c16fe0::t_a7ac14d0465f66 6-7,66
+  s_0276b303c16fe0::t_5a9ee048a24499 18
+  s_0276b303c16fe0::t_7f10e037d109de 64
+apps/miniapp/src/miniprogram/pages/members/index.wxml
+  s_0276b303c16fe0::t_7f10e037d109de 1-16
+apps/api/src/auth/auth.controller.ts
+  s_0276b303c16fe0::t_1d067991743c75 153-166
+apps/miniapp/src/miniprogram/pages/position/index.json
+  s_0276b303c16fe0::t_070769ef86533b 1
+apps/api/src/auth/session-auth.guard.ts
+  s_0276b303c16fe0::t_1d067991743c75 3,82
+apps/miniapp/scripts/copy-assets.mjs
+  s_0276b303c16fe0::t_39be0ce0264f41 46
+  s_0276b303c16fe0::t_5148c91e39cb7b 30,53
+  s_0276b303c16fe0::t_9dcb35d1d5029e 45
+  s_0276b303c16fe0::t_4b0d501967f6ec 5-6,32,43
+  s_0276b303c16fe0::t_917432bd5d1fee 22
+  s_0276b303c16fe0::t_74fb793f9c6446 31,33-42
+  s_0276b303c16fe0::t_070769ef86533b 44
+  h_745ff005454789 48
+  s_0276b303c16fe0::t_522f1062679914 51
+apps/miniapp/src/miniprogram/pages/progress/index.ts
+  s_0276b303c16fe0::t_7a769ed27a791b 26-27
+  s_0276b303c16fe0::t_8d522cf8d8b67d 1-2,5-9,12-16,18-25,29-35
+  s_0276b303c16fe0::t_2a74bad2379937 28
+  s_0276b303c16fe0::t_1f5010304c37ef 10,17
+  s_0276b303c16fe0::t_785891701742b7 3-4,36
+  s_0276b303c16fe0::t_289dfb86bbcbb5 11
+apps/miniapp/src/miniprogram/pages/profile/index.ts
+  s_0276b303c16fe0::t_070769ef86533b 7-8,21-22,24-26,30-31,43,66-67,74
+  s_0276b303c16fe0::t_289dfb86bbcbb5 32
+  s_0276b303c16fe0::t_8d522cf8d8b67d 1-2,4,9-17,29,34-41,44-65,68-70,72,77
+  s_0276b303c16fe0::t_e56a7d1bcbf4ae 3
+apps/miniapp/src/miniprogram/components/camp-picker/index.json
+  s_0276b303c16fe0::t_070769ef86533b 1
+apps/miniapp/src/miniprogram/pages/activity-create/index.wxml
+  s_0276b303c16fe0::t_eddaaef7e58f74 1-5,7,9,11,14-16,18-22,31,36-37,39,42-43,46-47,50-52,54-55,57-66,68,71
+  s_0276b303c16fe0::t_f431058dc7b69c 8,10,12-13,17,32,40-41,44-45,48-49
+  s_0276b303c16fe0::t_9dcb35d1d5029e 24-29
+  s_0276b303c16fe0::t_15528513911109 6,23,38,53
+  s_0276b303c16fe0::t_b3545894479f83 56
+apps/api/src/members/members.service.test.ts
+  s_0276b303c16fe0::t_f3f8f86a949eb8 246-248
+  s_0276b303c16fe0::t_0a61494356e6d8 193,244-245,249-251
+  s_0276b303c16fe0::t_54968991e78cc5 252-253
+apps/miniapp/src/miniprogram/pages/login-confirm/index.ts
+  s_0276b303c16fe0::t_f3f8f86a949eb8 4,6,15,22
+apps/miniapp/src/miniprogram/pages/activities/index.json
+  s_0276b303c16fe0::t_7b639544ace4bd 1
+apps/miniapp/src/miniprogram/pages/settings/index.ts
+  s_0276b303c16fe0::t_7f10e037d109de 1-5,7-55,58-59
+  s_0276b303c16fe0::t_070769ef86533b 56-57
+  s_0276b303c16fe0::t_289dfb86bbcbb5 6
+apps/miniapp/src/miniprogram/pages/apply/index.ts
+  s_0276b303c16fe0::t_f3f8f86a949eb8 1,15,17-34,36-38,45-55,67-73,75-77
+  s_0276b303c16fe0::t_03fd35826e1d6f 2,41,44,62,66
+  s_0276b303c16fe0::t_7b639544ace4bd 3-4,16,35,74,78-79
+  s_0276b303c16fe0::t_b7ad328f582dd9 5-14,39-40,42-43,56-61,63-65
+apps/miniapp/src/miniprogram/pages/attendance/index.json
+  s_0276b303c16fe0::t_8d522cf8d8b67d 1
+apps/miniapp/src/miniprogram/pages/camp/index.json
+  s_0276b303c16fe0::t_7b639544ace4bd 1
+apps/miniapp/src/miniprogram/lib/scan.ts
+  s_0276b303c16fe0::t_7b639544ace4bd 1-4,6-8,13-16,18,21-22,25,27,30,32-33
+  s_0276b303c16fe0::t_f3f8f86a949eb8 5,9-12,17,19-20,23-24,26,28-29,31
+apps/miniapp/src/miniprogram/pages/tactics/index.ts
+  s_0276b303c16fe0::t_0432fddff41ecc 19,25,58,236
+  s_0276b303c16fe0::t_5a9ee048a24499 198,203
+  s_0276b303c16fe0::t_070769ef86533b 1-12,14-18,20-24,26-57,59-197,199-202,204-235
+  s_0276b303c16fe0::t_8d522cf8d8b67d 13
+apps/miniapp/src/miniprogram/lib/roster.ts
+  s_0276b303c16fe0::t_8d522cf8d8b67d 1,4-29,31-40,43-75,77,79-97,100-107,110-162
+  s_0276b303c16fe0::t_ab624f3291d0cf 3,30,41-42,76,78,98-99,108-109,163
+  s_0276b303c16fe0::t_e56a7d1bcbf4ae 2
+packages/contracts/src/index.ts
+  s_0276b303c16fe0::t_380bb2c100bd3a 635-637,799-800,863,1657
+  s_0276b303c16fe0::t_1d067991743c75 31-32,42,809
+apps/miniapp/project.config.json
+  s_0276b303c16fe0::t_917432bd5d1fee 2
+  s_0276b303c16fe0::t_12fb679d742f8d 31
+apps/web/src/app/(main)/dashboard/members/_components/members-screen.tsx
+  s_0276b303c16fe0::t_917432bd5d1fee 314,316
+apps/miniapp/src/miniprogram/lib/activities.ts
+  s_0276b303c16fe0::t_070769ef86533b 47,62-68
+  s_0276b303c16fe0::t_5148c91e39cb7b 33-34,59
+  s_0276b303c16fe0::t_e56a7d1bcbf4ae 1-2
+  s_0276b303c16fe0::t_6a7f20e2df13b6 17-18
+  s_0276b303c16fe0::t_a2b1f04f347afc 26-27
+  s_0276b303c16fe0::t_a7ac14d0465f66 3,11,21-22,24-25,36,55-56,60
+  s_0276b303c16fe0::t_f3f8f86a949eb8 4-10,12-16,19-20,23,28-32,35,37-38,50-54,57-58
+  s_0276b303c16fe0::t_8d522cf8d8b67d 39-46,48-49
+  s_0276b303c16fe0::t_289dfb86bbcbb5 61
+apps/miniapp/src/miniprogram/pages/activity-detail/index.wxml
+  s_0276b303c16fe0::t_0432fddff41ecc 1-2,4,6-7,10-17,19-20,27-31,33-41,43-46,48-50,52-71,73,75,77-80,82,84-86,88-90,92-98,100-107,109-116,118-122
+  s_0276b303c16fe0::t_f431058dc7b69c 42,47,81,83,87,99
+  s_0276b303c16fe0::t_2a74bad2379937 72
+  s_0276b303c16fe0::t_289dfb86bbcbb5 3,5
+  s_0276b303c16fe0::t_faa0d02fc45763 8-9,32,117
+  s_0276b303c16fe0::t_304fbd9851845d 74,76,91,108
+  s_0276b303c16fe0::t_9dcb35d1d5029e 51
+  s_0276b303c16fe0::t_c4ef9cd6e1ca8f 18,21-26
+apps/miniapp/README.md
+  s_0276b303c16fe0::t_7592c8bc93d697 7-10,12,14
+  s_0276b303c16fe0::t_b9aab2b8f269f1 1-6,15,24-26
+  s_0276b303c16fe0::t_9dcb35d1d5029e 11,13
+  s_0276b303c16fe0::t_4b0d501967f6ec 23
+apps/miniapp/src/miniprogram/pages/member/index.wxml
+  s_0276b303c16fe0::t_7f10e037d109de 1-14
+apps/miniapp/src/miniprogram/pages/attendance/index.ts
+  s_0276b303c16fe0::t_8d522cf8d8b67d 1-2,4,6-15,17-49,52-99
+  s_0276b303c16fe0::t_e56a7d1bcbf4ae 3
+  s_0276b303c16fe0::t_785891701742b7 5,50-51,100
+  s_0276b303c16fe0::t_7a769ed27a791b 16
+apps/miniapp/src/miniprogram/pages/activity-detail/index.json
+  s_0276b303c16fe0::t_8d522cf8d8b67d 1
+apps/miniapp/src/miniprogram/pages/activity-detail/index.wxss
+  s_0276b303c16fe0::t_53a48e66364ac8 1-3,5-36,45-55
+  s_0276b303c16fe0::t_c4ef9cd6e1ca8f 4,59-62,64
+  s_0276b303c16fe0::t_2a74bad2379937 37-44
+  s_0276b303c16fe0::t_9dcb35d1d5029e 56
+  s_0276b303c16fe0::t_f431058dc7b69c 57-58,63
+packages/contracts/src/mechanic-tree.ts
+  s_0276b303c16fe0::t_380bb2c100bd3a 7
+apps/miniapp/src/miniprogram/pages/activity-create/index.ts
+  s_0276b303c16fe0::t_79a84ddbab02f7 196-200
+  s_0276b303c16fe0::t_f3f8f86a949eb8 4-5,28,38-44,68,70-72,74,77,82-84,96-104,201-207,269,279-293,312,316-318,351,362-363
+  s_0276b303c16fe0::t_289dfb86bbcbb5 1,331
+  s_0276b303c16fe0::t_b3545894479f83 263-264
+  s_0276b303c16fe0::t_b7ad328f582dd9 73,90-91
+apps/miniapp/src/miniprogram/pages/login-confirm/index.wxml
+  s_0276b303c16fe0::t_304fbd9851845d 1-5,7-10
+apps/miniapp/src/miniprogram/pages/progress/index.json
+  s_0276b303c16fe0::t_8d522cf8d8b67d 1
+docs/backend/backend-structure-refactor-assessment.md
+  s_0276b303c16fe0::t_e57c7388cd09a1 165,173,175
+apps/miniapp/src/miniprogram/views/characters.wxml
+  s_0276b303c16fe0::t_7f10e037d109de 1-9
+apps/api/src/auth/auth.types.ts
+  s_0276b303c16fe0::t_1d067991743c75 1-2,12
+apps/miniapp/src/miniprogram/pages/member/index.json
+  s_0276b303c16fe0::t_8d522cf8d8b67d 1
+apps/miniapp/src/miniprogram/pages/apply/index.wxml
+  s_0276b303c16fe0::t_7b639544ace4bd 1-5,17,19,23-24
+  s_0276b303c16fe0::t_a7ac14d0465f66 6,8-9,20-22
+  s_0276b303c16fe0::t_15528513911109 7
+  s_0276b303c16fe0::t_03fd35826e1d6f 10-16,18
+apps/miniapp/src/miniprogram/pages/index/index.json
+  s_0276b303c16fe0::t_7b639544ace4bd 1
+apps/miniapp/src/miniprogram/app.json
+  s_0276b303c16fe0::t_7f10e037d109de 10-15
+  s_0276b303c16fe0::t_7b639544ace4bd 4,7-9,20-21,23,29-32,34-51
+  s_0276b303c16fe0::t_f431058dc7b69c 16-17,24-26,53-55
+apps/miniapp/src/miniprogram/pages/activity-detail/index.ts
+  s_0276b303c16fe0::t_e56a7d1bcbf4ae 4
+  s_0276b303c16fe0::t_1f5010304c37ef 92-94,123,204
+  s_0276b303c16fe0::t_2a74bad2379937 117
+  s_0276b303c16fe0::t_8d522cf8d8b67d 3,5-6,8-14,16-17,19,24-26,28-48,51-61,66-73,75-84,87-89,95,106-116,118-121,127-142,145-162,164-171,173,175-203,205-210,212-223,229-231,233,235,238,240
+  s_0276b303c16fe0::t_1f20b61d5fc567 27,96-97,100-105
+  s_0276b303c16fe0::t_289dfb86bbcbb5 1,64,234
+  s_0276b303c16fe0::t_070769ef86533b 226-227
+  s_0276b303c16fe0::t_faa0d02fc45763 122,124-126
+apps/miniapp/src/miniprogram/pages/member/index.ts
+  s_0276b303c16fe0::t_289dfb86bbcbb5 21
+  s_0276b303c16fe0::t_8d522cf8d8b67d 1-2,4,7-20,22-41
+  s_0276b303c16fe0::t_7f10e037d109de 5-6,42
+  s_0276b303c16fe0::t_e56a7d1bcbf4ae 3
+apps/api/src/activities/__tests__/signup-decision-race.test.ts
+  s_0276b303c16fe0::t_61eafb70f6b195 58-60
+  s_0276b303c16fe0::t_1f5010304c37ef 44-57,61-74
+apps/api/src/auth/auth.service.ts
+  s_0276b303c16fe0::t_1d067991743c75 27-28,35,141-164,337
+  s_0276b303c16fe0::t_f3f8f86a949eb8 3-8
+packages/database/prisma/migrations/20270101100000_drop_site_settings/migration.sql
+  s_0276b303c16fe0::t_a520bc80f61547 1
+packages/database/prisma/schema.prisma
+  s_0276b303c16fe0::t_1d067991743c75 20-21
+apps/miniapp/src/miniprogram/pages/index/index.ts
+  s_0276b303c16fe0::t_f3f8f86a949eb8 1-11,16,19,22,24,26-28,31-33,35-36,38-39,41-43,45-50,52-54,57-58,60-62
+apps/miniapp/src/miniprogram/pages/profile/index.wxml
+  s_0276b303c16fe0::t_304fbd9851845d 1,11,17
+  s_0276b303c16fe0::t_7f10e037d109de 2-5,8-10,12-16,18-23
+  s_0276b303c16fe0::t_15528513911109 7
+apps/api/src/activities/service/signup-policy.ts
+  s_0276b303c16fe0::t_380bb2c100bd3a 19,26
+apps/miniapp/src/miniprogram/pages/tactics/index.json
+  s_0276b303c16fe0::t_070769ef86533b 1
+apps/api/src/activities/__tests__/signup-policy.test.ts
+  s_0276b303c16fe0::t_380bb2c100bd3a 44-47
+apps/miniapp/src/miniprogram/pages/members/index.json
+  s_0276b303c16fe0::t_8d522cf8d8b67d 1
+apps/miniapp/src/miniprogram/pages/camp/index.wxml
+  s_0276b303c16fe0::t_15528513911109 3,12-15,17-21,28,33,35
+  s_0276b303c16fe0::t_4b0d501967f6ec 4-5,7,10
+  s_0276b303c16fe0::t_a7ac14d0465f66 1-2,11,16,27,30,32,34,36-39
+  s_0276b303c16fe0::t_5148c91e39cb7b 6,8-9
+  s_0276b303c16fe0::t_7f10e037d109de 22-26,29,31
+apps/web/src/app/(external)/login/qr-login.tsx
+  s_0276b303c16fe0::t_0a61494356e6d8 44,111
+apps/miniapp/src/miniprogram/pages/activity-create/index.json
+  s_0276b303c16fe0::t_7b639544ace4bd 1
+apps/miniapp/src/miniprogram/pages/index/index.wxml
+  s_0276b303c16fe0::t_7b639544ace4bd 1-2,17-24,26-39
+  s_0276b303c16fe0::t_4b0d501967f6ec 3-4,6,9
+  s_0276b303c16fe0::t_5148c91e39cb7b 5,7-8,10-14,25
+apps/miniapp/src/miniprogram/pages/attendance/index.wxml
+  s_0276b303c16fe0::t_2a74bad2379937 17
+  s_0276b303c16fe0::t_785891701742b7 1,3,5-16,18-32
+  s_0276b303c16fe0::t_f431058dc7b69c 2,4
+apps/miniapp/src/miniprogram/components/camp-picker/index.ts
+  s_0276b303c16fe0::t_070769ef86533b 1-2,4-6,8-16,18-24,26-76
+  s_0276b303c16fe0::t_f431058dc7b69c 3,7,17,25,77-78
+apps/miniapp/src/miniprogram/pages/profile/index.json
+  s_0276b303c16fe0::t_070769ef86533b 1
+apps/miniapp/src/miniprogram/pages/tactics/index.wxss
+  s_0276b303c16fe0::t_dd9a4f4f9e6893 1-5
+apps/miniapp/src/miniprogram/pages/position/index.ts
+  s_0276b303c16fe0::t_070769ef86533b 1-5,7-54
+  s_0276b303c16fe0::t_baf67e0f3ebc39 6,55
+apps/web/README.md
+  s_0276b303c16fe0::t_e57c7388cd09a1 7
+apps/web/src/app/(external)/login/page.tsx
+  s_0276b303c16fe0::t_0a61494356e6d8 6
+docs/backend/backend-architecture-review.md
+  s_0276b303c16fe0::t_e57c7388cd09a1 18
+apps/miniapp/src/miniprogram/lib/api.ts
+  s_0276b303c16fe0::t_f3f8f86a949eb8 23-30,32-35,68,70
+apps/miniapp/src/miniprogram/pages/activity-create/index.wxss
+  s_0276b303c16fe0::t_9dcb35d1d5029e 1-2
+apps/miniapp/src/miniprogram/lib/contracts.ts
+  s_0276b303c16fe0::t_070769ef86533b 25-30
+  s_0276b303c16fe0::t_e56a7d1bcbf4ae 1-24
+apps/miniapp/src/miniprogram/pages/position/index.wxml
+  s_0276b303c16fe0::t_baf67e0f3ebc39 1-13
+apps/miniapp/src/miniprogram/pages/activities/index.wxml
+  s_0276b303c16fe0::t_a7ac14d0465f66 1-6,9-10,12,14-20
+  s_0276b303c16fe0::t_785891701742b7 7-8,13
+  s_0276b303c16fe0::t_f431058dc7b69c 11,22
+apps/web/src/app/(main)/dashboard/approvals/screen.tsx
+  s_0276b303c16fe0::t_1d067991743c75 102-103
+apps/miniapp/src/miniprogram/lib/auth.ts
+  s_0276b303c16fe0::t_a2b1f04f347afc 4
+  s_0276b303c16fe0::t_b7ad328f582dd9 46-52
+  s_0276b303c16fe0::t_f3f8f86a949eb8 1,14,21,26,29,75-107
+  s_0276b303c16fe0::t_e56a7d1bcbf4ae 2
+apps/api/src/auth/auth.service.test.ts
+  s_0276b303c16fe0::t_0a61494356e6d8 126,131,136-138,140-144,147,157-158,162-165,170,173-178
+  s_0276b303c16fe0::t_f3f8f86a949eb8 127-129,133-134,149,151,159-161,166-169,171-172
+apps/miniapp/package.json
+  s_0276b303c16fe0::t_9f8937f62a6d9b 16
+apps/miniapp/src/miniprogram/pages/members/index.ts
+  s_0276b303c16fe0::t_8d522cf8d8b67d 1-2,4,6-17,20-21,24-60
+  s_0276b303c16fe0::t_e56a7d1bcbf4ae 3
+  s_0276b303c16fe0::t_070769ef86533b 22-23
+  s_0276b303c16fe0::t_7f10e037d109de 5,18-19,61
+apps/api/src/public/public.module.ts
+  s_0276b303c16fe0::t_a520bc80f61547 6,12
+apps/miniapp/src/miniprogram/pages/tactics/index.wxml
+  s_0276b303c16fe0::t_f431058dc7b69c 8
+  s_0276b303c16fe0::t_0432fddff41ecc 2-3,19,21,39,47,56-57
+  s_0276b303c16fe0::t_dd9a4f4f9e6893 1,4-7,9-18,20,22-31,33-38,40,46,48-51,53-55
+  s_0276b303c16fe0::t_b3545894479f83 32,41-45,52
+apps/miniapp/src/miniprogram/lib/position.ts
+  s_0276b303c16fe0::t_9dcb35d1d5029e 181
+  s_0276b303c16fe0::t_baf67e0f3ebc39 2,15,31,36-37,74-75,98,104,158,187,190,216,286,326-327,408
+  s_0276b303c16fe0::t_79a84ddbab02f7 178-180
+  s_0276b303c16fe0::t_070769ef86533b 1,3-14,16-30,32-35,38-73,76-97,99-103,105-157,159-177,182-186,188-189,191-215,217-285,287-325,328-407
+apps/miniapp/src/miniprogram/pages/activities/index.ts
+  s_0276b303c16fe0::t_289dfb86bbcbb5 49
+  s_0276b303c16fe0::t_8d522cf8d8b67d 4,82,84-86
+  s_0276b303c16fe0::t_f3f8f86a949eb8 2-3,14,16-17,19-22,30-34,36-40,47-48,50,55-56,58-59,61,64-76,78,80-81,100
+  s_0276b303c16fe0::t_b3545894479f83 10,43,52,79
+  s_0276b303c16fe0::t_070769ef86533b 1,7-9,12-13,28,41-42,44-45,51,53-54,60,87-98
+  s_0276b303c16fe0::t_5a9ee048a24499 25-27
+  s_0276b303c16fe0::t_2a74bad2379937 83
+  s_0276b303c16fe0::t_785891701742b7 99
+apps/miniapp/src/miniprogram/lib/tasks.ts
+  s_0276b303c16fe0::t_070769ef86533b 1-3,5-12,14-16,18-21,23-33,35-38,40-59
+  s_0276b303c16fe0::t_dd9a4f4f9e6893 4,13,17,22,34,39,60
+packages/database/prisma/migrations/20270101150000_guest_applications/migration.sql
+  s_0276b303c16fe0::t_1d067991743c75 1-7
+apps/miniapp/src/miniprogram/pages/progress/index.wxml
+  s_0276b303c16fe0::t_faa0d02fc45763 21-22
+  s_0276b303c16fe0::t_785891701742b7 1-5,7,9,12-20,23-27
+  s_0276b303c16fe0::t_2a74bad2379937 10-11
+  s_0276b303c16fe0::t_f431058dc7b69c 6,8
+apps/miniapp/src/miniprogram/pages/settings/index.wxml
+  s_0276b303c16fe0::t_f431058dc7b69c 19
+  s_0276b303c16fe0::t_7f10e037d109de 1-18,20-23
+apps/api/src/activities/__tests__/activity-detail.test.ts
+  s_0276b303c16fe0::t_1f5010304c37ef 64-71
+  s_0276b303c16fe0::t_7592c8bc93d697 72-74
+  s_0276b303c16fe0::t_8d522cf8d8b67d 83-88,106-110
+apps/api/src/activities/controller/activities.controller.ts
+  s_0276b303c16fe0::t_8d522cf8d8b67d 201
+apps/miniapp/src/miniprogram/components/camp-picker/index.wxss
+  s_0276b303c16fe0::t_f431058dc7b69c 1-16
+apps/miniapp/src/miniprogram/pages/apply/index.json
+  s_0276b303c16fe0::t_7b639544ace4bd 1
+apps/miniapp/src/miniprogram/components/camp-picker/index.wxml
+  s_0276b303c16fe0::t_f431058dc7b69c 1-22
+apps/miniapp/miniprogram/app.json
+  s_0276b303c16fe0::t_33d54a5189e9f2 4,7-17,20-21,23-26,29-32,34-51,53-55
+apps/miniapp/miniprogram/app.wxss
+  s_0276b303c16fe0::t_69b53b7ecae807 1-148
+apps/miniapp/miniprogram/pages/activities/index.json
+  s_0276b303c16fe0::t_11167cfb75504f 1
+apps/miniapp/miniprogram/pages/activities/index.wxml
+  s_0276b303c16fe0::t_4dea1769f119b0 1-20,22
+apps/miniapp/miniprogram/pages/activity-create/index.json
+  s_0276b303c16fe0::t_46fc8f709cd128 1
+apps/miniapp/miniprogram/pages/activity-create/index.wxml
+  s_0276b303c16fe0::t_0f8026f718f875 1-29,31-32,36-66,68,71
+apps/miniapp/miniprogram/pages/activity-detail/index.json
+  s_0276b303c16fe0::t_266a6ef6386c2d 1
+apps/miniapp/miniprogram/pages/activity-detail/index.wxml
+  s_0276b303c16fe0::t_5ce68e643e23a2 1-122
+apps/miniapp/miniprogram/pages/index/index.json
+  s_0276b303c16fe0::t_f961bd9c613360 1
+apps/miniapp/miniprogram/pages/index/index.wxml
+  s_0276b303c16fe0::t_d6ac5239146cb2 1-14,17-39
+apps/miniapp/miniprogram/pages/login-confirm/index.wxml
+  s_0276b303c16fe0::t_0f1a156cf9365d 1-5,7-10
+apps/miniapp/miniprogram/pages/profile/index.json
+  s_0276b303c16fe0::t_474cd4c0516966 1
+apps/miniapp/miniprogram/pages/profile/index.wxml
+  s_0276b303c16fe0::t_72cfd9fc163522 1-5,7-23
+pnpm-lock.yaml
+  s_a6cf8937db9c85::t_6576b4cc14a618 295-297
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2b9c40c84deecfff8231d31d8b9df209a7cc3cdc",
+  "prompts": {},
+  "humans": {
+    "h_745ff005454789": {
+      "author": "RodMajors <pro-vana@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_0276b303c16fe0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d18a-f6a3-7553-a6a6-2a335e067c54",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    },
+    "s_a6cf8937db9c85": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cc17-466a-7db3-8c1d-176ec1bd0c2d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}
