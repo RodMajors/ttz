@@ -25,12 +25,37 @@ CI 使用 Node.js 26.13.1 和 pnpm 12.31.0。Web 的公开地址在构建时写�
 
 WCL 和 COS 字段见 `apps/api/.env.example`、`apps/worker/.env.example`。WCL 回调配置为 `https://ttzwow.com/api/auth/wcl/callback`。生产 Compose 禁用本地免微信登录。微信小程序 AppID 要与 API 的 AppID 一致。
 
+### 主站证书与静态资源
+
+主站证书覆盖 `ttzwow.com` 和 `www.ttzwow.com`，不含 `static`。HTTP 及带 www 的 HTTPS 请求统一跳转到 `https://ttzwow.com`，保留路径和查询参数。首次签发前将 `ttzwow.com.bootstrap.conf` 安装为 `/etc/nginx/sites-available/ttzwow.com` 并从 sites-enabled 链接到该文件，创建 `/var/www/ttz/.well-known/acme-challenge/` 并从外网分别测试两个域名的验证文件。下述命令适用于已有 Certbot 生产账号的服务器，仅针对 TTZ，使用系统现有的 `certbot.timer`。
+
+```bash
+sudo certbot certonly --webroot -w /var/www/ttz --cert-name ttzwow.com -d ttzwow.com -d www.ttzwow.com \
+  --no-directory-hooks --deploy-hook '/usr/sbin/nginx -t && /usr/bin/systemctl reload nginx' --keep-until-expiring
+sudo certbot renew --cert-name ttzwow.com --dry-run --no-directory-hooks --run-deploy-hooks
+systemctl list-timers certbot.timer
+```
+
+签发后在同一站点文件位置换用 `ttzwow.com.maintenance.conf`，此时 HTTP 跳转 HTTPS，维护提示返回 503 是预期行为。首次发布后先在服务器回环地址核验 Web 和 API，再切换到 `ttzwow.com.conf`。每次切换都须保留原文件，先 `sudo nginx -t` 再 `sudo systemctl reload nginx`，失败还原。保留 80 端口的验证路径以便续期。
+
+`static.ttzwow.com` 由 EdgeOne 单独部署边缘证书，保留 CNAME 并开启私有 COS 回源授权。生产 `ASSET_BASE_URL`、`COS_PUBLIC_BASE_URL` 均设为 `https://static.ttzwow.com`，不使用未签名的 COS 直链。使用一张已知的公开素材验证 HTTPS 和回源，不能只测试域名根路径。私有桶不等于 CDN 访问受限，需保密的文件不得通过公开路径直接分发。
+
+### 一次性初始化
+
+在服务器的交互式 SSH 终端执行 `sudo /usr/local/sbin/ttz-init-db`，在提示中输入 MySQL root 密码。脚本仅适用于本机 MySQL 8、空的 Redis 15 号逻辑库和首次初始化。已有同名账号、库内对象、库级授权或 TTZ 配置时会停止。脚本不执行迁移，不启动服务。
+
+成功后四份配置在 `/etc/ttz/pending/`，不是正式发布路径。执行 `sudo /usr/local/sbin/ttz-configure` 依次填入小程序、素材、WCL 和 COS 配置，仅输入值，不加引号。回车保留已有值或跳过空项；输入 `yes` 后才保存，API 的 WCL 和 COS 共用凭证同步到 Worker。可重复运行补齐，工具不会联网核验凭证。素材和上传文件共用域名时 `COS_PUBLIC_BASE_URL` 可留空。
+
+确认完整后由运维人员将四份配置移到 `/etc/ttz/`，保持 root 所有、权限 0600，不覆盖已有配置。若初始化中断，MySQL 可能已完成部分操作，保留暂存目录并核实状态，不要直接删除重试。
+
 ### 服务器文件清单
 
 | 仓库文件 | Ubuntu 位置 | 所有者与权限 |
 | --- | --- | --- |
 | `compose.yaml` | `/opt/ttz/compose.yaml` | root 0644 |
 | `release.sh` | `/usr/local/sbin/ttz-release` | root 0755 |
+| `init-db.py` | `/usr/local/sbin/ttz-init-db` | root 0700，仅首次初始化 |
+| `configure.py` | `/usr/local/sbin/ttz-configure` | root 0700，仅修改待启用配置 |
 | `ttz-deploy-command.sh` | `/usr/local/bin/ttz-deploy-command` | root 0755 |
 | `ttz-deploy.sudoers` | `/etc/sudoers.d/ttz-deploy` | root 0440，安装前用 visudo 验证 |
 
@@ -40,7 +65,7 @@ WCL 和 COS 字段见 `apps/api/.env.example`、`apps/worker/.env.example`。WCL
 restrict,command="/usr/local/bin/ttz-deploy-command" ssh-ed25519 <发布公钥的主体> ttz-release
 ```
 
-私有镜像需用允许读取对应包的 GitHub 账号和仅具备 `read:packages` 的 classic PAT，在服务器交互执行 `sudo docker login ghcr.io -u 账号名`。令牌在密码提示中输入。工作流用 GitHub 自动提供的 `GITHUB_TOKEN` 写入镜像，无需将服务器的读取令牌存入 GitHub。
+保持 `ttz-web` 和 `ttz-backend` 两个 GHCR 包为 Private。首次发布前，用允许读取对应包的 GitHub 账号和仅具备 `read:packages` 的 classic PAT，在服务器交互执行 `sudo -H docker login ghcr.io -u 账号名`。令牌在密码提示中输入，不放入命令行、仓库或环境文件。发布脚本以 root 身份拉取镜像，要在令牌过期前用新令牌重新登录。工作流用 GitHub 自动提供的 `GITHUB_TOKEN` 写入镜像，无需将服务器的读取令牌存入 GitHub。
 
 ### GitHub 设置
 
