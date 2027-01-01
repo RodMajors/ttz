@@ -1,0 +1,39 @@
+<view class="page enter">
+  <block wx:if="{{user}}">
+    <view class="banner">
+      <image class="sky" src="/assets/firmament.jpg"/>
+      <image class="aurora" src="/assets/aurora.jpg"/>
+      <view class="eclipse">
+        <image class="corona" src="/assets/eclipse.png"/>
+        <image class="sigil" src="/assets/sigil.png"/>
+      </view>
+      <image class="ridges" src="/assets/ridges.png"/>
+      <view class="shade"></view>
+      <view class="banner-content" bindtap="profile" hover-class="pressed">
+        <view class="kicker">THE TWILIGHT ZONE</view>
+        <view class="welcome">你好，{{user.guildNickname || user.name}}</view>
+      </view>
+    </view>
+    <button class="scan-link" bindtap="scanLogin" hover-class="pressed">
+      <image class="icon" src="/assets/scan.png"/>
+      <view class="grow">扫码登录网站</view>
+      <view class="subtle">TTZ 工作台　›</view>
+    </button>
+    <view class="guild-links">
+      <button data-page="progress" bindtap="openGuildPage"><image src="/assets/progress.png" class="icon"/>团本进度</button>
+      <button data-page="attendance" bindtap="openGuildPage"><image src="/assets/attendance.png" class="icon"/>出勤统计</button>
+      <button data-page="members" bindtap="openGuildPage"><image src="/assets/members.png" class="icon"/>成员列表</button>
+    </view>
+    <view class="row section"><view class="subtitle">近期活动</view><button class="inline" bindtap="all">全部活动　›</button></view>
+    <view wx:if="{{next}}" class="schedule" data-id="{{next.id}}" bindtap="openActivity" hover-class="pressed">
+      <view class="row"><view class="tag">{{next.signup || next.stage}}</view><view class="subtle">{{next.location}}</view></view>
+      <view class="headline">{{next.name}}</view>
+      <view class="subtle">{{next.creator.name}} 发起</view>
+      <view class="muted">{{next.label}} 开始</view>
+      <view class="row summary"><view>集合 {{next.teamUp}}</view><view>{{next.signupCount}} 人报名　›</view></view>
+    </view>
+    <view wx:elif="{{!loading && !error}}" class="empty">近期暂无活动<view class="muted">可以去活动页查看往期记录</view><button class="text-button" bindtap="all">查看活动　›</button></view>
+  </block>
+  <view wx:if="{{loading}}" class="empty muted">正在刷新营地…</view>
+  <view wx:if="{{error}}" class="error" bindtap="load">{{error}} · 点此重试</view>
+</view>

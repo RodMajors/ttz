@@ -1,0 +1,14 @@
+<view class="page enter">
+  <view class="kicker">THE TWILIGHT ZONE</view>
+  <block wx:if="{{member}}">
+    <view class="profile-head row">
+      <image wx:if="{{member.avatar}}" class="portrait" mode="aspectFill" src="{{member.avatar}}"/>
+      <view wx:else class="portrait letter">{{member.initial}}</view>
+      <view class="grow"><view class="headline">{{member.name}}</view><view class="muted">主角色 · {{member.main}}</view></view>
+    </view>
+    <view class="row section"><view class="subtitle">游戏角色</view><view class="subtle">{{heroes.length}} 个角色</view></view>
+    <include src="../../views/characters.wxml"/>
+  </block>
+  <view wx:if="{{loading}}" class="empty muted">正在读取成员资料…</view>
+  <view wx:if="{{error}}" class="error" bindtap="load">{{error}} · 重试</view>
+</view>

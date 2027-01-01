@@ -1,0 +1,5 @@
+.times {display:flex;flex-wrap:wrap;gap:12rpx 30rpx}
+.times label {width:45%;border-top:1rpx solid #30333b;padding:12rpx 0}
+.times input {margin-top:0;font-variant-numeric:tabular-nums}
+.task .right {max-width:55%}
+.task .small {min-height:78rpx}

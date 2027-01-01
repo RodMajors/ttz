@@ -15,7 +15,7 @@
 - `members`、`public`、`warcraft-logs` 的业务 Controller 已将数据库访问、授权查询、事务和序列化委托给 Service。Controller 只保留 HTTP 参数绑定/校验、身份提取和应用服务调用。
 - `health.controller.ts` 是唯一保留直接注入 Prisma 的 Controller：它是数据库连通性探针，不承载业务数据访问或授权决策。
 - `DatabaseModule` 已不再是 `@Global()`；实际依赖 Prisma 的 Nest 模块显式导入该模块，依赖图可以从模块声明中追踪。
-- `common/openapi.ts` 统一提供 Zod→OpenAPI 转换、成功 envelope 和错误 envelope；活动、公告、成员、站点设置、出勤、WCL 与团本/战术接口均有中文摘要和主要输入说明。
+- `common/openapi.ts` 统一提供 Zod→OpenAPI 转换、成功 envelope 和错误 envelope；活动、公告、成员、公开站点、出勤、WCL 与团本/战术接口均有中文摘要和主要输入说明。
 - 架构测试保护“业务 Controller 不依赖 Prisma”边界；OpenAPI 测试检查主要 API 分组的路由摘要、认证和请求/响应模型。
 - 环境变量按 Web、API、Worker、数据库职责拆分；`DATABASE_URL` 只由 `packages/database/.env` 管理，API/Worker 启动时读取该文件。
 

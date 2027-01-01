@@ -1,61 +1,78 @@
-import { apiRequest, clearSession, hasSession } from "../../lib/api";
-import { type CurrentUser, getCurrentUser, uploadAvatar } from "../../lib/auth";
+import { apiRequest } from "../../lib/api";
+import { requireMember, showError } from "../../lib/auth";
+import type { CharacterSummary, GuildGroupList } from "../../lib/contracts";
+import { characters, fetchPlans, fetchSummary, openGuildPage, personalStats } from "../../lib/guild";
 
 Page({
-  data: { loading: true, uploadingAvatar: false, user: null as CurrentUser | null, error: "" },
+  lastRefresh: 0,
+  refreshing: false,
+  data: {
+    loading: true,
+    error: "",
+    user: null as { name: string; avatar: string | null; initial: string } | null,
+    groups: "",
+    heroes: [] as ReturnType<typeof characters>,
+    stats: null as ReturnType<typeof personalStats> | null,
+    statsError: false,
+  },
   onShow() {
     void this.load();
   },
+  async onPullDownRefresh() {
+    this.lastRefresh = 0;
+    try {
+      await this.load();
+    } finally {
+      wx.stopPullDownRefresh();
+    }
+  },
   async load() {
-    if (!hasSession()) {
-      this.setData({ loading: false, user: null });
-      return;
-    }
+    if (this.refreshing) return;
+    this.refreshing = true;
+    this.setData({ loading: !this.data.user, error: "" });
     try {
-      this.setData({ user: await getCurrentUser(), loading: false, error: "" });
-    } catch (error) {
-      this.setData({ loading: false, error: error instanceof Error ? error.message : "加载失败" });
-    }
-  },
-  async save(event: WechatMiniprogram.CustomEvent) {
-    const value = event.detail.value as { name?: string; guildNickname?: string; wxNickname?: string };
-    try {
-      if (!this.data.user?.wxNickname && value.wxNickname?.trim()) {
-        await apiRequest<CurrentUser>("/auth/wechat-profile", {
-          method: "PUT",
-          data: { wxNickname: value.wxNickname.trim() },
-        });
-      }
-      const user = await apiRequest<CurrentUser>("/auth/profile", {
-        method: "PUT",
-        data: { name: value.name || null, guildNickname: value.guildNickname },
+      const user = await requireMember();
+      if (!user) return;
+      this.setData({
+        user: {
+          name: user.guildNickname || user.name,
+          avatar: user.avatar,
+          initial: (user.guildNickname || user.name).slice(0, 1),
+        },
       });
-      this.setData({ user, error: "" });
-      wx.showToast({ title: "资料已保存", icon: "success" });
+      if (Date.now() - this.lastRefresh < 30000 && !this.data.statsError) return;
+      const [groups, heroes] = await Promise.allSettled([
+        apiRequest<GuildGroupList>("/guild-groups"),
+        apiRequest<CharacterSummary[]>("/characters"),
+      ]);
+      this.setData({
+        loading: false,
+        groups:
+          groups.status === "fulfilled"
+            ? groups.value
+                .filter((group) => group.isActive && user.guildGroupIds.includes(group.id))
+                .map((group) => group.name)
+                .join("　·　") || "暂无身份组"
+            : "身份组暂不可用",
+        heroes: heroes.status === "fulfilled" ? characters(heroes.value) : [],
+        error: heroes.status === "rejected" ? "角色列表暂不可用" : "",
+      });
+      try {
+        const plans = await fetchPlans();
+        const summaries = [];
+        for (let index = 0; index < plans.length; index += 3) {
+          summaries.push(...(await Promise.all(plans.slice(index, index + 3).map((plan) => fetchSummary(plan.id)))));
+        }
+        this.setData({ stats: personalStats(summaries, user.id), statsError: false });
+        if (heroes.status === "fulfilled" && groups.status === "fulfilled") this.lastRefresh = Date.now();
+      } catch {
+        this.setData({ statsError: true });
+      }
     } catch (error) {
-      this.setData({ error: error instanceof Error ? error.message : "保存失败" });
-    }
-  },
-  async onChooseAvatar(event: WechatMiniprogram.CustomEvent<{ avatarUrl: string }>) {
-    if (this.data.uploadingAvatar) return;
-    this.setData({ uploadingAvatar: true, error: "" });
-    try {
-      const user = await uploadAvatar(event.detail.avatarUrl);
-      this.setData({ user, error: "" });
-      wx.showToast({ title: "头像已更新", icon: "success" });
-    } catch (error) {
-      this.setData({ error: error instanceof Error ? error.message : "头像上传失败" });
+      this.setData({ error: showError(error, "无法读取资料"), loading: false });
     } finally {
-      this.setData({ uploadingAvatar: false });
+      this.refreshing = false;
     }
   },
-  async logout() {
-    try {
-      await apiRequest<{ loggedOut: boolean }>("/auth/logout", { method: "POST" });
-    } finally {
-      clearSession();
-      this.setData({ user: null });
-      wx.switchTab({ url: "/pages/index/index" });
-    }
-  },
+  openGuildPage,
 });

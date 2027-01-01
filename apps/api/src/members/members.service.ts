@@ -126,7 +126,7 @@ export class MembersService {
    */
   async managementProfile(id: string) {
     const user = await this.prisma.user.findUnique({
-      where: { id: BigInt(id) },
+      where: { id: BigInt(id), isApproved: { in: [0, 1, 2] } },
       select: {
         id: true,
         name: true,
@@ -170,12 +170,27 @@ export class MembersService {
         where,
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
-        orderBy: { createdAt: "asc" },
-        select: { id: true, name: true, wxNickname: true, guildNickname: true, avatar: true, createdAt: true },
+        orderBy: [{ appliedAt: "asc" }, { id: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          wxNickname: true,
+          guildNickname: true,
+          avatar: true,
+          appliedAt: true,
+          createdAt: true,
+        },
       }),
       this.prisma.user.count({ where }),
     ]);
-    return { items: users.map((user) => ({ ...user, id: user.id.toString() })), pagination: { ...query, total } };
+    return {
+      items: users.map(({ createdAt, ...user }) => ({
+        ...user,
+        appliedAt: (user.appliedAt ?? createdAt).toISOString(),
+        id: user.id.toString(),
+      })),
+      pagination: { ...query, total },
+    };
   }
 
   /** 搜索已审核成员的未退役角色。 */
@@ -246,6 +261,9 @@ export class MembersService {
           code: "ADMIN_MEMBERSHIP_PROTECTED",
           message: "仅管理员可以审核管理账号的成员资格",
         });
+      }
+      if (previous.isApproved === 3) {
+        throw new ConflictException({ code: "APPLICATION_REQUIRED", message: "访客尚未提交入会申请" });
       }
       const revokingMembership = !input.approved && previous.isApproved === 1;
       const result = await transaction.user

@@ -211,7 +211,13 @@ export class ActivitiesService {
           include: activitySignupInclude,
           orderBy: [{ groupNo: "asc" }, { orderIndex: "asc" }],
         },
-        activity_raid_ext: { include: { raids: true } },
+        activity_raid_ext: {
+          include: {
+            raids: {
+              include: { season: { select: { name: true, expansion: { select: { name: true, nameEn: true } } } } },
+            },
+          },
+        },
         activity_mythic_plus_ext: { include: { dungeons: true } },
         teamLayout: { include: activityTeamLayoutInclude },
         raidTargets: {
@@ -335,6 +341,9 @@ export class ActivitiesService {
             raidName: activity.activity_raid_ext.raids.name,
             raidIcon: assetUrl(activity.activity_raid_ext.raids.icon),
             raidBackground: assetUrl(activity.activity_raid_ext.raids.background),
+            expansionName: activity.activity_raid_ext.raids.season.expansion.name,
+            expansionNameEn: activity.activity_raid_ext.raids.season.expansion.nameEn,
+            seasonName: activity.activity_raid_ext.raids.season.name,
             difficulty:
               activity.activity_raid_ext.difficulty === 3
                 ? "MYTHIC"
@@ -885,11 +894,13 @@ export class ActivitiesService {
       }
       if (!canApplySignupDecision(signupIntent, signupStatus, input.action)) {
         const message =
-          input.action === "CONFIRM"
-            ? "仅待确认或替补报名可以确认"
-            : input.action === "SET_SUBSTITUTE"
-              ? "仅待确认或已确认报名可以调整为替补"
-              : "当前报名无需撤销确认";
+          input.action === "REJECT"
+            ? "仅待确认或替补报名可以拒绝"
+            : input.action === "CONFIRM"
+              ? "仅待确认或替补报名可以确认"
+              : input.action === "SET_SUBSTITUTE"
+                ? "仅待确认或已确认报名可以调整为替补"
+                : "当前报名无需撤销确认";
         throw new ConflictException({ code: "SIGNUP_ACTION_INVALID", message });
       }
       const nextStatus = signupStatusToCode[signupStatusAfterDecision(signupIntent, input.action)];
@@ -910,12 +921,9 @@ export class ActivitiesService {
         data: {
           signupId: signup.id,
           actorId: user.id,
-          action:
-            input.action === "CONFIRM"
-              ? "CONFIRMED"
-              : input.action === "SET_SUBSTITUTE"
-                ? "SET_SUBSTITUTE"
-                : "REOPENED",
+          action: { CONFIRM: "CONFIRMED", SET_SUBSTITUTE: "SET_SUBSTITUTE", REOPEN: "REOPENED", REJECT: "UPDATED" }[
+            input.action
+          ],
           fromIntent: signup.signupIntent,
           toIntent: signup.signupIntent,
           fromStatus: signup.status,
@@ -936,7 +944,7 @@ export class ActivitiesService {
    *
    * @param activityId 活动主键。
    * @param signupId 报名记录主键。
-   * @param viewer 当前查看成员；请假原因仅本人/负责人/管理员可见。
+   * @param viewer 当前查看成员；请假和拒绝原因仅本人/负责人/管理员可见。
    * @returns 按时间正序排列的报名操作及操作者资料。
    * @throws NotFoundException 报名记录不属于该活动或不存在。
    */
@@ -946,7 +954,7 @@ export class ActivitiesService {
       select: { id: true, userId: true, activity: { select: { creator: true } } },
     });
     if (!signup) throw new NotFoundException({ code: "SIGNUP_NOT_FOUND", message: "报名记录不存在" });
-    const canViewLeaveReason =
+    const canViewPrivateReason =
       signup.userId === viewer.id || signup.activity.creator === viewer.id || viewer.privilege >= 1;
 
     const events = await this.prisma.activitySignupEvent.findMany({
@@ -971,7 +979,11 @@ export class ActivitiesService {
         toIntent: signupCodeToIntent[event.toIntent] ?? "SIGNUP",
         fromStatus: event.fromStatus === null ? null : (signupCodeToStatus[event.fromStatus] ?? "PENDING"),
         toStatus: signupCodeToStatus[event.toStatus] ?? "PENDING",
-        reason: canViewLeaveReason || event.toIntent !== signupIntentToCode.LEAVE ? event.reason : null,
+        reason:
+          canViewPrivateReason ||
+          (event.toIntent !== signupIntentToCode.LEAVE && event.toStatus !== signupStatusToCode.REJECTED)
+            ? event.reason
+            : null,
         createdAt: event.createdAt.toISOString(),
       })),
     );
@@ -1591,7 +1603,8 @@ function serializeSignup(signup: ActivitySignupForSerialization, canManage: bool
     status: signupCodeToStatus[signup.status] ?? "PENDING",
     note: signup.note,
     officerNote: canManage ? signup.officerNote : undefined,
-    decisionReason: canManage ? signup.decisionReason : undefined,
+    decisionReason:
+      canManage || (isOwner && signup.status === signupStatusToCode.REJECTED) ? signup.decisionReason : undefined,
     signedUpAt: signup.signedUpAt.toISOString(),
     choices: signup.choices.map((choice) => ({
       character: serializeCharacter(choice.character),

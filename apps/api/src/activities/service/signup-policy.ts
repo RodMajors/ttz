@@ -16,13 +16,14 @@ export function canApplySignupDecision(
   action: SignupDecisionAction,
 ): boolean {
   if (intent === "LEAVE" || status === "LEAVE" || status === "CANCELLED" || status === "REJECTED") return false;
-  if (action === "CONFIRM") return status === "PENDING" || status === "BENCH";
+  if (action === "CONFIRM" || action === "REJECT") return status === "PENDING" || status === "BENCH";
   if (action === "SET_SUBSTITUTE") return status === "PENDING" || status === "CONFIRMED";
   return status === "CONFIRMED" || (status === "BENCH" && intent === "SIGNUP");
 }
 
 /** 返回团长动作后的状态；撤销确认恢复成员最初的报名意图。 */
 export function signupStatusAfterDecision(intent: SignupIntent, action: SignupDecisionAction): SignupStatus {
+  if (action === "REJECT") return "REJECTED";
   if (action === "CONFIRM") return "CONFIRMED";
   if (action === "SET_SUBSTITUTE") return "BENCH";
   return initialSignupStatus(intent);

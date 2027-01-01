@@ -123,37 +123,59 @@ describe("AuthService QR session state machine", () => {
     vi.unstubAllEnvs();
   });
 
-  it("returns a rejected profile to pending review when the member updates it", async () => {
-    const update = vi.fn().mockResolvedValue({
-      id: 7n,
-      name: "Updated",
-      guildNickname: "TTZ Updated",
-      wxNickname: "WeChat Updated",
-      privilege: 0,
-      isApproved: 0,
-      rejectReason: null,
-      status: 1,
-    });
+  it.each([3, 2])("keeps the membership state %i on profile edits", async (state) => {
+    const update = vi
+      .fn()
+      .mockResolvedValue({ ...member(), isApproved: state, rejectReason: state === 2 ? "请核对" : null });
     const service = createService({ user: { update } });
-
+    const profile = { name: "Updated", guildNickname: "TTZ Updated" };
     const result = await service.updateProfile(
-      { ...member(), approvalStatus: "REJECTED", rejectReason: "资料不完整" },
-      { name: "Updated", guildNickname: "TTZ Updated" },
+      { ...member(), approvalStatus: state === 2 ? "REJECTED" : "GUEST" },
+      profile,
     );
+    expect(update).toHaveBeenCalledWith({ include: activeMemberships, where: { id: 7n }, data: profile });
+    expect(result.approvalStatus).toBe(state === 2 ? "REJECTED" : "GUEST");
+  });
 
+  it("submits only an active guest or rejected account for review", async () => {
+    const update = vi.fn().mockResolvedValue({ ...member(), isApproved: 0 });
+    const service = createService({ user: { update } });
+    const input = { name: null, guildNickname: "暮色" };
+    const result = await service.applyForMembership({ ...member(), approvalStatus: "GUEST", isApproved: false }, input);
     expect(update).toHaveBeenCalledWith({
       include: activeMemberships,
-      where: { id: 7n },
+      where: { id: 7n, status: 1, isApproved: { in: [2, 3] } },
       data: {
-        name: "Updated",
-        guildNickname: "TTZ Updated",
+        ...input,
         isApproved: 0,
+        appliedAt: expect.any(Date),
         rejectReason: null,
         reviewedBy: null,
         reviewedAt: null,
       },
     });
-    expect(result).toMatchObject({ approvalStatus: "PENDING", rejectReason: null });
+    expect(result).toMatchObject({ approvalStatus: "PENDING", isApproved: false });
+    update.mockRejectedValueOnce({ code: "P2025" });
+    await expect(service.applyForMembership(member(), input)).rejects.toMatchObject({
+      response: { code: "APPLICATION_UNAVAILABLE" },
+    });
+  });
+
+  it("creates a guest on first WeChat login and leaves existing approval untouched", async () => {
+    const upsert = vi.fn().mockResolvedValue({ ...member(), isApproved: 3, guildNickname: null });
+    const service = createService({ user: { upsert }, authSession: { create: vi.fn().mockResolvedValue({ id: 1n }) } });
+    vi.stubEnv("WECHAT_APP_ID", "test");
+    vi.stubEnv("WECHAT_APP_SECRET", "test");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ openid: "sample" })));
+    try {
+      const result = await service.loginWithWechat({ code: "sample" });
+      expect(result.user).toMatchObject({ approvalStatus: "GUEST", isApproved: false });
+      expect(upsert.mock.calls[0][0].create.isApproved).toBe(3);
+      expect(upsert.mock.calls[0][0].update).not.toHaveProperty("isApproved");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("fills a missing WeChat name once", async () => {

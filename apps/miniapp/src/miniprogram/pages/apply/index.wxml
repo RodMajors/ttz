@@ -1,0 +1,24 @@
+<view class="page enter">
+  <view class="kicker">THE TWILIGHT ZONE</view>
+  <view class="title">核对公会身份</view>
+  <view class="muted">请使用 TTZ 微信群里的昵称，方便 HR 找到你。</view>
+  <view class="muted" wx:if="{{loading}}">正在读取资料…</view>
+  <view wx:elif="{{user}}">
+    <view class="fields">
+      <label>TTZ 群昵称<input name="guildNickname" maxlength="255" placeholder="填写群昵称" value="{{guildNickname}}" bindinput="nicknameChanged" /></label>
+      <label>站内显示名 · 可选<input name="name" maxlength="255" placeholder="希望队友怎么称呼你" value="{{displayName}}" bindinput="nameChanged" /></label>
+      <label wx:if="{{!user.wxNickname}}">微信昵称 · 可选<input type="nickname" maxlength="255" placeholder="方便 HR 识别" value="{{wxNickname}}" bindinput="wechatNameChanged" bindblur="wechatNameChanged" /></label>
+      <view class="row line" wx:if="{{!user.avatar}}">
+        <text class="subtle">微信头像 · 可选</text>
+        <button class="inline" disabled="{{busy}}" open-type="chooseAvatar" bindchooseavatar="chooseAvatar">
+          <image wx:if="{{avatarPath}}" class="icon" src="{{avatarPath}}" mode="aspectFill" />{{avatarPath ? '　重新选择' : '选择头像　›'}}
+        </button>
+      </view>
+    </view>
+    <view class="muted" wx:if="{{!user.wxNickname || !user.avatar}}">微信昵称和头像保存后不能修改。</view>
+    <view class="warning" wx:if="{{user.rejectReason}}">上次审核意见 · {{user.rejectReason}}</view>
+    <button wx:if="{{user.approvalStatus !== 'PENDING'}}" class="primary" bindtap="save" data-action="apply" disabled="{{busy}}" loading="{{busy}}">{{user.approvalStatus === 'REJECTED' ? '重新提交申请' : '提交入会申请'}}</button>
+    <button class="{{user.approvalStatus === 'PENDING' ? 'primary' : 'text-button'}}" bindtap="save" data-action="save" disabled="{{busy}}">{{user.approvalStatus === 'PENDING' ? '更新申请资料' : '仅保存资料'}}</button>
+  </view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+</view>

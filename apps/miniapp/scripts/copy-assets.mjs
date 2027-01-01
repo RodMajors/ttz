@@ -2,6 +2,8 @@ import { cp, mkdir, readdir, writeFile } from "node:fs/promises";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import sharp from "sharp";
+
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const sourceRoot = resolve(appRoot, "src/miniprogram");
 const outputRoot = resolve(appRoot, "miniprogram");
@@ -17,7 +19,7 @@ async function copyStaticFiles(directory) {
     const destination = join(outputRoot, relative(sourceRoot, source));
     if (entry.isDirectory()) {
       await copyStaticFiles(source);
-    } else if ([".json", ".wxml", ".wxss"].includes(extname(entry.name))) {
+    } else if ([".json", ".wxml", ".wxss", ".png"].includes(extname(entry.name))) {
       await mkdir(dirname(destination), { recursive: true });
       await cp(source, destination);
     }
@@ -25,9 +27,27 @@ async function copyStaticFiles(directory) {
 }
 
 await copyStaticFiles(sourceRoot);
+const landscapeRoot = resolve(appRoot, "../web/public/twilight");
+const assets = join(outputRoot, "assets");
+await Promise.all([
+  sharp(join(landscapeRoot, "firmament.webp")).resize(1536).jpeg({ quality: 90 }).toFile(join(assets, "firmament.jpg")),
+  sharp(join(landscapeRoot, "aurora.webp")).resize(1024).jpeg({ quality: 88 }).toFile(join(assets, "aurora.jpg")),
+  sharp(join(landscapeRoot, "eclipse.webp"))
+    .resize(900)
+    .png({ palette: true, quality: 97 })
+    .toFile(join(assets, "eclipse.png")),
+  sharp(join(landscapeRoot, "ridges.webp"))
+    .resize(1280)
+    .png({ palette: true, quality: 95 })
+    .toFile(join(assets, "ridges.png")),
+]);
+for (const role of ["tank", "healer", "dps-melee", "dps-ranged"]) {
+  await cp(resolve(appRoot, "../web/media/roles", `${role}.png`), join(assets, `${role}.png`));
+}
 const localDevAuthEnabled = process.argv.includes("--local-dev-auth");
+const apiBaseUrl = process.env.MINIAPP_API_BASE_URL || "http://localhost:3001/api";
 await writeFile(
   join(outputRoot, "config.js"),
-  `export const API_BASE_URL = \"http://localhost:3001/api\";\nexport const LOCAL_DEV_AUTH_ENABLED = ${localDevAuthEnabled};\n`,
+  `"use strict";\nexports.API_BASE_URL = ${JSON.stringify(apiBaseUrl.replace(/\/+$/, ""))};\nexports.LOCAL_DEV_AUTH_ENABLED = ${localDevAuthEnabled};\n`,
 );
-console.log("Copied Mini Program JSON/WXML/WXSS assets to miniprogram/.");
+console.log("Copied Mini Program pages and TTZ landscape layers to miniprogram/.");

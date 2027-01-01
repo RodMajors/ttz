@@ -1,3 +1,5 @@
+import type { ApprovalStatus } from "@ttz/contracts";
+
 export interface AuthUser {
   id: bigint;
   name: string;
@@ -7,7 +9,7 @@ export interface AuthUser {
   privilege: 0 | 1 | 2;
   guildGroupIds?: string[];
   isApproved: boolean;
-  approvalStatus?: "PENDING" | "APPROVED" | "REJECTED";
+  approvalStatus?: ApprovalStatus;
   rejectReason?: string | null;
   profileComplete: boolean;
   status: number;

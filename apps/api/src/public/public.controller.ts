@@ -8,33 +8,25 @@ import {
   Param,
   Patch,
   Post,
-  Put,
   UploadedFile,
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import {
-  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
   ApiConsumes,
   ApiCookieAuth,
   ApiForbiddenResponse,
   ApiOperation,
-  ApiParam,
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import {
-  guildProfileSchema,
   idSchema,
   publicGuildRosterSchema,
   publicProgressSchema,
-  publicSiteSettingSchema,
   publicToolDirectorySchema,
-  recruitmentSettingSchema,
-  siteSettingKeySchema,
-  siteSettingValueSchema,
   toolCategoryInputSchema,
   toolDirectoryAdminSchema,
   toolDirectoryDeleteResultSchema,
@@ -62,20 +54,6 @@ export class PublicController {
     return this.service.roster();
   }
 
-  @Get("guild")
-  @ApiOperation({ summary: "获取公会公开资料" })
-  @apiSuccessResponse(200, toOpenApiSchema(guildProfileSchema), "公会资料")
-  guild() {
-    return this.service.getSetting("guild_profile");
-  }
-
-  @Get("recruitment")
-  @ApiOperation({ summary: "获取招募信息" })
-  @apiSuccessResponse(200, toOpenApiSchema(recruitmentSettingSchema), "招募信息")
-  recruitment() {
-    return this.service.getSetting("recruitment");
-  }
-
   @Get("tools")
   @ApiOperation({ summary: "获取公开工具分类与链接" })
   @apiSuccessResponse(200, toOpenApiSchema(publicToolDirectorySchema), "公开工具目录")
@@ -88,40 +66,6 @@ export class PublicController {
   @apiSuccessResponse(200, toOpenApiSchema(publicProgressSchema), "最近公开进度报告")
   progress() {
     return this.service.getPublicProgress();
-  }
-}
-
-@Controller("site-settings")
-@ApiTags("站点设置管理")
-@ApiBearerAuth("sessionBearer")
-@ApiCookieAuth("sessionCookie")
-@ApiBadRequestResponse({ schema: API_ERROR_ENVELOPE, description: "设置键或配置内容无效" })
-@ApiUnauthorizedResponse({ schema: API_ERROR_ENVELOPE, description: "会话不存在、过期或已撤销" })
-@ApiForbiddenResponse({ schema: API_ERROR_ENVELOPE, description: "需要管理员权限" })
-export class SiteSettingsController {
-  constructor(@Inject(PublicService) private readonly service: PublicService) {}
-
-  @Get(":key")
-  @MinPrivilege(1)
-  @ApiOperation({ summary: "读取站点配置" })
-  @ApiParam({ name: "key", enum: ["guild_profile", "recruitment"] })
-  @apiSuccessResponse(200, toOpenApiSchema(publicSiteSettingSchema), "配置值结构由 key 决定")
-  get(@Param("key", new ZodValidationPipe(siteSettingKeySchema)) key: string) {
-    return this.service.getSetting(key);
-  }
-
-  @Put(":key")
-  @MinPrivilege(1)
-  @ApiOperation({ summary: "更新站点配置", description: "按配置键选择对应 schema 校验并保存结构化配置。" })
-  @ApiParam({ name: "key", enum: ["guild_profile", "recruitment"] })
-  @ApiBody({ schema: toOpenApiSchema(publicSiteSettingSchema, "input") })
-  @apiSuccessResponse(200, toOpenApiSchema(publicSiteSettingSchema), "已保存的站点配置")
-  put(
-    @CurrentUser() user: AuthUser,
-    @Param("key", new ZodValidationPipe(siteSettingKeySchema)) key: string,
-    @Body(new ZodValidationPipe(siteSettingValueSchema)) body: Record<string, unknown>,
-  ) {
-    return this.service.updateSetting(user, key, body);
   }
 }
 

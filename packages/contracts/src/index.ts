@@ -28,6 +28,8 @@ export type WechatProfileInput = z.infer<typeof wechatProfileSchema>;
 
 export const refreshTokenSchema = z.object({ refreshToken: z.string().trim().min(32).max(256) });
 export const qrSessionProofSchema = z.object({ nonce: z.string().trim().min(32).max(256) });
+export const approvalStatuses = ["PENDING", "APPROVED", "REJECTED", "GUEST"] as const;
+export type ApprovalStatus = (typeof approvalStatuses)[number];
 export const authUserSchema = z.object({
   id: idSchema,
   name: z.string(),
@@ -37,7 +39,7 @@ export const authUserSchema = z.object({
   privilege: privilegeSchema,
   guildGroupIds: z.array(idSchema).default([]),
   isApproved: z.boolean(),
-  approvalStatus: z.enum(["PENDING", "APPROVED", "REJECTED"]),
+  approvalStatus: z.enum(approvalStatuses),
   rejectReason: z.string().nullable(),
   profileComplete: z.boolean(),
   status: z.number().int(),
@@ -630,6 +632,9 @@ export const raidActivityDetailSchema = z.object({
   raidName: z.string(),
   raidIcon: z.string().url().nullable(),
   raidBackground: z.string().url().nullable(),
+  expansionName: z.string(),
+  expansionNameEn: z.string().nullable(),
+  seasonName: z.string(),
   difficulty: z.enum(["HEROIC", "MYTHIC", "UNSPECIFIED"]),
   mode: z.enum(["PROGRESSION", "FARM"]),
   targets: z.array(
@@ -791,6 +796,8 @@ export const memberListSchema = z.object({
   ),
   pagination: z.object({ page: z.number(), pageSize: z.number(), total: z.number() }),
 });
+export type MemberDirectory = z.infer<typeof memberListSchema>;
+export type GuildGroupList = z.infer<typeof guildGroupListSchema>;
 export const pendingMemberListSchema = z.object({
   items: z.array(
     z.object({
@@ -799,7 +806,7 @@ export const pendingMemberListSchema = z.object({
       wxNickname: z.string().nullable(),
       guildNickname: z.string().nullable(),
       avatar: z.string().nullable(),
-      createdAt: isoDateTimeSchema,
+      appliedAt: isoDateTimeSchema,
     }),
   ),
   pagination: z.object({ page: z.number(), pageSize: z.number(), total: z.number() }),
@@ -853,7 +860,7 @@ export const signupSchema = z
 export type SignupInput = z.infer<typeof signupSchema>;
 
 export const signupDecisionSchema = z.object({
-  action: z.enum(["CONFIRM", "SET_SUBSTITUTE", "REOPEN"]),
+  action: z.enum(["CONFIRM", "SET_SUBSTITUTE", "REOPEN", "REJECT"]),
   reason: z.string().trim().max(255).nullable().optional(),
   groupNo: z.number().int().min(1).max(8).nullable().optional(),
   orderIndex: z.number().int().min(0).max(100).default(0),
@@ -1140,34 +1147,6 @@ export const applyWclActivityAttendanceSchema = z.object({
 export type ApplyWclActivityAttendanceInput = z.infer<typeof applyWclActivityAttendanceSchema>;
 export const applyWclActivityAttendanceResultSchema = z.object({ applied: z.number().int().nonnegative() });
 
-export const siteSettingKeySchema = z.enum(["guild_profile", "recruitment"]);
-export const siteSettingSchema = z.object({ key: siteSettingKeySchema, value: z.record(z.string(), z.unknown()) });
-export const siteSettingValueSchema = z.record(z.string(), z.unknown());
-
-export const guildProfileSchema = z
-  .object({
-    name: z.string().default("The Twilight Zone"),
-    tagline: z.string().default("用有限的时间，打出值得记住的开荒。"),
-    description: z.string().default("伊森利恩部落公会，重视效率、体验与长期稳定。"),
-    realm: z.string().default("伊森利恩"),
-    faction: z.string().default("部落"),
-    schedule: z.array(z.string()).default([]),
-    highlights: z.array(z.string()).default([]),
-  })
-  .passthrough();
-export const recruitmentSettingSchema = z
-  .object({
-    title: z.string().default("加入 TTZ"),
-    description: z.string().default("欢迎稳定、友善并愿意共同进步的玩家。"),
-    needs: z
-      .array(z.object({ role: z.string(), priority: z.string().optional(), description: z.string().optional() }))
-      .default([]),
-    requirements: z.array(z.string()).default([]),
-    ngaUrl: z.string().url().nullable().optional(),
-  })
-  .passthrough();
-export const toolLinkSchema = z.object({ name: z.string(), url: z.string().url(), description: z.string().optional() });
-export const toolLinksSettingSchema = z.object({ links: z.array(toolLinkSchema).default([]) }).passthrough();
 export const toolDirectoryLinkSchema = z.object({
   id: idSchema,
   categoryId: idSchema,
@@ -1211,7 +1190,6 @@ export const toolLinkIconUploadSchema = z.object({
 export const toolIconSourceSchema = z.object({ url: z.string().url().max(2048) });
 export const toolDirectoryIdResultSchema = z.object({ id: idSchema });
 export const toolDirectoryDeleteResultSchema = z.object({ deleted: z.literal(true) });
-export const publicSiteSettingSchema = z.union([guildProfileSchema, recruitmentSettingSchema]);
 export const wclGuildProgressSettingSchema = z.object({
   guildId: z.number().int().positive(),
   guildName: z.string().trim().min(1).max(128),
@@ -1676,6 +1654,7 @@ export const activityTacticTargetSchema = z.object({
   note: activityBossNoteSchema,
 });
 export const activityTacticTargetListSchema = z.array(activityTacticTargetSchema);
+export type ActivityTacticTarget = z.infer<typeof activityTacticTargetSchema>;
 export const activityBossNoteDraftDeleteResultSchema = z.object({ deleted: z.boolean() });
 export const activityBossNoteDraftDeleteSchema = z.object({ draftRevision: z.number().int().positive() });
 export type ActivityBossNoteDraftDeleteInput = z.infer<typeof activityBossNoteDraftDeleteSchema>;

@@ -21,10 +21,14 @@ export function MemberStatus() {
     queryFn: ({ signal }) => apiRequest("/auth/me", authUserSchema, { signal }),
     retry: false,
     refetchOnWindowFocus: true,
+    refetchInterval: (query) => (query.state.data?.approvalStatus === "PENDING" ? 30_000 : false),
   });
   const profile = useMutation({
-    mutationFn: (body: MemberProfileInput) =>
-      apiRequest("/auth/profile", authUserSchema, { method: "PATCH", body: JSON.stringify(body) }),
+    mutationFn: ({ body, apply }: { body: MemberProfileInput; apply: boolean }) =>
+      apiRequest(apply ? "/auth/membership-application" : "/auth/profile", authUserSchema, {
+        method: apply ? "POST" : "PATCH",
+        body: JSON.stringify(body),
+      }),
     onSuccess: (user) => client.setQueryData(["auth", "me"], user),
   });
   const logout = useMutation({
@@ -70,17 +74,19 @@ export function MemberStatus() {
       setInvalid(true);
       return;
     }
-    profile.mutate(parsed.data);
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    profile.mutate({ body: parsed.data, apply: submitter?.getAttribute("value") === "apply" });
   }
 
   const rejected = user.approvalStatus === "REJECTED";
   const pending = profile.isPending || logout.isPending;
-  const title = rejected ? "成员申请未通过" : user.profileComplete ? "等待审核" : "完善成员资料";
-  const description = rejected
-    ? user.rejectReason || "请核对资料后重新提交。"
-    : user.profileComplete
-      ? "管理员审核通过后即可进入工作台，审核前仍可修改资料。"
-      : "请填写你在 TTZ 微信群中的昵称，方便管理员核对身份。";
+  const guest = user.approvalStatus === "GUEST";
+  const title = guest ? "申请加入 TTZ" : rejected ? "成员申请未通过" : "等待审核";
+  const description = guest
+    ? "你目前是访客。请填写 TTZ 微信群昵称并提交申请，方便 HR 核对身份。"
+    : rejected
+      ? user.rejectReason || "请核对资料后重新提交。"
+      : "申请已送达 HR，审核通过后即可进入工作台。";
 
   return (
     <MemberStage label="Guild Member" title={title}>
@@ -128,11 +134,27 @@ export function MemberStatus() {
               退出登录
             </Button>
             <Button type="submit" variant="link" disabled={pending}>
-              {profile.isPending && <Spinner data-icon="inline-start" />}
-              <span aria-live="polite">{profile.isSuccess ? "已保存" : rejected ? "重新提交" : "保存资料"}</span>
-              {profile.isSuccess ? <Check data-icon="inline-end" /> : <ArrowRight data-icon="inline-end" />}
+              {profile.isPending && !profile.variables.apply && <Spinner data-icon="inline-start" />}
+              <span aria-live="polite">
+                {profile.isSuccess && !profile.variables.apply
+                  ? "资料已保存"
+                  : guest || rejected
+                    ? "仅保存资料"
+                    : "更新申请资料"}
+              </span>
+              {profile.isSuccess && !profile.variables.apply ? (
+                <Check data-icon="inline-end" />
+              ) : (
+                <ArrowRight data-icon="inline-end" />
+              )}
             </Button>
           </div>
+          {guest || rejected ? (
+            <Button type="submit" name="action" value="apply" disabled={pending}>
+              {profile.isPending && profile.variables?.apply ? <Spinner data-icon="inline-start" /> : null}
+              {rejected ? "重新提交申请" : "提交入会申请"}
+            </Button>
+          ) : null}
         </FieldGroup>
       </form>
     </MemberStage>

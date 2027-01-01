@@ -190,7 +190,7 @@ describe("MembersService guild group membership history", () => {
     });
     expect(findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 9n },
+        where: { id: 9n, isApproved: { in: [0, 1, 2] } },
         select: expect.objectContaining({ isApproved: true }),
       }),
     );
@@ -239,6 +239,16 @@ describe("MembersService guild group membership history", () => {
     }
     expect(transaction.user.update).not.toHaveBeenCalled();
     expect(transaction.memberManagementEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("does not review a guest who has not applied", async () => {
+    const transaction = { user: { findUnique: vi.fn().mockResolvedValue({ isApproved: 3, privilege: 0 }) } };
+    const service = new MembersService({
+      $transaction: vi.fn((callback) => callback(transaction)),
+    } as unknown as PrismaService);
+    await expect(service.approve("9", { id: 2n, privilege: 1 }, { approved: true })).rejects.toMatchObject({
+      response: { code: "APPLICATION_REQUIRED" },
+    });
   });
 
   it("reports a concurrent change without appending a second decision", async () => {

@@ -1,0 +1,27 @@
+<view class="page enter">
+  <view class="muted empty" wx:if="{{loading}}">正在读取团本进度…</view>
+  <view class="error" wx:elif="{{error}}" bindtap="load">{{error}} · 重试</view>
+  <view class="muted empty" wx:elif="{{!plans.length}}">暂无团本计划</view>
+  <block wx:else>
+    <camp-picker title="切换计划" range="{{plans}}" range-key="name" value="{{index}}" bindchange="choose">
+      <view class="row plan-picker"><view class="grow">{{plans[index].name}}</view><view class="tag">切换计划 ﹀</view></view>
+    </camp-picker>
+    <view class="raid-art">
+      <image class="cover" wx:if="{{!plans[index].art}}" src="/assets/firmament.jpg" mode="aspectFill"/>
+      <image class="cover" wx:else binderror="coverError" src="{{plans[index].art}}" mode="aspectFill"/>
+      <view class="art-fade"></view>
+      <view class="art-copy">
+        <view class="subtle">{{plans[index].difficulty}}　·　{{plans[index].season}}</view>
+        <view class="title">{{plans[index].raid}}</view>
+        <view>已击杀 {{plans[index].defeated}} / {{plans[index].total}}</view>
+      </view>
+    </view>
+    <view class="track"><view style="width:{{plans[index].percent}}%"></view></view>
+    <view class="row section"><view class="subtitle">首领进度</view><button class="inline" bindtap="attendance">查看出勤　›</button></view>
+    <view class="row directory-row" wx:for="{{plans[index].bosses}}" wx:for-index="rank" wx:key="id">
+      <view class="square">{{rank + 1}}<image wx:if="{{item.icon}}" src="{{item.icon}}" mode="aspectFill"/></view>
+      <view class="grow"><view class="person-name">{{item.name}}</view><view class="subtle">{{item.detail}}</view></view>
+      <view class="right"><view class="{{item.done ? 'tag' : 'subtle'}}">{{item.label}}</view><view class="subtle">{{item.attempts}} 次尝试</view></view>
+    </view>
+  </block>
+</view>

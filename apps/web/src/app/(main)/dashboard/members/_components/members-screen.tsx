@@ -311,9 +311,9 @@ function PendingMembers({
     { accessorKey: "guildNickname", header: "TTZ 群昵称", cell: ({ row }) => row.original.guildNickname ?? "—" },
     { accessorKey: "wxNickname", header: "微信名", cell: ({ row }) => row.original.wxNickname ?? "—" },
     {
-      accessorKey: "createdAt",
+      accessorKey: "appliedAt",
       header: "申请时间",
-      cell: ({ row }) => formatTtzDateTime(row.original.createdAt, "yyyy/MM/dd HH:mm"),
+      cell: ({ row }) => formatTtzDateTime(row.original.appliedAt, "yyyy/MM/dd HH:mm"),
     },
     {
       id: "actions",

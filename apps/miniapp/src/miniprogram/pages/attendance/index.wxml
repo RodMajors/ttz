@@ -1,0 +1,32 @@
+<view class="page enter">
+  <camp-picker title="切换计划" wx:if="{{plans.length}}" range="{{plans}}" range-key="name" value="{{index}}" bindchange="choose" disabled="{{loading}}">
+    <view class="row plan-picker"><view class="grow">{{plans[index].name}}</view><view class="tag">切换计划 ﹀</view></view>
+  </camp-picker>
+  <view class="empty muted" wx:if="{{loading}}">正在统计出勤…</view>
+  <view class="error" wx:elif="{{error}}" bindtap="retry">{{error}} · 重试</view>
+  <block wx:elif="{{summary}}">
+    <view class="metrics">
+      <view><view class="metric">{{summary.stats.attendanceRate}}</view>WCL 出勤率<view>{{summary.stats.attended}} / {{summary.stats.expected}} 场</view></view>
+      <view><view class="metric">{{summary.stats.signupRate}}</view>报名率<view>{{summary.stats.signed}} / {{summary.stats.eligible}} 场</view></view>
+      <view><view class="metric">{{summary.stats.bench}}</view>替补次数</view>
+    </view>
+    <view class="segments">
+      <button wx:for="{{tabs}}" wx:key="*this" class="choice {{tab === index ? 'selected' : ''}}" data-index="{{index}}" bindtap="select">{{item}}</button>
+    </view>
+    <block wx:if="{{tab === 0}}">
+      <view class="row line" wx:for="{{summary.history}}" wx:key="id">{{item.label}}<view class="tag">{{item.status}}</view></view>
+      <view class="muted empty" wx:if="{{!summary.history.length}}">该计划暂无你的 WCL 出勤记录</view>
+    </block>
+    <block wx:elif="{{tab === 1}}">
+      <view class="row directory-row" wx:for="{{summary.activities}}" wx:key="id"><view class="grow">{{item.label}}<view class="subtle">{{item.date}}</view></view><view class="tag">{{item.status}}</view></view>
+      <view class="muted empty" wx:if="{{!summary.activities.length}}">该计划暂无你的报名记录</view>
+    </block>
+    <block wx:else>
+      <view class="row directory-row" wx:for="{{summary.members}}" wx:key="id" data-id="{{item.id}}" bindtap="memberTap">
+        <view class="grow">{{item.name}}<view class="subtle">出席 {{item.attended}} / {{item.expected}} 场 · 替补 {{item.bench}} 场</view></view><view class="tag">{{item.rate}}　›</view>
+      </view>
+      <view class="muted empty" wx:if="{{!summary.members.length}}">暂无团队出勤记录</view>
+    </block>
+  </block>
+  <view class="empty muted" wx:else>暂无团本计划</view>
+</view>

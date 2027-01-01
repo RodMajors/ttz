@@ -1,11 +1,22 @@
-<view class="page">
-  <view class="activity-row"><view class="title">活动</view><button class="compact-button" bindtap="createActivity">创建活动</button></view>
-  <view class="card" wx:if="{{loading}}"><view class="muted">正在加载活动…</view></view>
-  <view class="card" wx:elif="{{error}}"><view class="error">{{error}}</view><button class="secondary-button" bindtap="load">重试</button></view>
-  <view class="card" wx:elif="{{activities.length === 0}}"><view class="section-title">暂无活动</view><view class="muted">发布活动后会显示在这里。</view></view>
-  <view class="activity-card" wx:for="{{activities}}" wx:key="id" data-id="{{item.id}}" bindtap="openActivity">
-    <view class="activity-row"><view class="section-title">{{item.name}}</view><view class="status-pill">{{item.statusLabel}}</view></view>
-    <view class="muted">{{item.beginAtLabel}} · {{item.creator.name}}</view>
-    <view class="muted">{{item.confirmedCount}} 人已确认 / {{item.signupCount}} 人报名</view>
-  </view>
+<view class="page enter">
+  <block wx:if="{{allowed}}">
+    <view class="row"><view class="title">活动日程</view><button class="small" bindtap="create">＋ 创建</button></view>
+    <view class="segments">
+      <button wx:for="{{filters}}" wx:key="*this" class="choice {{filter === index ? 'selected' : ''}}" data-index="{{index}}" bindtap="select">{{item}}</button>
+    </view>
+    <view class="hint" wx:if="{{rows.length}}">长按活动，查看创建人或复制活动信息</view>
+    <view class="event row" wx:for="{{rows}}" wx:key="id" data-id="{{item.id}}" bindtap="openActivity" bindlongpress="moreActions" hover-class="pressed">
+      <view class="date"><view class="subtle">{{item.month}}月</view><view class="number">{{item.day}}</view><view class="subtle">{{item.weekday}}</view></view>
+      <view class="grow">
+        <view class="subtle location"><image wx:if="{{item.icon}}" class="raid-icon" mode="aspectFill" src="{{item.icon}}"/>{{item.time}}　·　{{item.location}}</view>
+        <view class="event-name">{{item.name}}</view>
+        <view class="row"><view class="subtle grow">{{item.creator.name}} 发起 · {{item.signupCount}} 人报名</view><view class="tag">{{item.signup || item.stage}}　›</view></view>
+      </view>
+    </view>
+    <view class="empty muted" wx:if="{{!rows.length && !loading && !error}}">{{more ? '当前页没有匹配的活动' : '暂无匹配的活动'}}</view>
+    <button wx:if="{{more && !loading && !error}}" class="text-button" bindtap="retry">加载更多</button>
+  </block>
+  <view class="empty muted" wx:if="{{loading}}">正在读取日程…</view>
+  <view class="error" wx:if="{{error}}" bindtap="retry">{{error}} · 点此重试</view>
 </view>
+<camp-picker id="activity-actions" title="{{menuRow.name || '活动操作'}}" range="{{choices}}" bindchange="runAction"/>

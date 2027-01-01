@@ -99,8 +99,8 @@ function Directory({ currentId, isAdmin, pending }: { currentId: string; isAdmin
       id: "info",
       header: pending ? "申请时间" : "主角色",
       cell: ({ row }) =>
-        "createdAt" in row.original
-          ? formatTtzDateTime(row.original.createdAt, "yyyy/MM/dd HH:mm")
+        "appliedAt" in row.original
+          ? formatTtzDateTime(row.original.appliedAt, "yyyy/MM/dd HH:mm")
           : (row.original.characters.find((c) => c.isMain)?.name ?? "—"),
     },
     {

@@ -20,9 +20,19 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   try {
     return await rawRequest<T>(path, options);
   } catch (error) {
-    if (!(error instanceof MiniappApiError) || error.statusCode !== 401 || path === "/auth/token/refresh") throw error;
+    if (
+      !(error instanceof MiniappApiError) ||
+      error.statusCode !== 401 ||
+      error.code === "MEMBER_NOT_APPROVED" ||
+      path === "/auth/wechat/code-login" ||
+      path === "/auth/token/refresh"
+    )
+      throw error;
     const refreshToken = wx.getStorageSync<string>(REFRESH_TOKEN_KEY);
-    if (!refreshToken) throw error;
+    if (!refreshToken) {
+      clearSession();
+      throw error;
+    }
     refreshPromise ??= refreshSession(refreshToken).finally(() => {
       refreshPromise = undefined;
     });
@@ -55,9 +65,9 @@ async function refreshSession(refreshToken: string) {
       },
       false,
     );
-    saveSession(session);
+    if (wx.getStorageSync<string>(REFRESH_TOKEN_KEY) === refreshToken) saveSession(session);
   } catch (error) {
-    clearSession();
+    if (error instanceof MiniappApiError && error.statusCode === 401) clearSession();
     throw error;
   }
 }

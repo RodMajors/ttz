@@ -1,0 +1,16 @@
+.veil,.drawer {position:fixed;left:0;right:0;bottom:0;z-index:1000}
+.veil {top:0;background:rgba(0,0,0,.68)}
+.drawer {z-index:1001;box-sizing:border-box;background:#14171c;color:#f4f6f8;padding:16rpx 36rpx calc(18rpx + env(safe-area-inset-bottom));animation:slide .2s ease-out;border-top:1rpx solid #373d47;text-align:left;line-height:1.5}
+.grip {margin:0 auto 30rpx;width:68rpx;height:6rpx;border-radius:4rpx;background:#5e6370}
+.heading {font-weight:600;font-size:33rpx;margin-bottom:24rpx}
+.explanation {font-size:27rpx;color:#aab4c4;margin-bottom:26rpx}
+.options {max-height:56vh}
+.option,.cancel,.apply {padding:28rpx 0;border-top:1rpx solid #2d323b;font-size:30rpx;font-weight:400}
+.option {display:flex;align-items:center;justify-content:space-between;gap:16rpx}
+.active,.apply {color:#a6d6ff}
+.cancel,.apply {text-align:center}
+.cancel {color:#a9afbb}
+.wheel {height:240px}
+.digit {color:#fff;line-height:48px;text-align:center;font-size:36rpx}
+.tap {opacity:.65}
+@keyframes slide {from{transform:translateY(100%)}to{transform:translateY(0)}}

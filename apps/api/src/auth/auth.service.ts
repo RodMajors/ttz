@@ -1,6 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import { ConflictException, Inject, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
-import type { MemberProfileInput, WechatCodeLoginInput, WechatProfileInput } from "@ttz/contracts";
+import {
+  approvalStatuses,
+  type MemberProfileInput,
+  type WechatCodeLoginInput,
+  type WechatProfileInput,
+} from "@ttz/contracts";
 import { PrismaService } from "../database/prisma.service";
 import type { AuthUser } from "./auth.types";
 import { LOCAL_DEV_OPENID, LOCAL_DEV_OPENID_PREFIX } from "./local-dev-auth.constants";
@@ -19,13 +24,15 @@ export class AuthService {
       where: { openid: identity.openid },
       create: {
         openid: identity.openid,
+        isApproved: 3,
+        last_login_at: new Date(),
         unionid: identity.unionid,
         wxNickname: input.wxNickname,
         guildNickname: input.guildNickname,
       },
       update: {
         unionid: identity.unionid,
-        ...(input.guildNickname ? { guildNickname: input.guildNickname } : {}),
+        last_login_at: new Date(),
       },
     });
     if (user.status !== 1) {
@@ -126,11 +133,32 @@ export class AuthService {
       data: {
         name: input.name,
         guildNickname: input.guildNickname,
-        ...(user.approvalStatus === "REJECTED"
-          ? { isApproved: 0, rejectReason: null, reviewedBy: null, reviewedAt: null }
-          : {}),
       },
     });
+    return this.toAuthUser(updated);
+  }
+
+  async applyForMembership(user: AuthUser, input: MemberProfileInput) {
+    const updated = await this.prisma.user
+      .update({
+        include: activeMemberships,
+        where: { id: user.id, status: 1, isApproved: { in: [2, 3] } },
+        data: {
+          name: input.name,
+          guildNickname: input.guildNickname,
+          isApproved: 0,
+          appliedAt: new Date(),
+          rejectReason: null,
+          reviewedBy: null,
+          reviewedAt: null,
+        },
+      })
+      .catch((error: unknown) => {
+        if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
+          throw new ConflictException({ code: "APPLICATION_UNAVAILABLE", message: "当前状态无法申请，请刷新成员状态" });
+        }
+        throw error;
+      });
     return this.toAuthUser(updated);
   }
 
@@ -306,7 +334,7 @@ export class AuthService {
       privilege: user.privilege as 0 | 1 | 2,
       guildGroupIds: activeGroupIds(user),
       isApproved: user.isApproved === 1,
-      approvalStatus: (["PENDING", "APPROVED", "REJECTED"] as const)[user.isApproved] ?? "PENDING",
+      approvalStatus: approvalStatuses[user.isApproved] ?? "GUEST",
       rejectReason: user.rejectReason ?? null,
       profileComplete: Boolean(user.guildNickname),
       status: user.status,

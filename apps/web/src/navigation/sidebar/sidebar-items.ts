@@ -11,7 +11,6 @@ import {
   Map as MapIcon,
   QrCode,
   ScrollText,
-  Settings2,
   UserRoundCheck,
   Users,
 } from "lucide-react";
@@ -75,7 +74,6 @@ export const sidebarItems: NavGroup[] = [
       { id: "announcements", title: "公会公告", url: "/dashboard/announcements", icon: FileText },
       { id: "highlights", title: "首杀高光", url: "/dashboard/highlights", icon: Images },
       { id: "tools", title: "常用工具", url: "/dashboard/tools", icon: Link2 },
-      { id: "system", title: "系统设置", url: "/dashboard/system", icon: Settings2, minPrivilege: 1 },
     ],
   },
   {

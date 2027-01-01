@@ -198,8 +198,7 @@ export class ActivitiesController {
   @Post(":id/signups/:signupId/decision")
   @ApiOperation({
     summary: "处理报名",
-    description:
-      "可确认、安排为替补或撤销确认；撤销确认会恢复用户原始报名意图对应的状态。请假记录不可处理；替补和撤销确认须填写原因。",
+    description: "可确认、安排为替补、拒绝报名或撤销确认。撤销确认会恢复原始报名意图。请假记录不可处理。",
   })
   @ApiParam({ name: "id", description: "活动 ID" })
   @ApiParam({ name: "signupId", description: "报名记录 ID" })

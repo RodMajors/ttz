@@ -4,7 +4,7 @@ Next.js 16 + React 19 Web。公开站使用独立的深色样式。工作台通�
 
 ## 路由组织
 
-- `src/app/(external)`：公开主页、招募、扫码登录和成员审核状态。首页与招募直接使用页面内的文案，无须配置运营资料。登录和审核仍依赖认证 API。
+- `src/app/(external)` 下的 `_components/expedition.tsx` 和 `recruitment/recruitment.tsx` 分别维护首页和招募页文案。招募页通过 `/recruitment/hr-contact` 获取 HR 微信名片。扫码登录和成员审核状态依赖认证 API。
 - `src/app/(main)/dashboard`：受 `AuthBoundary` 保护的内部工作台。
 - 各业务路由的交互组件放在路由目录或 `_components` 中。
 - `src/components/ui`：shadcn/ui 源码，不在业务页面中复制控件实现。

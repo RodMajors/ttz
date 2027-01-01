@@ -1,32 +1,72 @@
-<view class="page">
-  <view class="eyebrow">TTZ 快捷入口</view><view class="title">创建活动</view>
-  <form class="card form" bindsubmit="submit">
-    <label>活动名称<input name="name" maxlength="64" placeholder="例如：M 团本开荒" /></label>
-    <label>活动类型<picker range="{{typeLabels}}" value="{{selectedType}}" bindchange="selectType"><view class="picker">{{typeLabels[selectedType]}}</view></picker></label>
-    <view wx:if="{{selectedType < 2}}">
-      <label>进度计划（可选）<picker range="{{planOptions}}" value="{{selectedPlanIndex}}" bindchange="selectPlan"><view class="picker">{{planOptions[selectedPlanIndex]}}</view></picker></label>
-      <label>指定团本（可选）<picker range="{{raidOptions}}" value="{{selectedRaidIndex}}" bindchange="selectRaid" disabled="{{selectedPlanIndex > 0}}"><view class="picker">{{raidOptions[selectedRaidIndex]}}{{selectedPlanIndex > 0 ? '（由计划锁定）' : ''}}</view></picker></label>
-      <view wx:if="{{selectedRaidId}}" class="boss-picker">
-        <view class="switch-row"><view>目标 Boss</view><view>{{selectedBosses.length}} 已选</view></view>
-        <checkbox-group bindchange="selectBosses">
-          <label wx:for="{{availableBosses}}" wx:key="id" class="switch-row"><checkbox value="{{item.id}}" checked="{{selectedBosses.indexOf(item.id) >= 0}}" />{{item.name}}</label>
-        </checkbox-group>
+<view class="page enter">
+  <view class="title">安排一次活动</view>
+  <view class="muted">以下时间均为北京时间。保存草稿后，在网站确认并发布。</view>
+  <view class="empty" wx:if="{{!ready && !error}}">正在准备活动资料…</view>
+  <form wx:if="{{allowed && ready}}" bindsubmit="submit">
+    <view class="fields">
+      <label>活动名称<input name="name" maxlength="64" placeholder="例如 周四开荒" /></label>
+      <label>活动类型<camp-picker title="活动类型" range="{{typeLabels}}" value="{{selectedType}}" bindchange="selectType"><view class="picker">{{typeLabels[selectedType]}}　›</view></camp-picker></label>
+      <block wx:if="{{selectedType < 2}}">
+        <label>进度计划<camp-picker title="选择进度计划" range="{{planOptions}}" value="{{selectedPlanIndex}}" bindchange="selectPlan"><view class="picker">{{planOptions[selectedPlanIndex]}}　›</view></camp-picker></label>
+        <block wx:if="{{!selectedPlanId}}">
+          <label>指定团本<camp-picker title="选择团本" range="{{raidOptions}}" value="{{selectedRaidIndex}}" bindchange="selectRaid"><view class="picker">{{raidOptions[selectedRaidIndex]}}　›</view></camp-picker></label>
+          <label>团本难度<camp-picker title="团本难度" range="{{difficulties}}" value="{{difficultyIndex}}" bindchange="selectDifficulty"><view class="picker">{{difficulties[difficultyIndex]}}　›</view></camp-picker></label>
+        </block>
+      </block>
+      <block wx:elif="{{selectedType < 4}}">
+        <label>地下城<camp-picker title="选择地下城" range="{{dungeons}}" range-key="name" value="{{dungeonIndex}}" bindchange="selectDungeon"><view class="picker">{{dungeons[dungeonIndex].name || '暂无可选地下城'}}　›</view></camp-picker></label>
+        <label>钥石层数<input type="number" name="keyLevel" value="10" maxlength="3" /></label>
+      </block>
+    </view>
+    <block wx:if="{{selectedRaidId}}">
+      <view class="row"><view class="subtitle">目标首领</view><view class="subtle">已选 {{selectedBosses.length}}</view></view>
+      <view class="fields">
+        <view wx:for="{{availableBosses}}" wx:key="id" class="row line" data-id="{{item.id}}" bindtap="toggleBoss" hover-class="pressed" aria-role="checkbox" aria-checked="{{!!item.selected}}">
+          <image wx:if="{{item.icon}}" class="boss-icon" src="{{item.icon}}" mode="aspectFill"/>
+          <text class="grow">{{item.name}}</text>
+          <view class="boss-check {{item.selected ? 'checked' : ''}}">{{item.selected ? '✓' : ''}}</view>
+        </view>
+
         <block wx:for="{{availableBosses}}" wx:key="id">
-          <label wx:if="{{selectedBosses.indexOf(item.id) >= 0}}" class="strategy-picker">{{item.name}} 战术方案（可选）
-            <picker range="{{item.strategyLabels}}" value="{{item.strategyIndex}}" data-boss-id="{{item.id}}" bindchange="selectStrategy"><view class="picker">{{item.strategyLabels[item.strategyIndex]}}</view></picker>
+          <label wx:if="{{item.selected && item.strategyIds.length}}">{{item.name}} · 战术
+            <camp-picker title="选择打法" range="{{item.strategyLabels}}" value="{{item.strategyIndex}}" data-boss-id="{{item.id}}" bindchange="selectStrategy"><view class="picker">{{item.strategyLabels[item.strategyIndex]}}　›</view></camp-picker>
           </label>
         </block>
       </view>
+    </block>
+    <view class="subtitle">时间安排</view>
+    <view class="fields">
+      <view class="line row"><text class="subtle">开始</text>
+        <camp-picker title="选择日期" mode="date" value="{{beginDate}}" bindchange="selectBeginDate"><view class="time-option">{{beginDate}}</view></camp-picker>
+        <camp-picker title="选择时间" mode="time" value="{{beginTime}}" bindchange="selectBeginTime"><view class="time-option">{{beginTime}}　›</view></camp-picker>
+      </view>
+      <view class="line row"><text class="subtle">报名截止</text>
+        <camp-picker title="选择日期" mode="date" value="{{deadlineDate}}" bindchange="selectDeadlineDate"><view class="time-option">{{deadlineDate}}</view></camp-picker>
+        <camp-picker title="选择时间" mode="time" value="{{deadlineTime}}" bindchange="selectDeadlineTime"><view class="time-option">{{deadlineTime}}　›</view></camp-picker>
+      </view>
+      <view class="line row"><text class="subtle">集合</text>
+        <camp-picker title="选择日期" mode="date" value="{{teamUpDate}}" bindchange="selectTeamUpDate"><view class="time-option">{{teamUpDate}}</view></camp-picker>
+        <camp-picker title="选择时间" mode="time" value="{{teamUpTime}}" bindchange="selectTeamUpTime"><view class="time-option">{{teamUpTime}}　›</view></camp-picker>
+      </view>
+      <label>时长 · 分钟<input name="durationMinutes" type="number" value="120" /></label>
     </view>
-    <view class="two-column"><label>开始日期<picker mode="date" value="{{beginDate}}" bindchange="selectBeginDate"><view class="picker">{{beginDate}}</view></picker></label><label>开始时间<picker mode="time" value="{{beginTime}}" bindchange="selectBeginTime"><view class="picker">{{beginTime}}</view></picker></label></view>
-    <label>持续分钟<input name="durationMinutes" type="number" value="120" /></label>
-    <view class="two-column"><label>报名截止日期<picker mode="date" value="{{deadlineDate}}" bindchange="selectDeadlineDate"><view class="picker">{{deadlineDate}}</view></picker></label><label>报名截止时间<picker mode="time" value="{{deadlineTime}}" bindchange="selectDeadlineTime"><view class="picker">{{deadlineTime}}</view></picker></label></view>
-    <view class="two-column"><label>集合日期<picker mode="date" value="{{teamUpDate}}" bindchange="selectTeamUpDate"><view class="picker">{{teamUpDate}}</view></picker></label><label>集合时间<picker mode="time" value="{{teamUpTime}}" bindchange="selectTeamUpTime"><view class="picker">{{teamUpTime}}</view></picker></label></view>
-    <view class="switch-row"><view>设置建议人数（仅展示，不限制报名）</view><switch checked="{{hasRosterGuidance}}" bindchange="toggleRosterGuidance" /></view>
-    <view wx:if="{{hasRosterGuidance}}" class="two-column"><label>建议人数<input name="maxPlayers" type="number" min="1" /></label><label>坦克<input name="tankSlots" type="number" min="0" /></label><label>治疗<input name="healerSlots" type="number" min="0" /></label><label>近战<input name="meleeSlots" type="number" min="0" /></label><label>远程<input name="rangedSlots" type="number" min="0" /></label></view>
-    <label>进组暗号 / 语音频道<input name="passphrase" value="123" maxlength="255" /></label>
-    <label>活动说明<textarea name="description" maxlength="10000" /></label>
-    <button class="primary-button" form-type="submit" disabled="{{submitting}}">保存草稿</button>
+    <view class="fields">
+      <view class="line row" bindtap="toggleAdvanced">更多设置<text class="subtle">{{advanced ? '收起' : '展开'}}</text></view>
+      <view hidden="{{!advanced}}">
+        <view class="line row" bindtap="toggleRosterGuidance" aria-role="switch" aria-checked="{{hasRosterGuidance}}">设置建议人数<view class="boss-check {{hasRosterGuidance ? 'checked' : ''}}">{{hasRosterGuidance ? '✓' : ''}}</view></view>
+        <block wx:if="{{hasRosterGuidance}}">
+          <label>建议人数<input name="maxPlayers" type="number" placeholder="选填" /></label>
+          <label>坦克<input name="tankSlots" type="number" placeholder="选填" /></label>
+          <label>治疗<input name="healerSlots" type="number" placeholder="选填" /></label>
+          <label>近战<input name="meleeSlots" type="number" placeholder="选填" /></label>
+          <label>远程<input name="rangedSlots" type="number" placeholder="选填" /></label>
+        </block>
+        <label>进组暗号<input name="passphrase" maxlength="255" placeholder="选填" /></label>
+      </view>
+      <label>活动说明<textarea name="description" maxlength="10000" placeholder="可选，填写本次活动要求" auto-height /></label>
+    </view>
+    <button class="primary" form-type="submit" disabled="{{submitting}}" loading="{{submitting}}">保存草稿</button>
   </form>
   <view class="error" wx:if="{{error}}">{{error}}</view>
+  <button wx:if="{{error && !ready}}" class="secondary" bindtap="onShow">重新加载</button>
 </view>

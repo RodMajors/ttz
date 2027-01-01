@@ -1,0 +1,57 @@
+<view class="page">
+  <view class="empty muted" wx:if="{{loading}}">正在读取本场打法…</view>
+  <view class="error" wx:elif="{{error}}" bindtap="load">{{error}} · 重试</view>
+  <view class="empty muted" wx:elif="{{!target}}">本场尚未安排首领打法</view>
+  <block wx:elif="{{!editing}}">
+    <camp-picker title="切换首领" range="{{bosses}}" value="{{index}}" bindchange="choose">
+      <view class="row plan-picker"><view class="grow">{{target.title}}</view><view class="tag">切换首领 ﹀</view></view>
+    </camp-picker>
+    <view class="title">{{target.strategy}}</view>
+    <view class="description" wx:if="{{target.note}}">{{target.note}}</view>
+    <image wx:for="{{target.images}}" wx:key="*this" class="note-image" mode="widthFix" src="{{item}}" data-src="{{item}}" bindtap="preview"/>
+    <view wx:if="{{!target.items.length && !target.note && !target.images.length}}" class="empty muted">暂无打法说明或分工</view>
+    <view wx:for="{{target.items}}" wx:key="id" class="task">
+      <view class="row">
+        <view class="person-name grow">{{item.label}}</view><view class="subtle">{{item.kind}}</view>
+        <button wx:if="{{item.position}}" class="small" data-id="{{item.id}}" bindtap="position">查看站位图　›</button>
+        <button wx:elif="{{canEdit}}" class="small" data-id="{{item.id}}" bindtap="edit">编辑</button>
+      </view>
+      <view class="description" wx:if="{{item.description}}">{{item.description}}</view>
+      <view class="description" wx:if="{{item.notes}}">{{item.notes}}</view>
+      <view class="row line" wx:for="{{item.entries}}" wx:for-item="entry" wx:key="id">
+        <view wx:if="{{entry.prefix}}" class="subtle">{{entry.prefix}}</view>
+        <view class="grow {{entry.me ? 'tag' : ''}}">{{entry.name}}{{entry.me ? ' · 我' : ''}}</view>
+        <view class="subtle right">{{entry.detail}}</view>
+      </view>
+      <view wx:if="{{!item.entries.length && !item.position}}" class="hint">本场暂未安排人员</view>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="kicker">{{target.title}} · 本场安排</view>
+    <view class="headline">{{title}}</view>
+    <view class="muted">{{timeline ? '时间从战斗开始计算，可输入小数秒。' : '按执行顺序添加已确认的成员。同一人可以参与多个轮次。'}}</view>
+    <view class="task" wx:for="{{entries}}" wx:key="key">
+      <view class="row">
+        <view class="grow">{{index + 1}}　{{item.name}}</view>
+        <button wx:if="{{index > 0}}" class="small" bindtap="adjust" data-index="{{index}}" data-action="up">上移</button>
+        <button wx:if="{{index + 1 < entries.length}}" class="small" bindtap="adjust" data-index="{{index}}" data-action="down">下移</button>
+        <button class="inline" bindtap="adjust" data-index="{{index}}" data-action="remove">移除</button>
+      </view>
+      <view wx:if="{{timeline}}" class="times">
+        <label>开始时间（秒）<input disabled="{{busy}}" type="digit" data-index="{{index}}" data-field="offset" value="{{item.offset}}" bindinput="field"/></label>
+        <label>阶段<input disabled="{{busy}}" data-index="{{index}}" data-field="phaseLabel" maxlength="64" value="{{item.phaseLabel}}" placeholder="选填" bindinput="field"/></label>
+        <label>持续（秒）<input disabled="{{busy}}" type="digit" data-index="{{index}}" data-field="window" value="{{item.window}}" placeholder="选填" bindinput="field"/></label>
+        <label>提前提醒（秒）<input disabled="{{busy}}" type="digit" data-index="{{index}}" data-field="reminder" value="{{item.reminder}}" placeholder="选填" bindinput="field"/></label>
+        <label>第几次施法<input disabled="{{busy}}" type="number" data-index="{{index}}" data-field="occurrence" value="{{item.occurrence}}" placeholder="选填" bindinput="field"/></label>
+      </view>
+    </view>
+    <camp-picker wx:if="{{people.length && entries.length < 200}}" title="选择已确认的角色" range="{{people}}" range-key="label" bindchange="add" disabled="{{busy}}">
+      <view class="text-button center">＋ 添加成员</view>
+    </camp-picker>
+    <view class="hint" wx:elif="{{!people.length}}">确认成员出战后即可分配人员</view>
+    <label>本场备注<textarea disabled="{{busy}}" auto-height maxlength="20000" placeholder="填写本场安排或注意事项" value="{{notes}}" bindinput="note"/></label>
+    <view wx:if="{{editError}}" class="error">{{editError}}</view>
+    <button class="primary" loading="{{busy}}" disabled="{{busy || conflict}}" bindtap="save">保存本场安排</button>
+    <camp-picker title="放弃当前修改？" confirm-text="放弃修改" bindchange="cancel" disabled="{{busy}}"><view class="text-button center">{{conflict ? '放弃修改并刷新' : '取消编辑'}}</view></camp-picker>
+  </block>
+</view>

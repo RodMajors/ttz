@@ -1,0 +1,22 @@
+<view bindtap="open" hover-class="tap"><slot/></view>
+<root-portal wx:if="{{visible}}">
+  <view class="veil" catchtap="close" catchtouchmove="freeze"></view>
+  <view class="drawer">
+    <view class="grip"></view>
+    <view class="heading">{{title}}</view>
+    <view class="explanation" wx:if="{{description}}">{{description}}</view>
+    <scroll-view wx:if="{{mode === 'selector' && !confirmText}}" scroll-y class="options" scroll-into-view="{{selected >= 0 ? 'row-' + selected : ''}}">
+      <view wx:for="{{labels}}" wx:key="index" id="row-{{index}}" class="option {{selected === index ? 'active' : ''}}" hover-class="tap" data-index="{{index}}" catchtap="select">
+        <view>{{item}}</view><text wx:if="{{selected === index}}">✓</text>
+      </view>
+      <view wx:if="{{!labels.length}}" class="explanation">暂无可选项</view>
+    </scroll-view>
+    <picker-view wx:elif="{{!confirmText}}" class="wheel" value="{{indices}}" bindchange="scroll" indicator-style="height:48px;background:rgba(120,160,220,.1)" mask-style="background-image:linear-gradient(180deg,#14171c,rgba(20,23,28,0)),linear-gradient(0deg,#14171c,rgba(20,23,28,0))">
+      <picker-view-column wx:for="{{columns}}" wx:for-item="column" wx:key="index">
+        <view wx:for="{{column}}" wx:key="*this" class="digit">{{item}}</view>
+      </picker-view-column>
+    </picker-view>
+    <view wx:if="{{mode !== 'selector' || confirmText}}" class="apply" hover-class="tap" catchtap="confirm">{{confirmText || '确定'}}</view>
+    <view class="cancel" hover-class="tap" catchtap="close">取消</view>
+  </view>
+</root-portal>

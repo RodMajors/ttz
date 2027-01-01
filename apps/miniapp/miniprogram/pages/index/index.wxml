@@ -1,33 +1,40 @@
-<view class="page">
-  <view class="eyebrow">THE TWILIGHT ZONE · 伊森利恩部落</view>
-  <view class="title">欢迎回到 TTZ。</view>
-  <view class="card" wx:if="{{loading}}"><view class="muted">正在检查登录状态…</view></view>
-  <view class="card" wx:elif="{{user}}">
-    <view class="section-title">{{user.name}}</view>
-    <view class="muted" wx:if="{{!user.profileComplete}}">请先在“我的”中补充微信名和 TTZ 群昵称。</view>
-    <view class="error" wx:elif="{{user.approvalStatus === 'REJECTED'}}">审核未通过：{{user.rejectReason || '请修改资料后重新提交。'}}</view>
-    <view class="muted" wx:elif="{{!user.isApproved}}">成员资料已提交，正在等待管理员审核。</view>
-    <view class="muted" wx:else>已通过成员审核，可以查看活动并参与报名。</view>
-    <button class="primary-button" bindtap="scanLogin">扫描网页二维码</button>
-  </view>
-  <view class="card" wx:else>
-    <view class="section-title">建立微信身份</view>
-    <view class="muted">首次使用会建立 TTZ 自有登录态，不会保存或返回微信 session_key。</view>
-    <button wx:if="{{!profileStepOpen}}" class="primary-button" bindtap="openProfileStep">微信登录</button>
-    <view wx:if="{{profileStepOpen}}" class="profile-consent">
-      <view class="section-title">完善微信资料</view>
-      <view class="muted">选择头像并填写微信名称后继续。资料只用于公会成员识别，可暂时跳过，之后在“我的”中补充。</view>
-      <button class="avatar-picker" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
-        <image wx:if="{{avatarPath}}" class="consent-avatar" src="{{avatarPath}}" mode="aspectFill" />
-        <view wx:else class="consent-avatar avatar-placeholder">+</view>
-        <text>{{avatarPath ? '更换头像' : '选择微信头像'}}</text>
-      </button>
-      <input class="nickname-input" type="nickname" value="{{wxNickname}}" bindinput="onNicknameInput" placeholder="填写微信名称" />
-      <button class="primary-button" bindtap="login">确认资料并登录</button>
-      <button class="secondary-button" bindtap="skipProfileAndLogin">暂不授权，继续登录</button>
+<view class="entry">
+  <view class="scene {{user ? 'scene-short' : ''}}">
+    <image class="sky" src="/assets/firmament.jpg" />
+    <image class="aurora" src="/assets/aurora.jpg" />
+    <view class="eclipse">
+      <image class="corona" src="/assets/eclipse.png" />
+      <image class="sigil" src="/assets/sigil.png" />
     </view>
-    <button wx:if="{{localDevAuthEnabled}}" class="secondary-button" bindtap="localDevLogin">本地开发管理员登录</button>
-    <view wx:if="{{localDevAuthEnabled}}" class="muted">仅适用于微信开发者工具连接本机 API。</view>
+    <image class="ridges" src="/assets/ridges.png" />
+    <view class="vignette"></view>
+    <view class="brand enter" wx:if="{{!user}}">
+      <view class="wordmark">暮色营地</view>
+      <view class="kicker">THE TWILIGHT ZONE</view>
+      <view class="realm">魔兽世界　✦　伊森利恩　✦　部落</view>
+    </view>
   </view>
-  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="gate enter">
+    <view wx:if="{{loading}}" class="muted center">正在返回营地…</view>
+    <block wx:elif="{{!user}}">
+      <button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="login">微信登录</button>
+      <view class="footnote">首次登录将建立访客账号，入会需单独申请</view>
+      <button wx:if="{{localDev}}" class="text-button" bindtap="localLogin" disabled="{{busy}}">本地测试登录</button>
+    </block>
+    <block wx:else>
+      <view class="kicker">THE TWILIGHT ZONE</view>
+      <view class="headline">{{user.approvalStatus === 'GUEST' ? '欢迎来到暮色营地' : user.approvalStatus === 'PENDING' ? '等待入会审核' : '申请未通过'}}</view>
+      <view class="intro" wx:if="{{user.approvalStatus === 'GUEST'}}">你当前是访客。已经加入 TTZ 公会？<view>提交群昵称，方便 HR 核对身份。</view></view>
+      <view class="intro" wx:elif="{{user.approvalStatus === 'PENDING'}}">{{user.guildNickname || user.name}}，你的申请已送达 HR。<view>审核通过后即可查看活动和报名。</view></view>
+      <view class="intro warning" wx:else>{{user.rejectReason || '请核对资料后重新申请。'}}</view>
+      <button class="primary" wx:if="{{user.approvalStatus !== 'PENDING'}}" bindtap="apply">{{user.approvalStatus === 'GUEST' ? '申请入会' : '重新申请'}}</button>
+      <block wx:else>
+        <button class="primary" bindtap="reload" loading="{{busy}}" disabled="{{busy}}">刷新审核结果</button>
+        <button class="text-button" bindtap="apply">修改申请资料</button>
+      </block>
+      <button class="secondary" bindtap="scanLogin"><image src="/assets/scan.png" class="icon" />扫码登录网站</button>
+      <button class="text-button" bindtap="logout">退出登录</button>
+    </block>
+    <view class="error" wx:if="{{error}}" bindtap="reload">{{error}} · 点此重试</view>
+  </view>
 </view>

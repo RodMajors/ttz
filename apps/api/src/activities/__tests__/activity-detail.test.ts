@@ -61,6 +61,17 @@ describe("activity detail DTO", () => {
     expect(result.inviter).toMatchObject({ id: "10", name: "Main" });
   });
 
+  it("shows a rejection reason only to the applicant and managers", async () => {
+    const service = new ActivitiesService({
+      activity: { findFirst: vi.fn().mockResolvedValue(fixture(4)) },
+    } as unknown as PrismaService);
+    for (const id of [7n, 9n, 11n]) {
+      const result = await service.get(1n, { ...member(), id });
+      expect(result.signups[0].decisionReason).toBe(id === 11n ? undefined : "private");
+      expect(result.signups[0].officerNote).toBe(id === 9n ? "private" : undefined);
+    }
+  });
+
   it("lists active members from progress-plan groups as signup targets without signup rows", async () => {
     const activity = {
       ...fixture(0),
@@ -69,7 +80,12 @@ describe("activity detail DTO", () => {
         raid_id: 4n,
         progress_plan_id: 5n,
         difficulty: 3,
-        raids: { name: "烈毒之渊", icon: null, background: null },
+        raids: {
+          name: "烈毒之渊",
+          icon: null,
+          background: null,
+          season: { name: "乌拉特克的诅咒", expansion: { name: "至暗之夜", nameEn: "Midnight" } },
+        },
       },
     };
     const groupFindMany = vi.fn().mockResolvedValue([{ groupId: 2n }, { groupId: 3n }]);
@@ -87,6 +103,11 @@ describe("activity detail DTO", () => {
 
     const result = await service.get(1n, member());
 
+    expect(result.raid).toMatchObject({
+      expansionName: "至暗之夜",
+      expansionNameEn: "Midnight",
+      seasonName: "乌拉特克的诅咒",
+    });
     expect(result.signupTargetMembers.map(({ id }) => id)).toEqual(["8", "9"]);
     expect(result.signups.map(({ userId }) => userId)).toEqual(["7"]);
     expect(membershipFindMany).toHaveBeenCalledWith(

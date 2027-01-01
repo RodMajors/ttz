@@ -1,0 +1,2 @@
+.boss-check {width:36rpx;height:36rpx;border:2rpx solid #526078;border-radius:6rpx;text-align:center;line-height:36rpx;color:#0a121e}
+.boss-check.checked {border-color:#aad7ff;background:#aad7ff}

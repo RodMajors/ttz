@@ -1,0 +1,13 @@
+<view class="page">
+  <canvas type="2d" id="board" style="position:fixed;left:-2048px;top:0;width:320px;height:320px"></canvas>
+  <view class="kicker">{{scope}}</view>
+  <view class="headline">{{title}}</view>
+  <view class="muted empty" wx:if="{{loading}}">正在绘制站位…</view>
+  <view class="error" wx:elif="{{error}}" bindtap="load">{{error}} · 重试</view>
+  <block wx:elif="{{image}}">
+    <image class="note-image" src="{{image}}" mode="widthFix" bindtap="enlarge"/>
+    <view class="hint">点击放大，双指缩放查看细节</view>
+    <view wx:if="{{partial}}" class="warning" bindtap="load">部分图像未加载，当前预览可能不完整。点击重试。</view>
+  </block>
+  <view class="muted empty" wx:else>尚未保存本场或预案站位图</view>
+</view>

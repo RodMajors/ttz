@@ -1,0 +1,16 @@
+<view class="page enter">
+  <view class="row"><view class="title">成员列表</view><view class="subtle">{{total}} 位成员</view></view>
+  <view class="row search">
+    <input class="grow" value="{{search}}" confirm-type="search" maxlength="100" placeholder="搜索成员昵称或角色名" bindconfirm="search"/>
+    <button wx:if="{{search}}" class="inline" bindtap="reset">清除</button>
+  </view>
+  <view wx:for="{{items}}" wx:key="id" class="row directory-row" hover-class="pressed" data-id="{{item.id}}" bindtap="memberTap">
+    <image wx:if="{{item.avatar}}" class="face" src="{{item.avatar}}" mode="aspectFill"/>
+    <view wx:else class="face">{{item.initial}}</view>
+    <view class="grow"><view class="person-name">{{item.name}}</view><view class="subtle" style="color:{{item.color}}">{{item.main}}</view></view>
+    <view class="subtle right limit">{{item.groups}}</view><view class="subtle">›</view>
+  </view>
+  <view wx:if="{{loading}}" class="empty muted">正在读取成员…</view>
+  <view wx:elif="{{error}}" class="error" bindtap="retry">{{error}} · 重试</view>
+  <view wx:elif="{{!items.length}}" class="empty muted">未找到匹配的成员</view>
+</view>

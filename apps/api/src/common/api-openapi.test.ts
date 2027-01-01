@@ -14,7 +14,9 @@ import { HealthController } from "../health.controller";
 import { CharactersService } from "../members/characters.service";
 import { MembersController } from "../members/members.controller";
 import { MembersService } from "../members/members.service";
-import { PublicController, SiteSettingsController } from "../public/public.controller";
+import { HrContactController } from "../public/hr-contact.controller";
+import { HrContactService } from "../public/hr-contact.service";
+import { PublicController } from "../public/public.controller";
 import { PublicService } from "../public/public.service";
 import { RaidProgressController } from "../raid-progress/raid-progress.controller";
 import { RaidProgressQueue } from "../raid-progress/raid-progress.queue";
@@ -29,7 +31,7 @@ import { WclReportsService } from "../warcraft-logs/wcl-reports.service";
   controllers: [
     MembersController,
     PublicController,
-    SiteSettingsController,
+    HrContactController,
     AttendanceController,
     WarcraftLogsController,
     WclAuthController,
@@ -42,6 +44,7 @@ import { WclReportsService } from "../warcraft-logs/wcl-reports.service";
     { provide: MembersService, useValue: {} },
     { provide: CharactersService, useValue: {} },
     { provide: PublicService, useValue: {} },
+    { provide: HrContactService, useValue: {} },
     { provide: AttendanceService, useValue: {} },
     { provide: WclReportsService, useValue: {} },
     { provide: AuthService, useValue: {} },
@@ -70,7 +73,8 @@ describe("API OpenAPI coverage", () => {
           .build(),
       );
       const operations = Object.values(document.paths).flatMap((path) => Object.values(path ?? {}));
-      const publicGuild = document.paths["/public/guild"]?.get;
+      const roster = document.paths["/public/roster"]?.get;
+      const hrContact = document.paths["/recruitment/hr-contact"]?.get;
       const members = document.paths["/members"]?.get;
       const report = document.paths["/activities/{id}/wcl-reports"]?.post;
       const raidTimeline = document.paths["/raid-progress/epic-timeline"]?.get;
@@ -104,7 +108,13 @@ describe("API OpenAPI coverage", () => {
           Object.keys(operation?.responses ?? {}).some((status) => /^[23]\d\d$/.test(status)),
         ),
       ).toBe(true);
-      expect(publicGuild?.security).toBeUndefined();
+      expect(roster?.responses["200"]).toBeDefined();
+      expect(roster?.security).toBeUndefined();
+      expect(hrContact?.responses["200"]).toBeDefined();
+      expect(hrContact?.security).toBeUndefined();
+      expect(document.paths["/recruitment/hr-contact/admin"]?.put?.requestBody).toBeDefined();
+      expect(document.paths["/public/guild"]).toBeUndefined();
+      expect(document.paths["/public/recruitment"]).toBeUndefined();
       expect(members?.security).toEqual([{ sessionCookie: [] }, { sessionBearer: [] }]);
       expect(report?.requestBody).toBeDefined();
       expect(report?.responses["404"]).toBeDefined();
@@ -152,7 +162,6 @@ describe("API OpenAPI coverage", () => {
       expect(announcementResponse?.properties?.groupIds?.type).toBe("array");
       expect(raidTimeline?.security).toBeUndefined();
       expect(raidTimeline?.responses["200"]).toBeDefined();
-      expect(document.paths["/site-settings/{key}"]?.put?.requestBody).toBeDefined();
     } finally {
       await app.close();
     }

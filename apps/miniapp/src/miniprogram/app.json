@@ -1,25 +1,57 @@
 {
   "pages": [
     "pages/index/index",
+    "pages/camp/index",
     "pages/activities/index",
-    "pages/activity-create/index",
-    "pages/activity-detail/index",
     "pages/profile/index",
-    "pages/login-confirm/index"
+    "pages/apply/index",
+    "pages/login-confirm/index",
+    "pages/activity-detail/index",
+    "pages/activity-create/index",
+    "pages/settings/index",
+    "pages/members/index",
+    "pages/member/index",
+    "pages/progress/index",
+    "pages/attendance/index",
+    "pages/tactics/index",
+    "pages/position/index"
   ],
   "window": {
-    "navigationBarTitleText": "TTZ 公会站",
-    "navigationBarBackgroundColor": "#111111",
+    "navigationBarTitleText": "暮色营地",
+    "navigationBarBackgroundColor": "#08090b",
     "navigationBarTextStyle": "white",
-    "backgroundColor": "#f7f7f7"
+    "backgroundColor": "#08090b",
+    "backgroundTextStyle": "light",
+    "backgroundColorTop": "#08090b",
+    "backgroundColorBottom": "#08090b"
   },
   "tabBar": {
-    "color": "#777777",
-    "selectedColor": "#111111",
+    "color": "#85868d",
+    "selectedColor": "#ffffff",
+    "backgroundColor": "#101115",
+    "borderStyle": "black",
     "list": [
-      { "pagePath": "pages/index/index", "text": "首页" },
-      { "pagePath": "pages/activities/index", "text": "活动" },
-      { "pagePath": "pages/profile/index", "text": "我的" }
+      {
+        "pagePath": "pages/camp/index",
+        "text": "营地",
+        "iconPath": "assets/camp-off.png",
+        "selectedIconPath": "assets/camp.png"
+      },
+      {
+        "pagePath": "pages/activities/index",
+        "text": "活动",
+        "iconPath": "assets/calendar-off.png",
+        "selectedIconPath": "assets/calendar.png"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的",
+        "iconPath": "assets/person-off.png",
+        "selectedIconPath": "assets/person.png"
+      }
     ]
+  },
+  "usingComponents": {
+    "camp-picker": "/components/camp-picker/index"
   }
 }

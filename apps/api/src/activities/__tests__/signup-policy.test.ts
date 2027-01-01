@@ -41,6 +41,10 @@ describe("signup intent and leader decision state machine", () => {
   });
 
   it.each([
+    ["SIGNUP", "PENDING", "REJECT", true, "REJECTED"],
+    ["SUBSTITUTE", "BENCH", "REJECT", true, "REJECTED"],
+    ["SIGNUP", "CONFIRMED", "REJECT", false, null],
+    ["LEAVE", "LEAVE", "REJECT", false, null],
     ["SIGNUP", "PENDING", "CONFIRM", true, "CONFIRMED"],
     ["SIGNUP", "PENDING", "SET_SUBSTITUTE", true, "BENCH"],
     ["SIGNUP", "CONFIRMED", "SET_SUBSTITUTE", true, "BENCH"],

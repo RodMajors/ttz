@@ -1,23 +1,123 @@
-<view class="page">
-  <view class="card" wx:if="{{loading}}"><view class="muted">正在加载活动…</view></view>
-  <view wx:elif="{{activity}}">
-    <view class="eyebrow">{{activity.status}} · {{activity.maxPlayersLabel}}</view>
-    <view class="title">{{activity.name}}</view>
-    <view class="card detail-list">
-      <view><view class="muted">集合时间</view><view>{{activity.teamUpAtLabel}}</view></view>
-      <view><view class="muted">开始时间</view><view>{{activity.beginAtLabel}}</view></view>
-      <view><view class="muted">报名截止</view><view>{{activity.deadlineLabel}}</view></view>
-      <view class="muted" wx:if="{{activity.description}}">{{activity.description}}</view>
+<view class="page detail enter">
+  <view class="empty muted" wx:if="{{loading}}">正在读取活动…</view>
+  <view class="error" wx:elif="{{error && !header}}" bindtap="load">{{error}} · 点此重试</view>
+  <block wx:elif="{{header}}">
+    <view wx:if="{{error}}" class="error" bindtap="load">{{error}} · 重试</view>
+    <view class="row timing"><view>{{header.date}}</view><view class="tag">{{header.stage}}</view></view>
+    <view class="raid-art">
+      <image wx:if="{{!header.cover}}" class="cover" src="/assets/firmament.jpg" mode="aspectFill"/>
+      <image wx:else class="cover" binderror="coverError" src="{{header.cover}}" mode="aspectFill"/>
+      <view class="art-fade"></view>
+      <view class="art-copy">
+        <view class="title">{{header.location}}</view>
+        <view wx:if="{{header.hasRaid}}">{{header.expansion}}</view>
+        <view class="art-meta" wx:if="{{header.line}}">{{header.line}}</view>
+      </view>
     </view>
-    <form class="card form" wx:if="{{activity.canSignup || activity.canChangeMySignup}}" bindsubmit="signup">
-      <view class="section-title">{{activity.mySignup ? '修改报名' : '参与报名'}}</view>
-      <label>出战角色<picker range="{{characterLabels}}" value="{{selectedCharacterIndex}}" bindchange="selectCharacter"><view class="picker"><image wx:if="{{characters[selectedCharacterIndex].classIconUrl}}" class="game-icon" src="{{characters[selectedCharacterIndex].classIconUrl}}" mode="aspectFill" />{{characterLabels[selectedCharacterIndex] || '请先添加角色'}}</view></picker></label>
-      <label>本次专精<picker range="{{specLabels}}" value="{{selectedSpecIndex}}" bindchange="selectSpec"><view class="picker"><image wx:if="{{characters[selectedCharacterIndex].availableSpecs[selectedSpecIndex].iconUrl}}" class="game-icon" src="{{characters[selectedCharacterIndex].availableSpecs[selectedSpecIndex].iconUrl}}" mode="aspectFill" />{{specLabels[selectedSpecIndex] || '请选择专精'}}</view></picker></label>
-      <label>备注<input name="note" value="{{activity.mySignup.note}}" maxlength="255" /></label>
-      <button class="primary-button" form-type="submit" disabled="{{submitting || characters.length === 0}}">提交报名</button>
-      <button class="secondary-button" wx:if="{{activity.mySignup && activity.canChangeMySignup}}" type="button" bindtap="cancelSignup">取消报名</button>
-    </form>
-    <view class="card" wx:elif="{{activity.mySignup}}"><view class="section-title">报名已确认</view><view class="muted">团长确认后普通成员不能修改或取消，请联系活动负责人调整。</view></view>
-  </view>
-  <view class="error" wx:if="{{error}}">{{error}}</view>
+    <view class="row summary-heading" bindtap="toggleInfo">
+      <view class="subtitle grow">{{header.name}}</view>
+      <view class="tag">{{info ? '收起' : '详情'}}</view>
+    </view>
+    <view class="time-fold {{info ? 'expanded' : ''}}" style="{{info ? 'height:' + infoHeight + 'px' : ''}}" bindtap="toggleInfo">
+      <view class="time-inside">
+        <view class="description">{{header.description || '查看集合时间和报名截止时间'}}</view>
+        <view class="row line"><text class="subtle">集合时间</text>{{header.teamUp}}</view>
+        <view class="row line"><text class="subtle">报名截止</text>{{header.deadline}}</view>
+      </view>
+    </view>
+    <view class="row creator-line">
+      <button class="inline grow" data-id="{{header.creatorId}}" bindtap="memberTap">{{header.creatorName}} 发起　›</button>
+      <button class="inline accent" wx:if="{{header.hasRaid}}" bindtap="tactics">本场打法 · {{header.targetCount}} 个首领　›</button>
+    </view>
+    <view wx:if="{{header.reason}}" class="warning">拒绝原因 · {{header.reason}}</view>
+    <view class="row section">
+      <view class="subtitle">报名成员</view>
+      <button class="inline" data-key="" bindtap="filterStatus">{{filter ? '查看全部' : '全部状态'}}</button>
+    </view>
+    <view class="status-bar">
+      <button wx:for="{{filters}}" wx:key="key" data-key="{{item.key}}" class="status-filter {{filter === item.key ? 'active-filter' : ''}}" bindtap="filterStatus">
+        <view class="count">{{item.count}}</view><view>{{item.label}}</view>
+      </button>
+    </view>
+    <view class="hint">{{canDecide ? '点击头像查看详情和审批' : '点击头像查看报名详情'}} · 蓝点代表本人</view>
+    <view class="empty muted" wx:if="{{!groups.length}}">{{filter ? '该状态下暂无成员' : '暂无报名成员'}}</view>
+    <view wx:for="{{groups}}" wx:key="key" wx:for-item="group" class="role-section">
+      <view class="role-heading"><view>{{group.title}}</view><view class="subtle">{{group.rows.length}} 人</view><view class="hairline"></view></view>
+      <view class="roster-grid">
+        <view wx:for="{{group.rows}}" wx:key="userId" class="tile {{item.status}}" data-id="{{item.userId}}" bindtap="focus" hover-class="pressed">
+          <view class="portrait-wrap">
+            <view class="spec-face" style="border-color:{{item.color}}">
+              {{item.initial}}
+              <image class="cover {{item.specName ? 'crop' : ''}}" wx:if="{{item.image}}" src="{{item.image}}" mode="aspectFill"/>
+            </view>
+            <view class="spec-ribbon" style="background:{{item.color}}" wx:if="{{item.specName}}">{{item.specName}}</view>
+            <view class="self-dot" wx:if="{{item.me}}"></view>
+          </view>
+          <view class="tile-name">{{item.name}}</view>
+          <view class="tile-status">{{item.label}}</view>
+          <view class="ilvl" wx:if="{{item.level !== '—'}}">{{item.level}}</view>
+        </view>
+      </view>
+    </view>
+    <view class="footer-bar row">
+      <view class="grow"><view class="subtle">我的状态</view><view>{{header.mine}}</view></view>
+      <button class="primary" disabled="{{!header.editable || busy}}" bindtap="openSignup">{{header.button}}</button>
+    </view>
+  </block>
+</view>
+<view wx:if="{{drawer}}" class="overlay" catchtouchmove="freeze" bindtap="close"></view>
+<view wx:if="{{drawer}}" class="sheet">
+  <view class="handle"></view>
+  <view class="row"><view class="subtitle">{{drawer === 'signup' ? header.button : selected.memberName}}</view><button class="inline" bindtap="close">关闭</button></view>
+  <scroll-view scroll-y class="sheet-content" enhanced show-scrollbar="{{false}}">
+    <block wx:if="{{drawer === 'signup'}}">
+      <view class="segments">
+        <button wx:for="{{intents}}" wx:key="*this" class="choice {{index === intent ? 'selected' : ''}}" data-index="{{index}}" bindtap="changeIntent">{{item}}</button>
+      </view>
+      <block wx:if="{{intent !== 2}}">
+        <view wx:if="{{loadingHeroes}}" class="empty muted">正在读取游戏角色…</view>
+        <view wx:elif="{{heroError}}" class="error" bindtap="openSignup">{{heroError}} · 重试</view>
+        <block wx:elif="{{characters.length}}">
+          <camp-picker title="选择出战角色" range="{{characters}}" range-key="name" value="{{hero}}" bindchange="selectCharacter">
+            <view class="row line"><view class="subtle">出战角色</view><view class="grow right">{{characters[hero].name}}　›</view></view>
+          </camp-picker>
+          <view class="subtle">本次专精</view>
+          <view class="spec-options">
+            <button class="spec-option {{spec === index ? 'picked' : ''}}" wx:for="{{characters[hero].specs}}" wx:key="id" data-index="{{index}}" bindtap="selectSpec">
+              <view wx:if="{{item.iconUrl}}" class="option-image"><image src="{{item.iconUrl}}" mode="aspectFill"/></view>
+              <view>{{item.name}}</view>
+            </button>
+          </view>
+        </block>
+        <view wx:else class="empty muted">请先在网站工作台绑定游戏角色。</view>
+      </block>
+      <label>{{intent === 2 ? '请假原因' : '备注 · 可选'}}
+        <input maxlength="255" value="{{intent === 2 ? leaveReason : note}}" bindinput="editNote" placeholder="{{intent === 2 ? '请填写请假原因' : '想告诉团长的事'}}"/>
+      </label>
+      <view class="error" wx:if="{{actionError}}">{{actionError}}</view>
+      <button class="primary" disabled="{{busy || (intent !== 2 && (loadingHeroes || !characters.length))}}" loading="{{busy}}" bindtap="signup">提交{{intents[intent]}}</button>
+      <camp-picker wx:if="{{header.canCancel}}" disabled="{{busy}}" title="撤回本次提交？" description="撤回后将恢复为未报名。" confirm-text="确认撤回" bindchange="cancelSignup"><view class="text-button center">撤回本次提交</view></camp-picker>
+    </block>
+    <block wx:elif="{{selected}}">
+      <view class="row directory-row">
+        <view class="square">{{selected.initial}}<image wx:if="{{selected.image}}" src="{{selected.image}}" mode="aspectFill"/></view>
+        <view class="grow"><view style="color:{{selected.color}}">{{selected.name}}　{{selected.realm}}</view>
+          <view class="subtle">{{selected.specName}} {{selected.className}}　装等 {{selected.level}}</view>
+        </view>
+        <view class="tag">{{selected.label}}</view>
+      </view>
+      <view class="muted" wx:if="{{selected.time}}">提交时间　{{selected.time}}</view>
+      <view class="description" wx:if="{{selected.note}}">{{selected.status === 'LEAVE' ? '请假原因' : '备注'}} · {{selected.note}}</view>
+      <view class="description" wx:if="{{selected.reason}}">审批说明 · {{selected.reason}}</view>
+      <button class="text-button" bindtap="viewProfile">查看成员主页　›</button>
+      <view class="actions" wx:if="{{selected.actions.length}}">
+        <button class="action {{decision === item.action ? 'picked' : ''}}" wx:for="{{selected.actions}}" wx:key="action" data-index="{{index}}" bindtap="chooseDecision" disabled="{{busy}}">{{item.label}}</button>
+      </view>
+      <block wx:if="{{decision}}">
+        <label>处理说明{{decision === 'REJECT' ? ' · 必填，报名人可见' : ' · 可选'}}<input maxlength="255" value="{{reason}}" placeholder="填写处理说明" bindinput="reasonInput"/></label>
+        <button class="primary" bindtap="decide" disabled="{{busy}}" loading="{{busy}}">提交 · {{decisionLabel}}</button>
+      </block>
+      <view class="error" wx:if="{{actionError}}">{{actionError}}</view>
+    </block>
+  </scroll-view>
 </view>

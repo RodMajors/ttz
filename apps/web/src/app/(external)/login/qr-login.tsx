@@ -41,7 +41,7 @@ export function QrLogin() {
 
 const messages = {
   CREATING: "正在生成二维码…",
-  PENDING: "打开 TTZ 微信小程序，选择「扫描网页二维码」",
+  PENDING: "打开微信小程序「暮色营地」，选择「扫码登录网站」",
   SCANNED: "已扫码，请在小程序中确认登录。",
   CONFIRMED: "登录成功，正在进入公会站…",
   EXPIRED: "二维码已过期，请重新生成。",
@@ -108,7 +108,7 @@ function ScanLogin({ onLogin }: { onLogin: (user: AuthUserDto) => void }) {
         </svg>
         <div className={styles.face} key={status}>
           {status === "PENDING" ? (
-            <Image src={image} alt="TTZ 小程序登录二维码" width={440} height={440} unoptimized />
+            <Image src={image} alt="暮色营地扫码登录" width={440} height={440} unoptimized />
           ) : status === "SCANNED" ? (
             <Smartphone aria-hidden="true" />
           ) : status === "CONFIRMED" ? (

@@ -1,0 +1,23 @@
+<view class="page enter">
+  <view wx:if="{{loading}}" class="empty muted">正在读取个人资料…</view>
+  <form wx:elif="{{user}}" bindsubmit="save">
+    <view class="profile-head row">
+      <image wx:if="{{user.avatar}}" class="portrait" src="{{user.avatar}}" mode="aspectFill" />
+      <button wx:else class="portrait" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" loading="{{uploadingAvatar}}" disabled="{{uploadingAvatar}}"><image class="icon" src="/assets/person.png"/><view>添加头像</view></button>
+      <view class="grow">
+        <view class="subtitle">{{user.name}}</view>
+        <view class="muted">TTZ　·　个人设置</view>
+      </view>
+    </view>
+    <view class="fields">
+      <label>群昵称<input name="guildNickname" maxlength="255" value="{{user.guildNickname}}" placeholder="TTZ 微信群昵称"/></label>
+      <label>站内显示名<input name="name" maxlength="255" value="{{user.name}}" placeholder="选填"/></label>
+      <label>微信昵称<input type="nickname" name="wxNickname" maxlength="255" value="{{user.wxNickname || ''}}" placeholder="选填" disabled="{{!!user.wxNickname}}" /></label>
+    </view>
+    <view class="muted">微信昵称和头像只能设置一次。</view>
+    <button class="primary" form-type="submit" loading="{{saving}}" disabled="{{saving || uploadingAvatar}}">保存资料</button>
+    <camp-picker title="退出暮色营地？" description="下次打开时需要重新微信登录。" confirm-text="退出登录" bindchange="logout"><view class="text-button center">退出登录</view></camp-picker>
+  </form>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <button wx:if="{{!user && !loading}}" class="secondary" bindtap="load">重新加载</button>
+</view>

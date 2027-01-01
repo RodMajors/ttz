@@ -1,5 +1,6 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import { approvalStatuses } from "@ttz/contracts";
 import { PrismaService } from "../database/prisma.service";
 import { IS_PUBLIC_KEY } from "./auth.decorators";
 import { hash } from "./auth.service";
@@ -78,7 +79,7 @@ function toAuthUser(
     privilege: user.privilege as 0 | 1 | 2,
     guildGroupIds: activeGroupIds(user),
     isApproved: user.isApproved === 1,
-    approvalStatus: (["PENDING", "APPROVED", "REJECTED"] as const)[user.isApproved] ?? "PENDING",
+    approvalStatus: approvalStatuses[user.isApproved] ?? "GUEST",
     rejectReason: user.rejectReason ?? null,
     profileComplete: Boolean(user.guildNickname),
     status: user.status,

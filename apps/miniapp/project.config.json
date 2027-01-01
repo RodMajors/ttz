@@ -1,5 +1,5 @@
 {
-  "description": "TTZ 公会站原生微信小程序",
+  "description": "暮色营地 · TTZ 公会微信小程序",
   "compileType": "miniprogram",
   "miniprogramRoot": "miniprogram/",
   "setting": {
@@ -28,7 +28,7 @@
     }
   },
   "appid": "wxe208580360e87031",
-  "projectname": "ttz-miniapp",
+  "projectname": "暮色营地",
   "simulatorPluginLibVersion": {},
   "packOptions": {
     "ignore": [],

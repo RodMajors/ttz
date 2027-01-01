@@ -17,7 +17,8 @@ model User {
   unionid                                                                 String?                         @db.VarChar(128)
   avatar                                                                  String?                         @db.VarChar(255)
   privilege                                                               Int                             @default(0) @db.TinyInt
-  isApproved                                                              Int                             @default(0) @map("is_approved") @db.TinyInt
+  isApproved                                                              Int                             @default(3) @map("is_approved") @db.TinyInt
+  appliedAt                                                               DateTime?                       @map("applied_at") @db.DateTime(0)
   reviewedBy                                                              BigInt?                         @map("reviewed_by") @db.UnsignedBigInt
   reviewedAt                                                              DateTime?                       @map("reviewed_at") @db.DateTime(0)
   rejectReason                                                            String?                         @map("reject_reason") @db.VarChar(255)
@@ -47,7 +48,6 @@ model User {
   loginSessions                                                           LoginSession[]
   notification_deliveries                                                 notification_deliveries[]
   notificationPreference                                                  NotificationPreference?
-  site_settings                                                           SiteSetting[]
   users                                                                   User?                           @relation("usersTousers", fields: [reviewedBy], references: [id], onUpdate: Restrict, map: "fk_users_reviewed_by")
   other_users                                                             User[]                          @relation("usersTousers")
   wcl_attendance_suggestions_wcl_attendance_suggestions_applied_byTousers WclAttendanceSuggestion[]       @relation("wcl_attendance_suggestions_applied_byTousers")
@@ -1514,18 +1514,6 @@ model NotificationPreference {
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_notification_preference_user")
 
   @@map("notification_preferences")
-}
-
-model SiteSetting {
-  key       String   @id @map("setting_key") @db.VarChar(64)
-  jsonValue Json     @map("json_value")
-  updatedBy BigInt?  @map("updated_by") @db.UnsignedBigInt
-  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(0)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(0)
-  users     User?    @relation(fields: [updatedBy], references: [id], onUpdate: Restrict, map: "fk_site_setting_updated_by")
-
-  @@index([updatedBy], map: "idx_site_setting_updated_by")
-  @@map("site_settings")
 }
 
 model ToolCategory {

@@ -151,6 +151,20 @@ export class AuthController {
   }
 
   @AllowUnapproved()
+  @Post("membership-application")
+  @ApiBearerAuth("sessionBearer")
+  @ApiCookieAuth("sessionCookie")
+  @ApiOperation({ summary: "访客申请入会或被拒绝后重新申请" })
+  @ApiBody({ schema: toOpenApiSchema(memberProfileSchema, "input") })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(authUserSchema) })
+  applyForMembership(
+    @CurrentUser() user: AuthUser,
+    @Body(new ZodValidationPipe(memberProfileSchema)) body: MemberProfileInput,
+  ) {
+    return this.auth.applyForMembership(user, body);
+  }
+
+  @AllowUnapproved()
   @Patch("profile")
   @ApiBearerAuth("sessionBearer")
   @ApiCookieAuth("sessionCookie")

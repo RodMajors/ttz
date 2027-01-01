@@ -1,4 +1,7 @@
+import { activityChanged } from "../../lib/activities";
 import { apiRequest } from "../../lib/api";
+
+import { requireMember } from "../../lib/auth";
 
 const typeValues = ["raid_progress", "raid_farm", "mythic_plus_push", "mythic_plus_vault", "casual"];
 type RaidBoss = {
@@ -22,6 +25,7 @@ type BossStrategies = {
   strategies: { id: string; name: string; isDefault: boolean }[];
 };
 type SelectableBoss = RaidBoss & {
+  selected?: boolean;
   strategyLabels: string[];
   strategyIds: string[];
   strategyIndex: number;
@@ -31,6 +35,13 @@ Page({
   data: {
     typeLabels: ["团本开荒", "团本 Farm", "大秘境冲层", "大秘境低保", "休闲活动"],
     selectedType: 0,
+    allowed: false,
+    ready: false,
+    advanced: false,
+    dungeons: [] as { id: string; name: string }[],
+    dungeonIndex: 0,
+    difficultyIndex: 0,
+    difficulties: ["史诗", "英雄", "未指定"],
     raids: [] as Raid[],
     plans: [] as ProgressPlan[],
     raidOptions: ["请选择团本"],
@@ -54,23 +65,42 @@ Page({
     submitting: false,
     error: "",
   },
-  async onLoad() {
+  async onShow() {
     try {
-      const [raids, plans] = await Promise.all([
+      if (!(await requireMember())) return;
+      this.setData({ allowed: true });
+      if (this.data.ready) return;
+      this.setData({ error: "" });
+      const [raids, plans, dungeons] = await Promise.all([
         apiRequest<Raid[]>("/raid-progress/catalog"),
         apiRequest<ProgressPlan[]>("/raid-progress/plans"),
+        apiRequest<{ id: string; name: string }[]>("/activities/mythic-plus/dungeons"),
       ]);
       this.setData({
         raids,
         plans,
+        dungeons,
+        ready: true,
+        error: "",
         raidOptions: ["请选择团本", ...raids.map((raid) => raid.name)],
         planOptions: ["不使用进度计划", ...plans.map((plan) => plan.name)],
       });
     } catch (error) {
       this.setData({
+        allowed: false,
+        ready: false,
         error: error instanceof Error ? error.message : "团本目录加载失败",
       });
     }
+  },
+  toggleAdvanced() {
+    this.setData({ advanced: !this.data.advanced });
+  },
+  selectDungeon(event: WechatMiniprogram.PickerChange) {
+    this.setData({ dungeonIndex: Number(event.detail.value) });
+  },
+  selectDifficulty(event: WechatMiniprogram.PickerChange) {
+    this.setData({ difficultyIndex: Number(event.detail.value) });
   },
   selectType(event: WechatMiniprogram.PickerChange) {
     this.setData({
@@ -163,8 +193,18 @@ Page({
       ),
     });
   },
-  selectBosses(event: WechatMiniprogram.CheckboxGroupChange) {
-    this.setData({ selectedBosses: event.detail.value.map(String) });
+  toggleBoss(event: WechatMiniprogram.TouchEvent) {
+    const id = String(event.currentTarget.dataset.id);
+    const selectedBosses = this.data.availableBosses
+      .filter((boss) => (boss.id === id ? !boss.selected : boss.selected))
+      .map((boss) => boss.id);
+    this.setData({
+      selectedBosses,
+      availableBosses: this.data.availableBosses.map((boss) => ({
+        ...boss,
+        selected: selectedBosses.includes(boss.id),
+      })),
+    });
   },
   selectBeginDate(event: WechatMiniprogram.PickerChange) {
     const beginDate = String(event.detail.value);
@@ -220,12 +260,13 @@ Page({
       followsBeginTeamUp: false,
     });
   },
-  toggleRosterGuidance(event: WechatMiniprogram.SwitchChange) {
-    this.setData({ hasRosterGuidance: event.detail.value });
+  toggleRosterGuidance() {
+    this.setData({ hasRosterGuidance: !this.data.hasRosterGuidance });
   },
   async submit(event: WechatMiniprogram.CustomEvent) {
     const value = event.detail.value as {
       name: string;
+      keyLevel: string;
       maxPlayers: string;
       tankSlots: string;
       healerSlots: string;
@@ -235,6 +276,21 @@ Page({
       description: string;
       passphrase: string;
     };
+    if (this.data.submitting) return;
+    const dungeon = this.data.dungeons[this.data.dungeonIndex];
+    const mythic = this.data.selectedType === 2 || this.data.selectedType === 3;
+    if (!value.name || value.name.trim().length < 2) {
+      this.setData({ error: "活动名称至少需要两个字" });
+      return;
+    }
+    if (this.data.selectedType < 2 && !this.data.selectedBosses.length) {
+      this.setData({ error: "请选择团本或计划，再勾选目标首领" });
+      return;
+    }
+    if (mythic && (!dungeon || !Number(value.keyLevel))) {
+      this.setData({ error: "请选择地下城和层数" });
+      return;
+    }
     this.setData({ submitting: true, error: "" });
     try {
       const activity = await apiRequest<{ id: string }>("/activities", {
@@ -253,9 +309,13 @@ Page({
           healerSlots: this.data.hasRosterGuidance ? optionalNumber(value.healerSlots) : null,
           meleeSlots: this.data.hasRosterGuidance ? optionalNumber(value.meleeSlots) : null,
           rangedSlots: this.data.hasRosterGuidance ? optionalNumber(value.rangedSlots) : null,
+          ...(mythic ? { mythicPlus: { dungeonId: dungeon.id, keyLevel: Number(value.keyLevel) } } : {}),
           ...(this.data.selectedType < 2
             ? {
                 raid: {
+                  difficulty: this.data.selectedPlanId
+                    ? undefined
+                    : ["MYTHIC", "HEROIC", "UNSPECIFIED"][this.data.difficultyIndex],
                   raidId: this.data.selectedRaidId || undefined,
                   progressPlanId: this.data.selectedPlanId || undefined,
                   targets: this.data.selectedBosses.map((bossId, orderIndex) => ({
@@ -268,6 +328,7 @@ Page({
             : {}),
         },
       });
+      activityChanged();
       wx.showToast({ title: "草稿已创建", icon: "success" });
       setTimeout(
         () =>
@@ -287,14 +348,7 @@ Page({
 });
 
 function dateOffset(days: number) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date(Date.now() + days * 86_400_000));
-  const part = (name: string) => parts.find((item) => item.type === name)?.value ?? "00";
-  return `${part("year")}-${part("month")}-${part("day")}`;
+  return new Date(Date.now() + days * 86400000 + 8 * 3600000).toISOString().slice(0, 10);
 }
 function localDateTime(date: string, time: string) {
   const parsed = new Date(`${date}T${time}:00+08:00`);
@@ -305,20 +359,8 @@ function shiftLocalDateTime(date: string, time: string, minutes: number) {
   const parsed = new Date(`${date}T${time}:00+08:00`);
   if (Number.isNaN(parsed.getTime())) return { date, time };
   parsed.setTime(parsed.getTime() + minutes * 60_000);
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Shanghai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(parsed);
-  const part = (name: string) => parts.find((item) => item.type === name)?.value ?? "00";
-  return {
-    date: `${part("year")}-${part("month")}-${part("day")}`,
-    time: `${part("hour")}:${part("minute")}`,
-  };
+  const local = new Date(parsed.getTime() + 8 * 3600000).toISOString();
+  return { date: local.slice(0, 10), time: local.slice(11, 16) };
 }
 function optionalNumber(value: string | undefined) {
   return value == null || value === "" ? null : Number(value);

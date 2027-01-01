@@ -1,178 +1,243 @@
+import { activityChanged } from "../../lib/activities";
 import { apiRequest } from "../../lib/api";
+import { requireMember, showError } from "../../lib/auth";
+import type { ActivityDetail, CharacterSummary, SignupDecisionInput } from "../../lib/contracts";
+import { memberTap, openMember } from "../../lib/guild";
+import { detailHeader, roster, sections, type Tile } from "../../lib/roster";
 
-interface Character {
-  id: string;
-  name: string;
-  realm: string;
-  className: string;
-  classIconUrl: string | null;
-  activeSpecName: string | null;
-  verificationStatus: "UNVERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
-  availableSpecs: Array<{ id: number; name: string; iconUrl: string | null; role: string | null }>;
-  isMain: boolean;
-  isRetired: boolean;
+function option(character: CharacterSummary) {
+  return {
+    id: character.id,
+    name: `${character.name} · ${character.className} · ${character.realm}${character.isMain ? "（主角色）" : ""}`,
+    active: character.activeSpecName,
+    specs: character.availableSpecs,
+  };
 }
-interface Signup {
-  id: string;
-  status: string;
-  character: Character;
-  preferredSpecId: number | null;
-  note: string | null;
-}
-interface ActivityDetail {
-  id: string;
-  name: string;
-  description: string | null;
-  beginAt: string;
-  teamUpAt: string;
-  signupDeadline: string | null;
-  status: string;
-  maxPlayers: number | null;
-  canSignup: boolean;
-  canChangeMySignup: boolean;
-  mySignup: Signup | null;
-}
-
+const intents = ["SIGNUP", "SUBSTITUTE", "LEAVE"] as const;
+type Decision = SignupDecisionInput["action"];
 Page({
+  entries: [] as Tile[],
   data: {
     id: "",
     loading: true,
-    activity: null as
-      | (ActivityDetail & {
-          beginAtLabel: string;
-          teamUpAtLabel: string;
-          deadlineLabel: string;
-          maxPlayersLabel: string;
-        })
-      | null,
-    characters: [] as Character[],
-    characterLabels: [] as string[],
-    selectedCharacterIndex: 0,
-    specLabels: [] as string[],
-    specValues: [] as number[],
-    selectedSpecIndex: 0,
     error: "",
-    submitting: false,
+    busy: false,
+    actionError: "",
+    info: false,
+    infoHeight: 0,
+    filter: "",
+    header: null as ReturnType<typeof detailHeader> | null,
+    groups: [] as ReturnType<typeof sections>,
+    filters: [] as ReturnType<typeof roster>["filters"],
+    canDecide: false,
+    drawer: "",
+    selected: null as Tile | null,
+    decision: "" as Decision | "",
+    decisionLabel: "",
+    reason: "",
+    intents: ["报名", "替补", "请假"],
+    intent: 0,
+    characters: [] as ReturnType<typeof option>[],
+    hero: 0,
+    spec: 0,
+    note: "",
+    leaveReason: "",
+    loadingHeroes: false,
+    heroError: "",
+    myId: "",
+    preferredId: 0,
   },
   onLoad(options: Record<string, string | undefined>) {
-    this.setData({ id: options.id ? decodeURIComponent(options.id) : "" });
-    void this.load();
+    this.setData({ id: options.id || "" });
+  },
+  onShow() {
+    if (!this.data.drawer) void this.load();
+  },
+  async onPullDownRefresh() {
+    try {
+      if (!this.data.drawer) await this.load();
+    } finally {
+      wx.stopPullDownRefresh();
+    }
   },
   async load() {
-    if (!this.data.id) return;
-    this.setData({ loading: true, error: "" });
+    this.setData({ loading: !this.data.header, error: "", drawer: "", selected: null, characters: [] });
     try {
-      const [activity, characters] = await Promise.all([
-        apiRequest<ActivityDetail>(`/activities/${encodeURIComponent(this.data.id)}`),
-        apiRequest<Character[]>("/characters"),
-      ]);
-      const activeCharacters = characters.filter((character) => !character.isRetired);
-      const currentIndex = Math.max(
-        0,
-        activeCharacters.findIndex((character) => character.id === activity.mySignup?.character.id),
-      );
-      const selectedSpec = activeCharacters[currentIndex]?.availableSpecs ?? [];
-      const specIndex = Math.max(
-        0,
-        selectedSpec.findIndex((spec) => spec.id === activity.mySignup?.preferredSpecId),
-      );
+      const user = await requireMember();
+      if (!user) return;
+      if (!/^\d+$/.test(this.data.id)) throw new Error("活动不存在");
+      const activity = await apiRequest<ActivityDetail>(`/activities/${this.data.id}`);
+      const { entries, filters, canDecide } = roster(activity, user.id);
+      this.entries = entries;
+      const mine = activity.mySignup?.status === "CANCELLED" ? null : activity.mySignup;
+      const filter = filters.some((item) => item.key === this.data.filter && item.count) ? this.data.filter : "";
       this.setData({
-        loading: false,
-        activity: {
-          ...activity,
-          beginAtLabel: formatDate(activity.beginAt),
-          teamUpAtLabel: formatDate(activity.teamUpAt),
-          deadlineLabel: activity.signupDeadline ? formatDate(activity.signupDeadline) : "未设置",
-          maxPlayersLabel: activity.maxPlayers == null ? "不限人数" : `建议 ${activity.maxPlayers} 人`,
-        },
-        characters: activeCharacters,
-        characterLabels: activeCharacters.map(
-          (character) =>
-            `${character.name} · ${character.realm} · ${character.className}${character.activeSpecName ? ` · 当前${character.activeSpecName}` : ""}${character.isMain ? "（主角色）" : ""}${character.verificationStatus === "VERIFIED" ? "" : " · 未验证"}`,
-        ),
-        selectedCharacterIndex: currentIndex,
-        specLabels: selectedSpec.map((spec) => spec.name),
-        specValues: selectedSpec.map((spec) => spec.id),
-        selectedSpecIndex: specIndex,
+        header: detailHeader(activity),
+        groups: sections(entries, filter),
+        filters,
+        canDecide,
+        filter,
+        intent: mine ? intents.indexOf(mine.signupIntent) : 0,
+        note: mine?.note ?? "",
+        leaveReason: mine?.leaveReason ?? "",
+        myId: mine?.character?.id ?? "",
+        preferredId: mine?.preferredSpecId ?? 0,
       });
     } catch (error) {
-      this.setData({ loading: false, error: error instanceof Error ? error.message : "活动加载失败" });
+      this.setData({ error: showError(error, "活动加载失败") });
+    } finally {
+      this.setData({ loading: false });
     }
+  },
+  coverError() {
+    if (this.data.header) this.setData({ "header.cover": null });
+  },
+  toggleInfo() {
+    if (this.data.info) {
+      this.setData({ info: false });
+      return;
+    }
+    this.createSelectorQuery()
+      .select(".time-inside")
+      .boundingClientRect((rect) => {
+        if (rect) this.setData({ infoHeight: Math.ceil(rect.height), info: true });
+      })
+      .exec();
+  },
+  tactics() {
+    wx.navigateTo({ url: `/pages/tactics/index?id=${this.data.id}` });
+  },
+  memberTap,
+  filterStatus(event: WechatMiniprogram.TouchEvent) {
+    const key = String(event.currentTarget.dataset.key);
+    const filter = this.data.filter === key ? "" : key;
+    this.setData({ filter, groups: sections(this.entries, filter) });
+  },
+  focus(event: WechatMiniprogram.TouchEvent) {
+    const selected = this.entries.find((item) => item.userId === String(event.currentTarget.dataset.id));
+    if (!selected) return;
+    this.setData({ selected, drawer: "member", decision: "", reason: "", actionError: "" });
+  },
+  viewProfile() {
+    const userId = this.data.selected?.userId;
+    if (userId && !this.data.busy) {
+      this.close();
+      openMember(userId);
+    }
+  },
+  chooseDecision(event: WechatMiniprogram.TouchEvent) {
+    this.pickDecision(Number(event.currentTarget.dataset.index));
+  },
+  pickDecision(index: number) {
+    const action = this.data.selected?.actions[index];
+    if (action) this.setData({ decision: action.action, decisionLabel: action.label, reason: "", actionError: "" });
+  },
+  reasonInput(event: WechatMiniprogram.Input) {
+    this.setData({ reason: event.detail.value });
+  },
+  async decide() {
+    const { decision, reason, selected, busy, id } = this.data;
+    if (!selected || !decision || busy || !selected.actions.some((item) => item.action === decision)) return;
+    if (decision === "REJECT" && !reason.trim()) {
+      this.setData({ actionError: "请填写拒绝原因" });
+      return;
+    }
+    await this.change(
+      `/activities/${id}/signups/${selected.signupId}/decision`,
+      "POST",
+      {
+        action: decision,
+        reason: reason.trim() || null,
+        orderIndex: selected.orderIndex,
+      },
+      "已处理报名",
+    );
+  },
+  close() {
+    if (!this.data.busy) this.setData({ drawer: "", selected: null, actionError: "", decision: "" });
+  },
+  freeze() {},
+  async openSignup() {
+    if (!this.data.header?.editable || this.data.busy || this.data.loadingHeroes) return;
+    this.setData({ drawer: "signup", loadingHeroes: true, heroError: "", actionError: "" });
+    try {
+      const characters = (await apiRequest<CharacterSummary[]>("/characters"))
+        .filter((hero) => !hero.isRetired)
+        .map(option);
+      const hero = Math.max(
+        0,
+        characters.findIndex((character) => character.id === this.data.myId),
+      );
+      this.setData({ characters, hero, spec: this.defaultSpec(characters[hero]) });
+    } catch (error) {
+      this.setData({ heroError: showError(error, "角色加载失败") });
+    } finally {
+      this.setData({ loadingHeroes: false });
+    }
+  },
+  defaultSpec(hero: ReturnType<typeof option> | undefined) {
+    if (!hero) return 0;
+    return Math.max(
+      0,
+      hero.specs.findIndex((spec) =>
+        hero.id === this.data.myId && this.data.preferredId
+          ? spec.id === this.data.preferredId
+          : spec.name === hero.active,
+      ),
+    );
   },
   selectCharacter(event: WechatMiniprogram.PickerChange) {
-    const selectedCharacterIndex = Number(event.detail.value);
-    const specs = this.data.characters[selectedCharacterIndex]?.availableSpecs ?? [];
-    this.setData({
-      selectedCharacterIndex,
-      specLabels: specs.map((spec) => spec.name),
-      specValues: specs.map((spec) => spec.id),
-      selectedSpecIndex: 0,
-    });
+    const hero = Number(event.detail.value);
+    this.setData({ hero, spec: this.defaultSpec(this.data.characters[hero]) });
   },
-  selectSpec(event: WechatMiniprogram.PickerChange) {
-    this.setData({ selectedSpecIndex: Number(event.detail.value) });
+  selectSpec(event: WechatMiniprogram.TouchEvent) {
+    this.setData({ spec: Number(event.currentTarget.dataset.index) });
   },
-  async signup(event: WechatMiniprogram.CustomEvent) {
-    const character = this.data.characters[this.data.selectedCharacterIndex];
-    if (!character) {
-      wx.showToast({ title: "请先通过 WCL 添加角色", icon: "none" });
+  changeIntent(event: WechatMiniprogram.TouchEvent) {
+    this.setData({ intent: Number(event.currentTarget.dataset.index), actionError: "" });
+  },
+  editNote(event: WechatMiniprogram.Input) {
+    if (this.data.intent === 2) this.setData({ leaveReason: event.detail.value });
+    else this.setData({ note: event.detail.value });
+  },
+  async signup() {
+    if (!this.data.header?.editable || this.data.busy) return;
+    const { characters, hero, spec, id, intent, note, leaveReason } = this.data;
+    const character = characters[hero];
+    const preferredSpecId = character?.specs[spec]?.id;
+    if (intent === 2 && !leaveReason.trim()) {
+      this.setData({ actionError: "请填写请假原因" });
       return;
     }
-    const preferredSpecId = this.data.specValues[this.data.selectedSpecIndex];
-    if (!preferredSpecId) {
-      wx.showToast({ title: "请选择本次活动专精", icon: "none" });
+    if (intent !== 2 && !preferredSpecId) {
+      this.setData({ actionError: "请选择出战角色和专精" });
       return;
     }
-    this.setData({ submitting: true, error: "" });
-    try {
-      await apiRequest(`/activities/${this.data.id}/signups`, {
-        method: "POST",
-        data: {
-          characterId: character.id,
-          preferredSpecId,
-          note: event.detail.value.note || null,
-          choices: [],
-        },
-      });
-      wx.showToast({ title: "报名已提交", icon: "success" });
-      await this.load();
-    } catch (error) {
-      this.setData({ error: error instanceof Error ? error.message : "报名失败" });
-    } finally {
-      this.setData({ submitting: false });
-    }
+    await this.change(
+      `/activities/${id}/signups`,
+      "POST",
+      intent === 2
+        ? { intent: "LEAVE", leaveReason: leaveReason.trim() }
+        : { intent: intents[intent], characterId: character.id, preferredSpecId, note: note.trim() || null },
+      intent === 2 ? "已提交请假" : "已提交报名",
+    );
   },
   cancelSignup() {
-    wx.showModal({
-      title: "取消报名",
-      content: "只有截止前且尚未确认的报名可以取消。",
-      success: (result) => {
-        if (result.confirm) void this.cancelConfirmed();
-      },
-    });
+    if (this.data.header?.canCancel && !this.data.busy)
+      void this.change(`/activities/${this.data.id}/signups/me`, "DELETE", {}, "已撤回");
   },
-  async cancelConfirmed() {
-    this.setData({ submitting: true, error: "" });
+  async change(path: string, method: "POST" | "DELETE", data: Record<string, unknown>, message: string) {
+    if (this.data.busy) return;
+    this.setData({ busy: true, actionError: "" });
     try {
-      await apiRequest(`/activities/${this.data.id}/signups/me`, { method: "DELETE" });
-      wx.showToast({ title: "报名已取消", icon: "success" });
+      await apiRequest(path, { method, data });
+      activityChanged();
+      wx.showToast({ title: message, icon: "success" });
       await this.load();
     } catch (error) {
-      this.setData({ error: error instanceof Error ? error.message : "取消失败" });
+      this.setData({ actionError: showError(error, "提交失败，请重试") });
     } finally {
-      this.setData({ submitting: false });
+      this.setData({ busy: false });
     }
   },
 });
-
-function formatDate(value: string) {
-  const parts = new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(value));
-  return parts;
-}

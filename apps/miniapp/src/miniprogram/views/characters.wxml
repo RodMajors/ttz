@@ -1,0 +1,9 @@
+<view class="muted empty" wx:if="{{!loading && !error && !heroes.length}}">暂无游戏角色</view>
+<view class="directory-row row {{item.isRetired ? 'retired' : ''}}" wx:for="{{heroes}}" wx:key="id">
+  <view class="square" style="color:{{item.color}}">{{item.initial}}<image wx:if="{{item.icon}}" src="{{item.icon}}" mode="aspectFill"/></view>
+  <view class="grow">
+    <view class="person-name" style="color:{{item.color}}">{{item.name}} <text class="subtle">{{item.isRetired ? '已退役' : item.isMain ? '主角色' : ''}}</text></view>
+    <view class="subtle">{{item.specialty}} · {{item.realm}}</view>
+  </view>
+  <view class="right">{{item.itemLevel}}<view class="subtle">装等</view></view>
+</view>

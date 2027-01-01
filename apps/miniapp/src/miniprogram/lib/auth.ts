@@ -1,18 +1,7 @@
-import { apiRequest, saveSession } from "./api";
+import { apiRequest, clearSession, hasSession, MiniappApiError, saveSession } from "./api";
+import type { AuthUserDto } from "./contracts";
 
-export interface CurrentUser {
-  id: string;
-  name: string;
-  wxNickname: string | null;
-  guildNickname: string | null;
-  avatar: string | null;
-  privilege: 0 | 1 | 2;
-  isApproved: boolean;
-  approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
-  rejectReason: string | null;
-  profileComplete: boolean;
-  status: number;
-}
+export type CurrentUser = AuthUserDto;
 
 interface LoginResult {
   accessToken: string;
@@ -22,41 +11,22 @@ interface LoginResult {
   user: CurrentUser;
 }
 
-export async function loginWithWechat(profile?: { wxNickname?: string; avatarPath?: string }) {
+export async function loginWithWechat() {
   const code = await new Promise<string>((resolve, reject) => {
     wx.login({
       success(result) {
         if (result.code) resolve(result.code);
         else reject(new Error("微信未返回登录凭证"));
       },
-      fail: reject,
+      fail: () => reject(new Error("微信登录失败，请重试")),
     });
   });
   const result = await apiRequest<LoginResult>("/auth/wechat/code-login", {
     method: "POST",
-    data: { code, ...(profile?.wxNickname ? { wxNickname: profile.wxNickname } : {}) },
+    data: { code },
   });
   saveSession(result);
-  let user = result.user;
-  let authorizationError: string | undefined;
-  if (profile?.wxNickname && !user.wxNickname) {
-    try {
-      user = await apiRequest<CurrentUser>("/auth/wechat-profile", {
-        method: "PUT",
-        data: { wxNickname: profile.wxNickname },
-      });
-    } catch (error) {
-      authorizationError = error instanceof Error ? error.message : "微信名称保存失败，可稍后在个人资料中重试";
-    }
-  }
-  if (profile?.avatarPath && !user.avatar) {
-    try {
-      user = await uploadAvatar(profile.avatarPath);
-    } catch (error) {
-      authorizationError ??= error instanceof Error ? error.message : "头像上传失败，可稍后在个人资料中重试";
-    }
-  }
-  return { user, authorizationError };
+  return result.user;
 }
 
 export async function uploadAvatar(filePath: string) {
@@ -73,7 +43,13 @@ export async function uploadAvatar(filePath: string) {
           reject(new Error("头像上传失败，请稍后重试"));
           return;
         }
-        const envelope = JSON.parse(response.data) as { data?: CurrentUser; error?: { message?: string } };
+        let envelope: { data?: CurrentUser; error?: { message?: string } };
+        try {
+          envelope = JSON.parse(response.data);
+        } catch {
+          reject(new Error("头像上传结果异常，请刷新资料"));
+          return;
+        }
         if (!envelope.data) {
           reject(new Error(envelope.error?.message ?? "头像上传失败"));
           return;
@@ -95,4 +71,37 @@ export async function loginWithLocalDevAccount() {
 
 export function getCurrentUser() {
   return apiRequest<CurrentUser>("/auth/me");
+}
+
+export const entryPath = "/pages/index/index";
+export const campPath = "/pages/camp/index";
+
+export async function restoreUser() {
+  if (!hasSession()) return null;
+  try {
+    return await getCurrentUser();
+  } catch (error) {
+    if (error instanceof MiniappApiError && error.statusCode === 401 && !hasSession()) return null;
+    throw error;
+  }
+}
+
+export async function requireMember() {
+  const user = await restoreUser();
+  if (user?.isApproved) return user;
+  wx.reLaunch({ url: entryPath });
+  return null;
+}
+
+export async function logout() {
+  try {
+    await apiRequest("/auth/logout", { method: "POST" });
+  } finally {
+    clearSession();
+    wx.reLaunch({ url: entryPath });
+  }
+}
+
+export function showError(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
 }
