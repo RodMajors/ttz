@@ -1,0 +1,15 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/api/package.json
+!apps/worker/package.json
+!packages/*/package.json
+!packages/database/prisma/**
+!apps/web/.next/standalone/**
+!apps/web/.next/static/**
+!apps/web/public/**
+!apps/api/dist/server.cjs
+!apps/worker/dist/worker.cjs
+**/.env
+**/.env.*

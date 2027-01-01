@@ -1,34 +1,116 @@
-name: Frontend CI
+name: TTZ CI and release
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, release]
+
+permissions:
+  contents: read
+
+env:
+  NEXT_PUBLIC_SITE_URL: https://ttzwow.com
+  NEXT_PUBLIC_API_BASE_URL: https://ttzwow.com/api
+  MINIAPP_API_BASE_URL: https://ttzwow.com/api
+  NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
   validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-root
+          MYSQL_DATABASE: ttz_test
+          MYSQL_USER: ttz_ci
+          MYSQL_PASSWORD: ci-only-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: --health-cmd="redis-cli ping" --health-interval=5s --health-retries=10
     env:
-      DATABASE_URL: mysql://user:password@127.0.0.1:3306/ttz_test
-      REDIS_URL: redis://127.0.0.1:6379
+      DATABASE_URL: mysql://ttz_ci:ci-only-password@127.0.0.1:3306/ttz_test
+      REDIS_URL: redis://127.0.0.1:6379/0
       REDIS_ENABLED: "false"
+      HUSKY: "0"
+    outputs:
+      version: ${{ steps.publish.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
         with:
-          version: 12.31.0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 26.13.1
-          cache: pnpm
+      - run: npm install --global pnpm@12.31.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
       - run: pnpm db:validate
+      - run: pnpm --filter @ttz/database exec prisma migrate deploy
       - run: pnpm typecheck
       - run: pnpm check
       - run: pnpm test
       - run: pnpm build
+      - name: Build and smoke-test Linux images
+        run: bash deploy/ci-images.sh
+      - name: Publish the tested images
+        id: publish
+        if: github.event_name == 'push' && github.ref == 'refs/heads/release' && !github.event.created && !github.event.deleted
         env:
-          NEXT_PUBLIC_API_BASE_URL: http://localhost:3001/api
-          NEXT_PUBLIC_SITE_URL: http://localhost:3000
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          version="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          for service in web backend; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}-$service:$version"
+            docker tag "ttz-$service:ci" "$image"
+            docker push "$image"
+          done
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release' && !github.event.created && !github.event.deleted
+    needs: validate
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: ttz-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy only the current release head
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          DEPLOY_HOST: ${{ vars.TTZ_DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ vars.TTZ_DEPLOY_PORT || '22' }}
+          DEPLOY_KEY: ${{ secrets.TTZ_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.TTZ_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/release" --jq .sha)
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "A newer release superseded this build."
+            exit 0
+          fi
+          : "${DEPLOY_HOST:?Missing TTZ_DEPLOY_HOST}" "${DEPLOY_KEY:?Missing TTZ_DEPLOY_KEY}" "${KNOWN_HOSTS:?Missing TTZ_KNOWN_HOSTS}"
+          umask 077
+          keydir=$(mktemp -d)
+          trap 'rm -f "$keydir/key" "$keydir/known_hosts"; rmdir "$keydir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$keydir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$keydir/known_hosts"
+          ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=20 \
+            -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$keydir/known_hosts" \
+            -p "$DEPLOY_PORT" -i "$keydir/key" "ttz-deploy@$DEPLOY_HOST" "deploy $VERSION"
