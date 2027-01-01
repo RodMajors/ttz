@@ -14,6 +14,32 @@ flock -n 9 || { echo 'Another deployment is active' >&2; exit 1; }
 compose() {
   docker compose --project-name ttz --file /opt/ttz/compose.yaml "$@"
 }
+pull_image() {
+  local service=$1 attempt output reason
+  for attempt in 1 2 3 4; do
+    echo "Pulling TTZ $service (attempt $attempt/4)"
+    if output=$(compose pull --quiet "$service" 2>&1); then
+      return 0
+    fi
+    case "${output,,}" in
+      *unauthorized*|*denied*|*"401 unauthorized"*|*"403 forbidden"*)
+        echo "GHCR denied access to TTZ $service. Check package permissions and login." >&2
+        return 1 ;;
+      *"no space left"*)
+        echo "Insufficient disk space for TTZ $service." >&2
+        return 1 ;;
+      *"connection reset"*) reason="connection reset" ;;
+      *timeout*|*"deadline exceeded"*) reason="timeout" ;;
+      *"manifest unknown"*|*"not found"*) reason="image not found" ;;
+      *) reason="registry or transport error" ;;
+    esac
+    echo "TTZ $service pull failed: $reason. Download details withheld." >&2
+    if (( attempt < 4 )); then
+      sleep "$((5 * attempt))"
+    fi
+  done
+  return 1
+}
 previous=""
 if [[ -f current ]]; then
   previous=$(cat current)
@@ -23,14 +49,15 @@ for file in api.env worker.env migrate.env backup.cnf; do
   [[ -s /etc/ttz/$file ]] || { echo "Missing /etc/ttz/$file" >&2; exit 1; }
 done
 compose config --quiet
-compose pull web api
+pull_image web
+pull_image api
 install -d -m 700 /var/backups/ttz
 backup="/var/backups/ttz/$(date -u +%Y%m%dT%H%M%SZ)-$TTZ_VERSION.sql.gz"
 mysqldump --defaults-extra-file=/etc/ttz/backup.cnf --single-transaction --quick \
   --no-tablespaces --set-gtid-purged=OFF --databases ttz | gzip > "$backup.partial"
 gzip -t "$backup.partial"
 mv "$backup.partial" "$backup"
-compose run --rm --no-deps migrate
+compose run --rm --no-deps --pull never migrate
 healthy() {
   compose up -d --wait --wait-timeout 120 --pull never web api worker &&
     curl -fsS --max-time 8 http://127.0.0.1:13001/api/health/ready >/dev/null &&
