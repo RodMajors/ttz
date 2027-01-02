@@ -20,6 +20,7 @@ import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
+  ApiConsumes,
   ApiCookieAuth,
   ApiCreatedResponse,
   ApiNotFoundResponse,
@@ -41,8 +42,10 @@ import {
   qrSessionStatusSchema,
   refreshTokenSchema,
   type WechatCodeLoginInput,
+  type WechatLoginConsentInput,
   type WechatProfileInput,
   wechatCodeLoginSchema,
+  wechatLoginConsentSchema,
   wechatProfileSchema,
 } from "@ttz/contracts";
 import type { Request, Response } from "express";
@@ -64,12 +67,40 @@ export class AuthController {
   ) {}
 
   @Public()
-  @Post("wechat/code-login")
-  @ApiOperation({ summary: "使用微信登录码登录" })
+  @Post(["wechat/code-login", "wechat/sign-in"])
+  @ApiOperation({ summary: "微信登录，未完善身份时返回 WECHAT_PROFILE_REQUIRED，不创建用户或会话" })
   @ApiBody({ schema: toOpenApiSchema(wechatCodeLoginSchema, "input") })
   @ApiCreatedResponse({ schema: toOpenApiSchema(authSessionResultSchema) })
   codeLogin(@Body(new ZodValidationPipe(wechatCodeLoginSchema)) body: WechatCodeLoginInput) {
     return this.auth.loginWithWechat(body);
+  }
+
+  @Public()
+  @Post("wechat/complete-login")
+  @ApiOperation({
+    summary: "确认微信昵称和头像后完成登录",
+    description: "首次提交采用 multipart/form-data，头像字段为 avatar，最大 2 MiB。已有头像时可使用 JSON。",
+  })
+  @ApiConsumes("multipart/form-data", "application/json")
+  @ApiBody({
+    schema: {
+      type: "object",
+      required: ["code", "consent"],
+      properties: {
+        code: { type: "string" },
+        consent: { type: "string", enum: ["yes"] },
+        wxNickname: { type: "string" },
+        avatar: { type: "string", format: "binary" },
+      },
+    },
+  })
+  @ApiCreatedResponse({ schema: toOpenApiSchema(authSessionResultSchema) })
+  @UseInterceptors(FileInterceptor("avatar", { limits: { fileSize: 2 * 1024 * 1024, fields: 3, files: 1 } }))
+  completeLogin(
+    @Body(new ZodValidationPipe(wechatLoginConsentSchema)) body: WechatLoginConsentInput,
+    @UploadedFile() file?: AvatarFile,
+  ) {
+    return this.auth.loginWithWechat(body, file);
   }
 
   @Public()

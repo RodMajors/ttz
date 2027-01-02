@@ -25,6 +25,7 @@
     "backgroundColorTop": "#08090b",
     "backgroundColorBottom": "#08090b"
   },
+  "__usePrivacyCheck__": true,
   "tabBar": {
     "color": "#85868d",
     "selectedColor": "#ffffff",

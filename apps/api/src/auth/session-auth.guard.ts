@@ -5,7 +5,7 @@ import { PrismaService } from "../database/prisma.service";
 import { IS_PUBLIC_KEY } from "./auth.decorators";
 import { hash } from "./auth.service";
 import type { AuthRequest } from "./auth.types";
-import { activeGroupIds, activeMemberships, type Memberships } from "./membership";
+import { activeGroupIds, activeMemberships, hasLoginProfile, type Memberships } from "./membership";
 
 @Injectable()
 export class SessionAuthGuard implements CanActivate {
@@ -26,7 +26,13 @@ export class SessionAuthGuard implements CanActivate {
       where: { accessTokenHash: hash(credential) },
       include: { user: { include: activeMemberships } },
     });
-    if (!session || session.revokedAt || session.accessExpiresAt <= new Date() || session.user.status !== 1)
+    if (
+      !session ||
+      session.revokedAt ||
+      session.accessExpiresAt <= new Date() ||
+      session.user.status !== 1 ||
+      !hasLoginProfile(session.user)
+    )
       throw required();
     request.user = toAuthUser(session.user);
     request.authSessionId = session.id;

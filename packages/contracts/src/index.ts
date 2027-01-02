@@ -13,10 +13,13 @@ export type Privilege = z.infer<typeof privilegeSchema>;
 
 export const wechatCodeLoginSchema = z.object({
   code: z.string().trim().min(6).max(128),
-  wxNickname: z.string().trim().min(1).max(255).optional(),
-  guildNickname: z.string().trim().min(1).max(255).optional(),
 });
 export type WechatCodeLoginInput = z.infer<typeof wechatCodeLoginSchema>;
+export const wechatLoginConsentSchema = wechatCodeLoginSchema.extend({
+  consent: z.literal("yes"),
+  wxNickname: z.string().trim().min(1).max(255).optional(),
+});
+export type WechatLoginConsentInput = z.infer<typeof wechatLoginConsentSchema>;
 
 export const memberProfileSchema = z.object({
   name: z.string().trim().min(1).max(255).nullable().optional(),

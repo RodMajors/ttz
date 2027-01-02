@@ -1,0 +1,11 @@
+.login-veil,.login-drawer {position:fixed;left:0;right:0;bottom:0;z-index:1000}
+.login-veil {top:0;background:rgba(0,0,0,.68)}
+.login-drawer {z-index:1001;height:82vh;max-height:90vh;background:#14171c;border-top:1rpx solid #373d47;animation:login-rise .22s ease-out}
+.login-drawer form {display:block;padding:16rpx 40rpx calc(20rpx + env(safe-area-inset-bottom))}
+.login-grip {width:68rpx;height:6rpx;background:#5e6370;margin:0 auto 36rpx;border-radius:4rpx}
+.login-drawer .kicker {letter-spacing:3rpx}
+.login-drawer .fields {margin:28rpx 0}
+.login-avatar {width:auto;padding:20rpx 0;gap:20rpx;font-size:27rpx;color:#bcdfff}
+.login-photo {height:88rpx;width:88rpx;border-radius:50%;background:#242b34}
+.login-name {flex:1;min-width:0;width:0;box-sizing:border-box;text-align:right;font-size:29rpx;margin:0}
+@keyframes login-rise {from{transform:translateY(100%)}to{transform:translateY(0)}}

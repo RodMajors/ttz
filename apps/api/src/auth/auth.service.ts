@@ -1,44 +1,92 @@
 import { createHash, randomBytes } from "node:crypto";
-import { ConflictException, Inject, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from "@nestjs/common";
 import {
   approvalStatuses,
   type MemberProfileInput,
   type WechatCodeLoginInput,
+  type WechatLoginConsentInput,
   type WechatProfileInput,
 } from "@ttz/contracts";
 import { PrismaService } from "../database/prisma.service";
 import type { AuthUser } from "./auth.types";
+import { type AvatarFile, AvatarStorageService } from "./avatar-storage.service";
 import { LOCAL_DEV_OPENID, LOCAL_DEV_OPENID_PREFIX } from "./local-dev-auth.constants";
-import { activeGroupIds, activeMemberships, type Memberships } from "./membership";
+import { activeGroupIds, activeMemberships, hasLoginProfile, type Memberships } from "./membership";
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 
 @Injectable()
 export class AuthService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(AvatarStorageService) private readonly avatarStorage: AvatarStorageService,
+  ) {}
 
-  async loginWithWechat(input: WechatCodeLoginInput) {
+  async loginWithWechat(input: WechatCodeLoginInput | WechatLoginConsentInput, file?: AvatarFile) {
     const identity = await this.exchangeWechatCode(input.code);
-    const user = await this.prisma.user.upsert({
-      include: activeMemberships,
+    const existing = await this.prisma.user.findUnique({
       where: { openid: identity.openid },
-      create: {
-        openid: identity.openid,
-        isApproved: 3,
-        last_login_at: new Date(),
-        unionid: identity.unionid,
-        wxNickname: input.wxNickname,
-        guildNickname: input.guildNickname,
-      },
-      update: {
-        unionid: identity.unionid,
-        last_login_at: new Date(),
-      },
+      select: { id: true, status: true, avatar: true, wxNickname: true, name: true, guildNickname: true },
     });
-    if (user.status !== 1) {
+    if (existing && existing.status !== 1) {
       throw new UnauthorizedException({ code: "ACCOUNT_DISABLED", message: "账号已停用" });
     }
-    return { ...(await this.issueSession(user.id, 1, true)), user: this.toAuthUser(user) };
+    const consent = "consent" in input && input.consent === "yes" ? input : null;
+    const needsNickname = !existing?.wxNickname?.trim();
+    const needsAvatar = !existing?.avatar;
+    if ((needsAvatar || needsNickname) && !consent) {
+      throw new ConflictException({
+        code: "WECHAT_PROFILE_REQUIRED",
+        message: "请确认微信昵称和头像后再登录",
+        details: { needsNickname, needsAvatar },
+      });
+    }
+    const wxNickname = needsNickname ? consent?.wxNickname?.trim() : existing?.wxNickname;
+    if (!wxNickname || (needsAvatar && !file)) throw new BadRequestException("请提供微信昵称和头像");
+    const uploaded = needsAvatar && file ? await this.avatarStorage.upload(existing?.id ?? null, file) : null;
+    const login = { unionid: identity.unionid, last_login_at: new Date() };
+    try {
+      return await this.prisma.$transaction(async (transaction) => {
+        const user = existing
+          ? await transaction.user.update({
+              where: { id: existing.id, status: 1, avatar: existing.avatar, wxNickname: existing.wxNickname },
+              include: activeMemberships,
+              data: {
+                ...login,
+                avatar: uploaded?.url,
+                wxNickname: needsNickname ? wxNickname : undefined,
+                name: !existing.name && consent ? wxNickname : undefined,
+                guildNickname: !existing.guildNickname && consent ? wxNickname : undefined,
+              },
+            })
+          : await transaction.user.create({
+              include: activeMemberships,
+              data: {
+                ...login,
+                openid: identity.openid,
+                isApproved: 3,
+                wxNickname,
+                name: wxNickname,
+                guildNickname: wxNickname,
+                avatar: uploaded?.url,
+              },
+            });
+        return { ...(await this.issueSession(user.id, 1, true, transaction)), user: this.toAuthUser(user) };
+      });
+    } catch (error) {
+      if (uploaded) await this.avatarStorage.remove(uploaded.key).catch(() => undefined);
+      if (error && typeof error === "object" && "code" in error && (error.code === "P2002" || error.code === "P2025")) {
+        throw new ConflictException("账号状态已变更，请重新登录");
+      }
+      throw error;
+    }
   }
 
   async listLocalDevAccounts() {
@@ -84,7 +132,8 @@ export class AuthService {
       session.revokedAt ||
       !session.refreshExpiresAt ||
       session.refreshExpiresAt <= new Date() ||
-      session.user.status !== 1
+      session.user.status !== 1 ||
+      !hasLoginProfile(session.user)
     ) {
       throw new UnauthorizedException({ code: "REFRESH_TOKEN_INVALID", message: "登录已失效，请重新登录" });
     }
@@ -236,6 +285,7 @@ export class AuthService {
     }
     const login = await this.prisma.loginSession.findFirst({
       where: { loginNo, browserSecretHash: hash(browserSecret) },
+      include: { user: { select: { openid: true, wxNickname: true, avatar: true } } },
     });
     if (!login) throw invalidQrSession();
     if (login.expireAt <= new Date() && login.status < 3) {
@@ -249,7 +299,7 @@ export class AuthService {
     if (login.status === 1) return { status: "SCANNED" as const };
     if (login.status === 3) return { status: "EXPIRED" as const };
     if (login.status === 4) return { status: "CANCELLED" as const };
-    if (!login.userId || login.consumedAt) throw invalidQrSession();
+    if (!login.userId || login.consumedAt || !login.user || !hasLoginProfile(login.user)) throw invalidQrSession();
     const userId = login.userId;
     const accessToken = token();
     const accessExpiresAt = addSeconds(sessionTtl());
@@ -269,12 +319,17 @@ export class AuthService {
     };
   }
 
-  private async issueSession(userId: bigint, kind: number, withRefresh: boolean) {
+  private async issueSession(
+    userId: bigint,
+    kind: number,
+    withRefresh: boolean,
+    database: Pick<PrismaService, "authSession"> = this.prisma,
+  ) {
     const accessToken = token();
     const refreshToken = withRefresh ? token() : undefined;
     const accessExpiresAt = addSeconds(kind === 0 ? sessionTtl() : ACCESS_TOKEN_TTL_SECONDS);
     const refreshExpiresAt = refreshToken ? addSeconds(sessionTtl()) : null;
-    const session = await this.prisma.authSession.create({
+    const session = await database.authSession.create({
       data: {
         userId,
         accessTokenHash: hash(accessToken),

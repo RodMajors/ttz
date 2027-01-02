@@ -1,3 +1,4 @@
+<page-meta page-style="{{profileOpen ? 'overflow: hidden;' : ''}}" />
 <view class="entry">
   <view class="scene {{user ? 'scene-short' : ''}}">
     <image class="sky" src="/assets/firmament.jpg" />
@@ -18,7 +19,7 @@
     <view wx:if="{{loading}}" class="muted center">正在返回营地…</view>
     <block wx:elif="{{!user}}">
       <button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="login">微信登录</button>
-      <view class="footnote">首次登录将建立访客账号，入会需单独申请</view>
+      <view class="footnote">首次登录需确认昵称和头像，入会需单独申请</view>
       <button wx:if="{{localDev}}" class="text-button" bindtap="localLogin" disabled="{{busy}}">本地测试登录</button>
     </block>
     <block wx:else>
@@ -35,6 +36,35 @@
       <button class="secondary" bindtap="scanLogin"><image src="/assets/scan.png" class="icon" />扫码登录网站</button>
       <button class="text-button" bindtap="logout">退出登录</button>
     </block>
-    <view class="error" wx:if="{{error}}" bindtap="reload">{{error}} · 点此重试</view>
+    <view class="error" wx:if="{{error && !profileOpen}}" bindtap="reload">{{error}} · 点此重试</view>
   </view>
 </view>
+<block wx:if="{{profileOpen}}">
+  <view class="login-veil" bindtap="cancelLogin" />
+  <scroll-view class="login-drawer" scroll-y>
+    <form bindsubmit="confirmProfile">
+      <view class="login-grip" />
+      <view class="kicker">暮色营地　/　TTZ</view>
+      <view class="headline">确认登录资料</view>
+      <view class="muted">昵称和头像用于公会内展示与身份核对。确认后不可自行更换。</view>
+      <view class="fields">
+        <view class="row line">
+          <text>微信头像</text>
+          <button wx:if="{{needsAvatar}}" class="login-avatar" open-type="chooseAvatar" bindchooseavatar="chooseAvatar" disabled="{{busy}}">
+            <image class="login-photo" src="{{avatarPath || '/assets/person.png'}}" mode="aspectFill" />
+            <text>{{avatarPath ? '重新选择' : '选择头像'}}　›</text>
+          </button>
+          <text wx:else class="subtle">已设置</text>
+        </view>
+        <label wx:if="{{needsNickname}}" class="row line">微信昵称
+          <input class="login-name" type="nickname" name="wxNickname" maxlength="255" disabled="{{busy}}" placeholder="点此填写微信昵称" adjust-position cursor-spacing="40" />
+        </label>
+        <view wx:else class="row line"><text>微信昵称</text><text class="subtle">已设置</text></view>
+      </view>
+      <view class="subtle">新账号默认用此昵称作为 TTZ 群昵称和站内显示名，之后可分别修改。</view>
+      <view wx:if="{{error}}" class="error">{{error}}</view>
+      <button class="primary" form-type="submit" loading="{{busy}}" disabled="{{busy}}">同意并登录</button>
+      <button class="text-button" bindtap="cancelLogin" disabled="{{busy}}">不同意，返回登录页</button>
+    </form>
+  </scroll-view>
+</block>

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../database/prisma.service";
 import { AuthService, hash } from "./auth.service";
+import type { AvatarStorageService } from "./avatar-storage.service";
 import { activeMemberships } from "./membership";
 
 describe("AuthService QR session state machine", () => {
@@ -161,17 +162,114 @@ describe("AuthService QR session state machine", () => {
     });
   });
 
-  it("creates a guest on first WeChat login and leaves existing approval untouched", async () => {
-    const upsert = vi.fn().mockResolvedValue({ ...member(), isApproved: 3, guildNickname: null });
-    const service = createService({ user: { upsert }, authSession: { create: vi.fn().mockResolvedValue({ id: 1n }) } });
+  it("does not create a guest or session before the user approves their profile", async () => {
+    const userFindUnique = vi.fn().mockResolvedValue(null);
+    const authSessionCreate = vi.fn();
+    const service = createService({ user: { findUnique: userFindUnique }, authSession: { create: authSessionCreate } });
+    vi.stubEnv("WECHAT_APP_ID", "test");
+    vi.stubEnv("WECHAT_APP_SECRET", "test");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ openid: "sample" })));
+    try {
+      await expect(service.loginWithWechat({ code: "sample" })).rejects.toMatchObject({
+        response: {
+          code: "WECHAT_PROFILE_REQUIRED",
+          details: { needsNickname: true, needsAvatar: true },
+        },
+      });
+      expect(userFindUnique).toHaveBeenCalledOnce();
+      expect(authSessionCreate).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("creates a guest and login session only after profile consent and avatar upload", async () => {
+    const user = {
+      ...member(),
+      id: 7n,
+      name: "微信成员",
+      wxNickname: "微信成员",
+      guildNickname: "微信成员",
+      avatar: "https://static.example/avatars/wechat.png",
+      isApproved: 3,
+    };
+    const transaction = {
+      user: { create: vi.fn().mockResolvedValue(user) },
+      authSession: { create: vi.fn().mockResolvedValue({ id: 12n }) },
+    };
+    const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
+      $transaction: vi.fn(async (work) => work(transaction)),
+    };
+    const avatarStorage = {
+      upload: vi.fn().mockResolvedValue({ key: "avatars/wechat.png", url: user.avatar }),
+      remove: vi.fn(),
+    };
+    const service = createService(prisma, avatarStorage);
+    const file = { buffer: Buffer.from("avatar"), mimetype: "image/png", size: 6 };
+    vi.stubEnv("WECHAT_APP_ID", "test");
+    vi.stubEnv("WECHAT_APP_SECRET", "test");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ openid: "sample" })));
+    try {
+      const result = await service.loginWithWechat({ code: "sample", consent: "yes", wxNickname: "微信成员" }, file);
+      expect(result.user).toMatchObject({ approvalStatus: "GUEST", wxNickname: "微信成员", guildNickname: "微信成员" });
+      expect(transaction.user.create).toHaveBeenCalledWith({
+        include: activeMemberships,
+        data: expect.objectContaining({
+          openid: "sample",
+          isApproved: 3,
+          name: "微信成员",
+          guildNickname: "微信成员",
+          avatar: user.avatar,
+        }),
+      });
+      expect(transaction.authSession.create).toHaveBeenCalledOnce();
+      expect(prisma.$transaction).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("does not overwrite established login-profile fields when an approved member signs in", async () => {
+    const existing = {
+      id: 7n,
+      status: 1,
+      avatar: "https://static.example/avatar.png",
+      wxNickname: "已授权微信名",
+      name: "队友显示名",
+      guildNickname: "TTZ 群名",
+    };
+    const user = { ...member(), ...existing, isApproved: 1 };
+    const transaction = {
+      user: { update: vi.fn().mockResolvedValue(user) },
+      authSession: { create: vi.fn().mockResolvedValue({ id: 12n }) },
+    };
+    const service = createService(
+      {
+        user: { findUnique: vi.fn().mockResolvedValue(existing) },
+        $transaction: vi.fn(async (work) => work(transaction)),
+      },
+      { upload: vi.fn(), remove: vi.fn() },
+    );
     vi.stubEnv("WECHAT_APP_ID", "test");
     vi.stubEnv("WECHAT_APP_SECRET", "test");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ openid: "sample" })));
     try {
       const result = await service.loginWithWechat({ code: "sample" });
-      expect(result.user).toMatchObject({ approvalStatus: "GUEST", isApproved: false });
-      expect(upsert.mock.calls[0][0].create.isApproved).toBe(3);
-      expect(upsert.mock.calls[0][0].update).not.toHaveProperty("isApproved");
+      expect(result.user).toMatchObject({ isApproved: true, wxNickname: "已授权微信名" });
+      expect(transaction.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 7n, status: 1, avatar: existing.avatar, wxNickname: existing.wxNickname },
+          data: expect.not.objectContaining({
+            wxNickname: expect.anything(),
+            name: expect.anything(),
+            guildNickname: expect.anything(),
+          }),
+        }),
+      );
+      expect(transaction.authSession.create).toHaveBeenCalledOnce();
     } finally {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
@@ -222,7 +320,8 @@ describe("AuthService QR session state machine", () => {
             id: 7n,
             name: "Member",
             guildNickname: null,
-            wxNickname: null,
+            wxNickname: "微信成员",
+            avatar: "https://static.example/avatar.png",
             privilege: 0,
             isApproved: 1,
             status: 1,
@@ -240,6 +339,25 @@ describe("AuthService QR session state machine", () => {
       }),
     );
   });
+  it("does not rotate a refresh token for an account without confirmed identity data", async () => {
+    const updateMany = vi.fn();
+    const service = createService({
+      authSession: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 1n,
+          revokedAt: null,
+          refreshExpiresAt: new Date(Date.now() + 60_000),
+          user: { id: 7n, status: 1, isApproved: 3, openid: "real-openid", wxNickname: null, avatar: null },
+        }),
+        updateMany,
+      },
+    });
+    await expect(service.refresh("refresh-token")).rejects.toMatchObject({
+      response: { code: "REFRESH_TOKEN_INVALID" },
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
   it("scans only a pending, unexpired session with the correct nonce", async () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const service = createService({ loginSession: { updateMany } });
@@ -276,6 +394,7 @@ describe("AuthService QR session state machine", () => {
           status: 2,
           expireAt: new Date(Date.now() + 60_000),
           consumedAt: null,
+          user: { openid: "real-openid", wxNickname: "微信成员", avatar: "https://static.example/avatar.png" },
         }),
       },
       $transaction: vi.fn(async (fn: (tx: typeof transaction) => unknown) => fn(transaction)),
@@ -289,6 +408,30 @@ describe("AuthService QR session state machine", () => {
       data: { consumedAt: expect.any(Date) },
     });
     expect(authSessionCreate).toHaveBeenCalledOnce();
+  });
+
+  it("does not consume a website QR session without confirmed identity data", async () => {
+    const transaction = vi.fn();
+    const authSessionCreate = vi.fn();
+    const service = createService({
+      loginSession: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 11n,
+          userId: 7n,
+          status: 2,
+          expireAt: new Date(Date.now() + 60_000),
+          consumedAt: null,
+          user: { openid: "real-openid", wxNickname: null, avatar: null },
+        }),
+      },
+      $transaction: transaction,
+      authSession: { create: authSessionCreate },
+    });
+    await expect(service.pollQr("login-no", "a".repeat(43))).rejects.toMatchObject({
+      response: { code: "QR_SESSION_INVALID" },
+    });
+    expect(transaction).not.toHaveBeenCalled();
+    expect(authSessionCreate).not.toHaveBeenCalled();
   });
 
   it("rejects a missing browser secret before querying the database", async () => {
@@ -338,6 +481,6 @@ function member() {
   };
 }
 
-function createService(prisma: Record<string, unknown>) {
-  return new AuthService(prisma as unknown as PrismaService);
+function createService(prisma: Record<string, unknown>, avatarStorage = { upload: vi.fn(), remove: vi.fn() }) {
+  return new AuthService(prisma as unknown as PrismaService, avatarStorage as unknown as AvatarStorageService);
 }

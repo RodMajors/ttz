@@ -11,8 +11,8 @@ interface LoginResult {
   user: CurrentUser;
 }
 
-export async function loginWithWechat() {
-  const code = await new Promise<string>((resolve, reject) => {
+function wechatCode() {
+  return new Promise<string>((resolve, reject) => {
     wx.login({
       success(result) {
         if (result.code) resolve(result.code);
@@ -21,12 +21,62 @@ export async function loginWithWechat() {
       fail: () => reject(new Error("微信登录失败，请重试")),
     });
   });
-  const result = await apiRequest<LoginResult>("/auth/wechat/code-login", {
+}
+
+export async function loginWithWechat() {
+  await new Promise<void>((resolve, reject) => {
+    if (!wx.requirePrivacyAuthorize) {
+      reject(new Error("请更新微信后再登录"));
+      return;
+    }
+    wx.requirePrivacyAuthorize({
+      success: () => resolve(),
+      fail: () => reject(new Error("未同意隐私保护指引，已取消登录")),
+    });
+  });
+  const result = await apiRequest<LoginResult>("/auth/wechat/sign-in", {
     method: "POST",
-    data: { code },
+    data: { code: await wechatCode() },
   });
   saveSession(result);
   return result.user;
+}
+
+export async function confirmWechatLogin(wxNickname: string, avatarPath: string) {
+  const formData = { code: await wechatCode(), consent: "yes", ...(wxNickname ? { wxNickname } : {}) };
+  const path = "/auth/wechat/complete-login";
+  const result = avatarPath
+    ? await submitWithAvatar(path, formData, avatarPath)
+    : await apiRequest<LoginResult>(path, { method: "POST", data: formData });
+  saveSession(result);
+  return result.user;
+}
+
+function submitWithAvatar(path: string, formData: Record<string, string>, filePath: string) {
+  const app = getApp<{ globalData: { apiBaseUrl: string } }>();
+  return new Promise<LoginResult>((resolve, reject) => {
+    wx.uploadFile({
+      url: `${app.globalData.apiBaseUrl}${path}`,
+      filePath,
+      name: "avatar",
+      formData,
+      success(response) {
+        let envelope: { data?: LoginResult; error?: { message?: string } };
+        try {
+          envelope = JSON.parse(response.data);
+        } catch {
+          reject(new Error("头像上传结果异常，请刷新资料"));
+          return;
+        }
+        if (response.statusCode < 200 || response.statusCode >= 300 || !envelope?.data?.accessToken) {
+          reject(new Error(envelope?.error?.message ?? "身份确认失败，请重新选择头像并重试"));
+          return;
+        }
+        resolve(envelope.data);
+      },
+      fail: () => reject(new Error("头像上传失败，请重新选择头像并重试")),
+    });
+  });
 }
 
 export async function uploadAvatar(filePath: string) {
@@ -39,10 +89,6 @@ export async function uploadAvatar(filePath: string) {
       name: "avatar",
       header: accessToken ? { authorization: `Bearer ${accessToken}` } : {},
       success(response) {
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-          reject(new Error("头像上传失败，请稍后重试"));
-          return;
-        }
         let envelope: { data?: CurrentUser; error?: { message?: string } };
         try {
           envelope = JSON.parse(response.data);
@@ -50,13 +96,13 @@ export async function uploadAvatar(filePath: string) {
           reject(new Error("头像上传结果异常，请刷新资料"));
           return;
         }
-        if (!envelope.data) {
-          reject(new Error(envelope.error?.message ?? "头像上传失败"));
+        if (response.statusCode < 200 || response.statusCode >= 300 || !envelope?.data) {
+          reject(new Error(envelope?.error?.message ?? "头像上传失败，请稍后重试"));
           return;
         }
         resolve(envelope.data);
       },
-      fail: reject,
+      fail: () => reject(new Error("头像上传失败，请稍后重试")),
     });
   });
 }

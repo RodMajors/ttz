@@ -1,4 +1,8 @@
-type ApiEnvelope<T> = { data?: T; error?: { code?: string; message?: string }; requestId?: string };
+type ApiEnvelope<T> = {
+  data?: T;
+  error?: { code?: string; message?: string; details?: Record<string, unknown> };
+  requestId?: string;
+};
 type Session = { accessToken: string; refreshToken: string; accessExpiresAt: string; refreshExpiresAt: string };
 type ApiRequestOptions = Omit<WechatMiniprogram.RequestOption, "url">;
 
@@ -11,6 +15,7 @@ export class MiniappApiError extends Error {
     message: string,
     readonly code: string,
     readonly statusCode: number,
+    readonly details?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -24,7 +29,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       !(error instanceof MiniappApiError) ||
       error.statusCode !== 401 ||
       error.code === "MEMBER_NOT_APPROVED" ||
-      path === "/auth/wechat/code-login" ||
+      path.startsWith("/auth/wechat/") ||
       path === "/auth/token/refresh"
     )
       throw error;
@@ -96,6 +101,7 @@ function rawRequest<T>(path: string, options: ApiRequestOptions, authenticated =
             payload.error?.message ?? "请求失败",
             payload.error?.code ?? "REQUEST_FAILED",
             response.statusCode,
+            payload?.error?.details,
           ),
         );
       },

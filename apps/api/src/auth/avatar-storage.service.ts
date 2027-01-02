@@ -17,7 +17,7 @@ const supportedImages = new Map([
 
 @Injectable()
 export class AvatarStorageService {
-  async upload(userId: bigint, file: AvatarFile) {
+  async upload(userId: bigint | null, file: AvatarFile) {
     const extension = supportedImages.get(file.mimetype);
     if (!extension || !hasValidSignature(file.buffer, file.mimetype)) {
       throw new BadRequestException("头像仅支持 JPG、PNG 或 WebP 图片");
@@ -26,7 +26,7 @@ export class AvatarStorageService {
       throw new BadRequestException("头像大小不能超过 2MB");
     }
     const config = getCosStorageConfig("头像存储尚未配置，请稍后在个人资料中补充头像");
-    const key = `avatars/${userId}/${Date.now()}-${randomBytes(8).toString("hex")}.${extension}`;
+    const key = `avatars/${userId ?? "wechat"}/${Date.now()}-${randomBytes(8).toString("hex")}.${extension}`;
     const cos = new COS({ SecretId: config.secretId, SecretKey: config.secretKey });
     await cos.putObject({
       Bucket: config.bucket,
