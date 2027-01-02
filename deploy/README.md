@@ -65,7 +65,7 @@ systemctl list-timers certbot.timer
 restrict,command="/usr/local/bin/ttz-deploy-command" ssh-ed25519 <发布公钥的主体> ttz-release
 ```
 
-保持 `ttz-web` 和 `ttz-backend` 两个 GHCR 包为 Private。首次发布前，用允许读取对应包的 GitHub 账号和仅具备 `read:packages` 的 classic PAT，在服务器交互执行 `sudo -H docker login ghcr.io -u 账号名`。令牌在密码提示中输入，不放入命令行、仓库或环境文件。发布脚本以 root 身份拉取镜像，要在令牌过期前用新令牌重新登录。工作流用 GitHub 自动提供的 `GITHUB_TOKEN` 写入镜像，无需将服务器的读取令牌存入 GitHub。
+保持 `ttz-web` 和 `ttz-backend` 两个 GHCR 包为 Private。首次发布前，用允许读取对应包的 GitHub 账号和仅具备 `read:packages` 的 classic PAT，在服务器交互执行 `sudo -H docker login ghcr.io -u 账号名`。令牌在密码提示中输入，不放入命令行、仓库或环境文件。发布脚本以 root 身份拉取镜像，要在令牌过期前用新令牌重新登录。工作流用 GitHub 自动提供的 `GITHUB_TOKEN` 写入镜像，无需将服务器的读取令牌存入 GitHub。因服务器到 GHCR 镜像层的传输可能较慢，自动发布任务预留 60 分钟。首次成功下载后，同一层可由 Docker 缓存复用；后续只有新镜像层需要传输。
 
 ### GitHub 设置
 

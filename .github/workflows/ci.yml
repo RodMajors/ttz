@@ -85,7 +85,7 @@ jobs:
     needs: validate
     environment: production
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 60
     concurrency:
       group: ttz-production
       cancel-in-progress: false
