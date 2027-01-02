@@ -1,0 +1,75 @@
+apps/api/src/auth/membership.ts
+  s_0276b303c16fe0::t_1291ace84c2c44 2-4,11
+  s_0276b303c16fe0::t_b8609301315bd2 5-10
+packages/contracts/src/index.ts
+  s_0276b303c16fe0::t_ab2c0b193f6dbe 18-22
+apps/miniapp/src/miniprogram/pages/index/index.ts
+  s_0276b303c16fe0::t_40bb7c08875758 2,6,15-16,19,37,41,44-64,73,79-88
+apps/api/src/auth/avatar-storage.service.ts
+  s_0276b303c16fe0::t_ab2c0b193f6dbe 20,29
+apps/miniapp/src/miniprogram/pages/index/index.wxml
+  s_0276b303c16fe0::t_4134436ae6a5c0 1
+  s_0276b303c16fe0::t_41f100faaa9559 22,39,42-70
+apps/miniapp/src/miniprogram/lib/auth.ts
+  s_0276b303c16fe0::t_1291ace84c2c44 14-15,24-37,39,45-77,80
+  s_0276b303c16fe0::t_a8445dd41780d3 99-100,105
+  s_0276b303c16fe0::t_4c1d23a11fe039 78-79
+  s_0276b303c16fe0::t_35830998414d6c 81
+apps/api/src/common/api-openapi.test.ts
+  s_0276b303c16fe0::t_32d6760249b69e 87,161-162
+  s_0276b303c16fe0::t_fbaf34bcbc4a75 159-160
+apps/miniapp/README.md
+  s_0276b303c16fe0::t_0fbe5638cb1ef3 3-6
+apps/api/src/auth/session-auth.guard.ts
+  s_0276b303c16fe0::t_1291ace84c2c44 8
+  s_0276b303c16fe0::t_b8609301315bd2 29-35
+apps/miniapp/src/miniprogram/pages/index/index.wxss
+  s_0276b303c16fe0::t_0ff1763e3eec2b 1-2,4-9,11
+  s_0276b303c16fe0::t_863bb340dcd9a3 3,10
+apps/miniapp/src/miniprogram/lib/api.ts
+  s_0276b303c16fe0::t_1291ace84c2c44 18,32,104
+  s_0276b303c16fe0::t_b8609301315bd2 1-5
+apps/api/src/auth/auth.service.test.ts
+  s_0276b303c16fe0::t_b8609301315bd2 188-196,200-203,205-208,219-225,236-243,250-253,262-271
+  s_0276b303c16fe0::t_c319fc8641cfef 397
+  s_0276b303c16fe0::t_50b79788ffe8cf 165-187,197-199,204,209-218,226-235,244-249,254-255,261,272
+  s_0276b303c16fe0::t_8db1c936c26e11 4,484-485
+  s_0276b303c16fe0::t_4869fd11c66f32 413-436
+  s_0276b303c16fe0::t_61eeabda010645 323-324
+  s_0276b303c16fe0::t_a8ad68c48ae6b2 342-360
+apps/api/src/auth/auth.service.ts
+  s_0276b303c16fe0::t_b8609301315bd2 3-9,71-79,322-327
+  s_0276b303c16fe0::t_ab2c0b193f6dbe 14,19,27-30,32,34,36,38,41-70,80-89,332
+  s_0276b303c16fe0::t_c5665550873794 302
+  s_0276b303c16fe0::t_1291ace84c2c44 21,135-136
+  s_0276b303c16fe0::t_1319f462cd58a5 288
+  s_0276b303c16fe0::t_35a2d171832e2a 2
+apps/miniapp/src/miniprogram/app.json
+  s_0276b303c16fe0::t_0fbe5638cb1ef3 28
+apps/api/src/auth/auth.controller.ts
+  s_0276b303c16fe0::t_0fbe5638cb1ef3 23
+  s_0276b303c16fe0::t_b43465e7cc9c6d 84-96
+  s_0276b303c16fe0::t_b8609301315bd2 80-83
+  s_0276b303c16fe0::t_ab2c0b193f6dbe 45,48,70-71,78-79,97-103
+  s_0276b303c16fe0::t_9382a4ca1d2953 104-105
+apps/miniapp/miniprogram/app.json
+  s_0276b303c16fe0::t_1b261f16fb9744 28
+apps/miniapp/miniprogram/pages/index/index.wxml
+  s_0276b303c16fe0::t_f1e8262e9ede88 1,22,39,42-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f925c62885651e48ca4ea5a0ec0815914b4a32e1",
+  "prompts": {},
+  "sessions": {
+    "s_0276b303c16fe0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d18a-f6a3-7553-a6a6-2a335e067c54",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "RodMajors <pro-vana@outlook.com>"
+    }
+  }
+}
